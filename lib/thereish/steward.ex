@@ -208,7 +208,7 @@ defmodule Thereish.Steward do
     gives = Enum.map(gives, &Thereish.Steward.Author.give_text/1)
 
     measure_call(fn ->
-      case adapter().title_track(gives, opts) do
+      case bounded(role_deadline(:scribe, :title), fn -> adapter().title_track(gives, opts) end) do
         {:ok, answer} -> {:ok, answer}
         {:error, reason} -> {:ok, fallback_title(gives, reason)}
       end
@@ -232,23 +232,33 @@ defmodule Thereish.Steward do
   @doc """
   Scores one Page from its Gives, answering a local file and meta.
 
-  Measured here so latency provenance is kept by the seam.
+  Measured here so latency provenance is kept by the seam. A call still
+  running at the music job's deadline is killed and answers
+  `{:error, :timeout}`.
   """
   @spec score([String.t() | map()], keyword()) :: {:ok, map()} | {:error, term()}
   def score(gives, opts \\ []) do
     gives = Enum.map(gives, &Thereish.Steward.Author.give_text/1)
-    measure_call(fn -> adapter().score(gives, opts) end)
+
+    measure_call(fn ->
+      bounded(role_deadline(:foley, :music), fn -> adapter().score(gives, opts) end)
+    end)
   end
 
   @doc """
   Vamps one Page from its Gives, answering a short looping instrumental and meta.
 
-  Measured here so latency provenance is kept by the seam.
+  Measured here so latency provenance is kept by the seam. A call still
+  running at the Vamp job's deadline is killed and answers
+  `{:error, :timeout}`.
   """
   @spec vamp([String.t() | map()], keyword()) :: {:ok, map()} | {:error, term()}
   def vamp(gives, opts \\ []) do
     gives = Enum.map(gives, &Thereish.Steward.Author.give_text/1)
-    measure_call(fn -> adapter().vamp(gives, opts) end)
+
+    measure_call(fn ->
+      bounded(role_deadline(:foley, :vamp), fn -> adapter().vamp(gives, opts) end)
+    end)
   end
 
   @doc """
@@ -499,6 +509,66 @@ defmodule Thereish.Steward do
     kind, reason -> {:error, {kind, reason}}
   end
 
+  # One adapter act - an Author writing (its Gate retry inside it), a Vamp, a
+  # title or a score - still running at its role deadline is killed there, the
+  # same way an assay's orderings are, and the act answers `{:error, :timeout}`
+  # to whoever is still waiting on it. The task is linked to its caller on
+  # purpose: a caller shut down sooner - a Room task for a Page that has been
+  # left - takes the act it was waiting on down with it, so no provider
+  # request is left running for work nobody is waiting on. Inside the
+  # deadline the act reaches its caller exactly as it always did, a raise
+  # included. No deadline in the role's settings is no bound at all. That
+  # link, and the reraise, are the named difference from `await_task/2` below,
+  # whose caller waits synchronously for an answer nobody else can cut short
+  # and so hears an exit as an error instead; a task this one loses to an
+  # outside exit answers `{:error, {:exit, reason}}`, as a grading does.
+  defp bounded(deadline_ms, call) when is_integer(deadline_ms) and deadline_ms > 0 do
+    task = Task.Supervisor.async(Thereish.Steward.Tasks, fn -> capture(call) end)
+
+    case Task.yield(task, deadline_ms) || Task.shutdown(task, :brutal_kill) do
+      {:ok, {:value, result}} -> result
+      {:ok, {:raised, error, stacktrace}} -> reraise(error, stacktrace)
+      {:ok, {:caught, kind, reason}} -> :erlang.raise(kind, reason, [])
+      {:exit, reason} -> {:error, {:exit, reason}}
+      nil -> {:error, :timeout}
+    end
+  end
+
+  defp bounded(_deadline_ms, call), do: call.()
+
+  defp capture(call) do
+    {:value, call.()}
+  rescue
+    error -> {:raised, error, __STACKTRACE__}
+  catch
+    kind, reason -> {:caught, kind, reason}
+  end
+
+  # The deadline is the whole act's budget, retries and all; a role's
+  # `timeout_ms`, where it carries one, is one request's and stays the
+  # provider's business. A job with no deadline in its settings is
+  # unbounded; a job missing from the configuration altogether raises, the
+  # way `role/2` does everywhere else, rather than silently losing its
+  # deadline.
+  defp role_deadline(name, job) do
+    deadline_ms(role(name, job))
+  end
+
+  defp author_deadline(opts) do
+    deadline_ms(author_role(Keyword.get(opts, :job, :flash)))
+  end
+
+  defp deadline_ms(settings), do: Map.get(settings, :deadline_ms)
+
+  # An Author job the configuration does not name falls back to the
+  # Author role's own settings; no Author role at all raises, like any
+  # other missing role.
+  defp author_role(job) do
+    role(:author, job)
+  rescue
+    _error -> role(:author)
+  end
+
   defp await_task(role, fun) do
     task = Task.Supervisor.async_nolink(Thereish.Steward.Tasks, fun)
 
@@ -540,6 +610,10 @@ defmodule Thereish.Steward do
   (`Thereish.Steward.Digest.author/1`), so a Room with no Pages, or no
   `chronicle:` at all, reads as the first Page. A `digest:` the caller passes is
   replaced: what the Author reads is composed here and nowhere else.
+
+  The whole ask, the Gate's retry inside it, is bounded by the Author job's
+  deadline: a call still running there is killed and answers
+  `{:error, :timeout}`.
   """
   @spec author(map() | list(), keyword()) :: {:ok, map()} | {:error, term()}
   def author(request, opts \\ []) do
@@ -548,7 +622,7 @@ defmodule Thereish.Steward do
     {chronicle, opts} = Keyword.pop(opts, :chronicle, [])
     opts = Keyword.put(opts, :digest, Digest.author(chronicle))
 
-    case adapter().author(request, opts) do
+    case bounded(author_deadline(opts), fn -> adapter().author(request, opts) end) do
       {:ok, result} -> {:ok, timed(result, System.monotonic_time(:millisecond) - started)}
       {:error, reason} -> {:error, reason}
     end

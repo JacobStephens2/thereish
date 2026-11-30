@@ -114,10 +114,12 @@ defmodule Thereish.Steward.ScoreTest do
         meta: %{"provider" => "mureka", "cost_usd" => 0.04}
       })
 
-      # No Req.Test.stub set up for the provider - a call would crash
+      # No Req.Test.stub set up for the provider - a call would crash.
+      # The row has no title. A stored Track is still the answer, not a generation.
       assert {:ok, track} = Live.score(@gives)
       assert track.path == "/media/tracks/already-cached.mp3"
       assert track.duration == 150
+      assert track.title == nil
     end
 
     test "cache miss scores the Music prompt through the configured provider, writes to media dir, and caches" do

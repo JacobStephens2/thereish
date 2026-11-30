@@ -339,6 +339,55 @@ defmodule Thereish.Steward.AuthorTest do
       assert is_float(result.meta.cost_usd) and result.meta.cost_usd > 0
     end
 
+    test "the Gate retry runs inside the Author deadline" do
+      # One request at a time, so the asks arrive in order.
+      configure_author(requests: 1)
+
+      gives = [
+        %{seat_id: "s1", name: "Alice", text: "walking along the beach"},
+        %{seat_id: "s2", name: "Bob", text: "deep inside the forest"}
+      ]
+
+      # One answered ask first, so the Gate's compiled validator and the
+      # provider path are warm before the short deadline is the thing timed.
+      recorded_author(fn conn, _body ->
+        legal = author_json(bookends: ["ocean", "woods"], from: ["Alice", "Bob"])
+        Req.Test.json(conn, author_response(legal))
+      end)
+
+      assert {:ok, _warm} = Steward.author(%{gives: gives})
+
+      steward = Application.fetch_env!(:thereish, :steward)
+
+      Application.put_env(
+        :thereish,
+        :steward,
+        steward
+        |> put_in([:roles, :author, :deadline_ms], 250)
+        |> put_in([:roles, :author, :jobs, :flash, :deadline_ms], 250)
+      )
+
+      agent = counts()
+
+      recorded_author(fn conn, _body ->
+        case asked(agent, "author") do
+          1 ->
+            illegal = author_json(bookends: ["beach", "tree"], from: ["Alice", "Bob"])
+            Req.Test.json(conn, author_response(illegal))
+
+          _retry ->
+            Process.sleep(2_000)
+            legal = author_json(bookends: ["ocean", "woods"], from: ["Alice", "Bob"])
+            Req.Test.json(conn, author_response(legal))
+        end
+      end)
+
+      started = System.monotonic_time(:millisecond)
+      assert {:error, :timeout} = Steward.author(%{gives: gives})
+      assert System.monotonic_time(:millisecond) - started < 1_000
+      assert Agent.get(agent, &Map.get(&1, "author", 0)) == 2
+    end
+
     test "reads the Room's Page views as the Author's digest" do
       # One request at a time, so the asks arrive in order.
       configure_author(requests: 1)

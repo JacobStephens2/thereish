@@ -21,6 +21,9 @@ defmodule Thereish.Rooms.Pacing do
     * `{:prepare_verdict_voice, verdict}` — prepare Voice for an accepted
       Verdict before applying its Game event
     * `{:apply, events}` — apply these Game events, in order
+    * `{:shutdown_author, ref}` — the Author deadline passed with the ask
+      made under `ref` unanswered: shut its task down. That Page's Foley is
+      not Pacing's to stop and keeps going until the Page is left
     * `:broadcast` — what every screen says about the wait has changed
 
   ## When each part of a Page happened
@@ -94,6 +97,7 @@ defmodule Thereish.Rooms.Pacing do
             tokens: 0,
             assay: nil,
             author: nil,
+            author_ref: nil,
             hold: nil,
             reveal_sequence: nil,
             opened_at: nil,
@@ -104,7 +108,10 @@ defmodule Thereish.Rooms.Pacing do
 
   @typedoc """
   How long each wait lasts, in milliseconds. Each ladder's rungs count from the
-  moment its wait began.
+  moment its wait began. The Author's list also carries `retries`, a count
+  rather than a wait: how many times the Seats may together ask the Author
+  again for one set of Gives, kept with the escalation times so Play can hand
+  it to the Game. Pacing never reads it.
   """
   @type durations :: %{
           optional(:sequence) =>
@@ -117,7 +124,13 @@ defmodule Thereish.Rooms.Pacing do
           beat: non_neg_integer(),
           hold: non_neg_integer(),
           assayer: [slow: pos_integer(), unavailable: pos_integer()],
-          author: [still_writing: pos_integer(), deadline: pos_integer()]
+          author:
+            [still_writing: pos_integer(), deadline: pos_integer()]
+            | [
+                still_writing: pos_integer(),
+                deadline: pos_integer(),
+                retries: non_neg_integer()
+              ]
         }
 
   @attempt_times [:started_at, :assaying_started_at, :revealed_at, :advanced_at]
@@ -160,7 +173,8 @@ defmodule Thereish.Rooms.Pacing do
           durations: durations(),
           tokens: token(),
           assay: assay_wait() | nil,
-          author: %{ref: reference(), step: :writing | :still_writing, token: token()} | nil,
+          author: %{step: :writing | :still_writing, token: token()} | nil,
+          author_ref: reference() | nil,
           hold: %{revealed_ms: integer(), ms: non_neg_integer(), token: token() | nil} | nil,
           reveal_sequence: map() | nil,
           opened_at: DateTime.t() | nil,
@@ -179,6 +193,7 @@ defmodule Thereish.Rooms.Pacing do
           | {:ask_assayer, assay_id(), Steward.request()}
           | {:prepare_verdict_voice, Steward.verdict()}
           | {:apply, [Game.event()]}
+          | {:shutdown_author, reference()}
           | :broadcast
 
   @typedoc "What every screen is told about the Room's waits."
@@ -272,11 +287,19 @@ defmodule Thereish.Rooms.Pacing do
   when it was superseded, timed out or never made.
   """
   @spec author_answered(t(), reference()) :: {:current, t()} | :stale
-  def author_answered(%__MODULE__{author: %{ref: ref}} = pacing, ref) do
+  def author_answered(%__MODULE__{author: %{}, author_ref: ref} = pacing, ref) do
     {:current, %{pacing | author: nil}}
   end
 
   def author_answered(%__MODULE__{}, _ref), do: :stale
+
+  @doc """
+  The ref of the most recent Author ask, kept after the ask was answered or
+  given up on until the Gives are reset or the Page turns, so the Room can
+  shut that ask's task down when its Page is left.
+  """
+  @spec author_ref(t()) :: reference() | nil
+  def author_ref(%__MODULE__{author_ref: ref}), do: ref
 
   @doc """
   The Gives were reset: retire the Author and Assayer waits, and forget the
@@ -361,21 +384,22 @@ defmodule Thereish.Rooms.Pacing do
   end
 
   def elapsed(
-        %__MODULE__{author: %{token: token, step: :still_writing}} = pacing,
+        %__MODULE__{author: %{token: token, step: :still_writing}, author_ref: ref} = pacing,
         :author,
         token,
         _
       ) do
-    {%{pacing | author: nil}, [{:apply, [{:author_failed, %{reason: "timed out"}}]}]}
+    {%{pacing | author: nil},
+     [{:apply, [{:author_failed, %{reason: "timed out"}}]}, {:shutdown_author, ref}]}
   end
 
   def elapsed(
-        %__MODULE__{author: %{token: token, step: :writing} = author} = pacing,
+        %__MODULE__{author: %{token: token, step: :writing}} = pacing,
         :author,
         token,
         _
       ) do
-    {pacing, effects} = author_step(pacing, author.ref, :still_writing)
+    {pacing, effects} = author_step(pacing, pacing.author_ref, :still_writing)
     {pacing, effects ++ [:broadcast]}
   end
 
@@ -428,7 +452,14 @@ defmodule Thereish.Rooms.Pacing do
   end
 
   defp forget_page(pacing) do
-    %{pacing | assay: nil, author: nil, opened_at: nil, times: %{gives: %{}, attempts: %{}}}
+    %{
+      pacing
+      | assay: nil,
+        author: nil,
+        author_ref: nil,
+        opened_at: nil,
+        times: %{gives: %{}, attempts: %{}}
+    }
   end
 
   defp open_page(%{opened_at: nil} = pacing, phase, now) when phase != :waiting do
@@ -580,7 +611,7 @@ defmodule Thereish.Rooms.Pacing do
 
   defp author_step(pacing, ref, step) do
     {pacing, token} = mint(pacing)
-    pacing = %{pacing | author: %{ref: ref, step: step, token: token}}
+    pacing = %{pacing | author: %{step: step, token: token}, author_ref: ref}
 
     {pacing, [{:timer, :author, token, rung_ms(pacing.durations, step)}]}
   end

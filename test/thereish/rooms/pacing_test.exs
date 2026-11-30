@@ -186,7 +186,8 @@ defmodule Thereish.Rooms.PacingTest do
 
   describe "the Author's ladder" do
     test "steps from writing to still writing and then fails the Page with timed out" do
-      {pacing, effects} = Pacing.author_asked(pacing(), make_ref(), at(0))
+      ref = make_ref()
+      {pacing, effects} = Pacing.author_asked(pacing(), ref, at(0))
       {writing, 5_000} = timer(effects, :author)
 
       assert view(pacing).author_step == :writing
@@ -196,10 +197,15 @@ defmodule Thereish.Rooms.PacingTest do
       assert :broadcast in effects
       assert view(pacing).author_step == :still_writing
 
-      assert {pacing, [{:apply, [{:author_failed, %{reason: "timed out"}}]}]} =
+      assert {pacing,
+              [
+                {:apply, [{:author_failed, %{reason: "timed out"}}]},
+                {:shutdown_author, ^ref}
+              ]} =
                Pacing.elapsed(pacing, :author, still, at(8_000))
 
       assert view(pacing).author_step == nil
+      assert Pacing.author_ref(pacing) == ref
     end
 
     test "the current request's answer stands the ladder down" do
@@ -560,8 +566,10 @@ defmodule Thereish.Rooms.PacingTest do
       {pacing, writing, _effects} =
         drive(pacing(), waiting(), @to_giving ++ [give("Mara", 2_000), give("Jacob", 3_000)])
 
+      # New Gives waits until the Author has failed. The times still start over.
       {pacing, _giving, _effects} =
         drive(pacing, writing, [
+          {{:author_failed, %{reason: "timed out"}}, 4_000},
           {{:gives_reset, %{seat_id: "seat-Mara"}}, 5_000},
           give("Mara", 7_000)
         ])

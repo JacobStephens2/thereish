@@ -87,7 +87,7 @@ config :thereish, :steward,
       hume_secret_key: "recorded-responses-need-no-key",
       jobs: [
         effects: [timeout_ms: 1_000, api_key: "recorded-responses-need-no-key"],
-        vamp: [timeout_ms: 1_000, api_key: "recorded-responses-need-no-key"],
+        vamp: [deadline_ms: 2_000, timeout_ms: 1_000, api_key: "recorded-responses-need-no-key"],
         music: [
           deadline_ms: 2_000,
           poll_interval_ms: 5,
@@ -119,7 +119,7 @@ config :thereish, :steward,
 # The escalation ladder, in test time. The shape is what matters — activity,
 # then no verdict — and the shape is the same at a fortieth of the wall clock.
 config :thereish, assayer_escalation_ms: [slow: 100, unavailable: 250]
-config :thereish, author_escalation_ms: [still_writing: 100, deadline: 250]
+config :thereish, author_escalation_ms: [still_writing: 100, deadline: 250, retries: 1]
 
 # Print only warnings and errors during test
 config :logger, level: :warning

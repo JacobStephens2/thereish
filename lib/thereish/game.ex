@@ -77,6 +77,8 @@ defmodule Thereish.Game do
     gives: %{},
     last_gives: %{},
     author_failure: nil,
+    author_retries_used: 0,
+    author_retry_allowance: 1,
     played: [],
     bookends_taps: %{},
     page_seat_ids: nil,
@@ -131,6 +133,8 @@ defmodule Thereish.Game do
           gives: %{String.t() => String.t()},
           last_gives: %{String.t() => String.t()},
           author_failure: term(),
+          author_retries_used: non_neg_integer(),
+          author_retry_allowance: non_neg_integer(),
           played: [Attempt.t()],
           bookends_taps: %{String.t() => String.t()},
           page_seat_ids: [String.t()] | nil,
@@ -222,6 +226,7 @@ defmodule Thereish.Game do
           | :give_required
           | :give_too_long
           | :not_failed
+          | :retries_spent
           | :not_bridging
           | :no_such_seat
           | :already_committed
@@ -280,6 +285,8 @@ defmodule Thereish.Game do
       gives: %{},
       last_gives: %{},
       author_failure: nil,
+      author_retries_used: 0,
+      author_retry_allowance: retry_allowance(opts),
       page_seat_ids: page_seat_ids,
       masks: %{},
       full_table: full_table == true,
@@ -472,7 +479,11 @@ defmodule Thereish.Game do
 
   def apply(%__MODULE__{} = state, {:author_retried, %{seat_id: seat_id}}) do
     with :ok <- may_retry_author(state, seat_id) do
-      ask_author(%{state | author_failure: nil})
+      ask_author(%{
+        state
+        | author_failure: nil,
+          author_retries_used: state.author_retries_used + 1
+      })
     end
   end
 
@@ -485,6 +496,7 @@ defmodule Thereish.Game do
            masks: %{},
            author_failure: nil,
            page_seat_ids: nil,
+           author_retries_used: 0,
            nudges: []
        }, []}
     end
@@ -634,13 +646,21 @@ defmodule Thereish.Game do
       last_gives = Map.merge(state.last_gives || %{}, state.gives || %{})
       state = reset_page(state, nil)
 
-      {:ok, %{state | gives: %{}, last_gives: last_gives, page_seat_ids: nil, masks: %{}}, []}
+      {:ok,
+       %{
+         state
+         | gives: %{},
+           last_gives: last_gives,
+           page_seat_ids: nil,
+           masks: %{}
+       }, []}
     end
   end
 
   # What every Page starts over, whether it is being written or the last one
-  # is being put away: its Attempts, its Nudges, its Bookends taps and the
-  # Author's failure. A Nudge is spent for a Page, so a Page is where it ends.
+  # is being put away: its Attempts, its Nudges, its Bookends taps, the
+  # Author's failure and how much of the Try again allowance its Gives
+  # spent. A Nudge is spent for a Page, so a Page is where it ends.
   defp reset_page(state, page) do
     %{
       state
@@ -649,7 +669,8 @@ defmodule Thereish.Game do
         played: [],
         nudges: [],
         bookends_taps: %{},
-        author_failure: nil
+        author_failure: nil,
+        author_retries_used: 0
     }
   end
 
@@ -1602,17 +1623,49 @@ defmodule Thereish.Game do
     end
   end
 
+  # New Gives waits for the Author to fail. Try again is the allowance kept
+  # with the Author's escalation times (`retries`, default 1), shared by
+  # every Seat for this set of Gives. New Gives and the next Page clear it.
   defp may_retry_author(state, seat_id) do
     with :ok <- taken_by_a_seat(state, seat_id) do
-      if phase(state) == :writing and state.author_failure != nil,
-        do: :ok,
-        else: {:error, :not_failed}
+      cond do
+        phase(state) != :writing or is_nil(state.author_failure) ->
+          {:error, :not_failed}
+
+        state.author_retries_used >= state.author_retry_allowance ->
+          {:error, :retries_spent}
+
+        true ->
+          :ok
+      end
     end
   end
 
   defp may_reset_gives(state, seat_id) do
     with :ok <- taken_by_a_seat(state, seat_id) do
-      if phase(state) == :writing, do: :ok, else: {:error, :not_writing}
+      cond do
+        phase(state) != :writing -> {:error, :not_writing}
+        is_nil(state.author_failure) -> {:error, :not_failed}
+        true -> :ok
+      end
+    end
+  end
+
+  # The Room hands the count it read with the Author's escalation times in
+  # through Play, so the rules never read the clock's configuration. No
+  # count handed in is one Try again; a count that is not a count is
+  # refused, the way a bad Page is at init.
+  defp retry_allowance(opts) do
+    case Keyword.fetch(opts, :author_retry_allowance) do
+      {:ok, count} when is_integer(count) and count >= 0 ->
+        count
+
+      {:ok, other} ->
+        raise ArgumentError,
+              "a Game's :author_retry_allowance is a non-negative integer, got: #{inspect(other)}"
+
+      :error ->
+        1
     end
   end
 
