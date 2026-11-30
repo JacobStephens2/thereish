@@ -45,7 +45,7 @@ defmodule Thereish.Rooms.ShutdownTest do
   # Holds every kind of Steward work for a Page open, so what is still running
   # can be told apart by whether its pid is alive.
   defp hold_all_work do
-    set_fake(
+    steward(
       author_delay_ms: @held,
       vamp_delay_ms: @held,
       music_delay_ms: @held,
@@ -54,30 +54,7 @@ defmodule Thereish.Rooms.ShutdownTest do
     )
   end
 
-  defp set_fake(opts) do
-    steward = Application.fetch_env!(:thereish, :steward)
-    fake = Keyword.merge(Keyword.fetch!(steward, :fake), opts)
-    Application.put_env(:thereish, :steward, Keyword.put(steward, :fake, fake))
-  end
-
-  defp steward_pids, do: MapSet.new(Task.Supervisor.children(Thereish.Steward.Tasks))
-
-  # The pids that appeared since `before`, once at least `count` have appeared.
-  defp new_pids(before, count) do
-    eventually(fn ->
-      pids = MapSet.difference(steward_pids(), before)
-      MapSet.size(pids) >= count && pids
-    end)
-  end
-
   defp alive(pids), do: Enum.filter(pids, &Process.alive?/1)
-
-  defp assert_dead(pids) do
-    eventually(
-      fn -> alive(pids) == [] end,
-      "work for the left Page was still running: #{inspect(alive(pids))}"
-    )
-  end
 
   defp await_author_failure(slug, seat_id) do
     eventually(fn ->
@@ -93,12 +70,12 @@ defmodule Thereish.Rooms.ShutdownTest do
 
     before = steward_pids()
     :ok = Rooms.give(ctx.slug, ctx.mara.id, "deep canyon")
-    mask_work = new_pids(before, 1)
+    mask_work = new_steward_pids(before, 1)
 
     before_page = steward_pids()
     :ok = Rooms.give(ctx.slug, ctx.jacob.id, "echoing wind")
     # Jacob's Mask, the Author, the Vamp, the title and the score at least.
-    page_work = new_pids(before_page, 5)
+    page_work = new_steward_pids(before_page, 5)
 
     assert alive(mask_work) != []
     assert alive(page_work) != []
@@ -116,8 +93,8 @@ defmodule Thereish.Rooms.ShutdownTest do
 
     assert :ok = Rooms.reset_gives(ctx.slug, ctx.mara.id)
 
-    assert_dead(page_work)
-    assert_dead(mask_work)
+    await_gone(page_work)
+    await_gone(mask_work)
     assert Process.alive?(room_pid)
     assert Rooms.snapshot(ctx.slug, ctx.mara.id).phase == :giving
   end
@@ -126,25 +103,27 @@ defmodule Thereish.Rooms.ShutdownTest do
        ctx do
     hold_all_work()
     # The first Author ask fails at once, leaving its Page's Foley held.
-    set_fake(author_mode: :unavailable, author_delay_ms: 0)
+    # Mara's draw is held past every wait in this test, so its survival is
+    # the Room leaving it running, never the draw landing late.
+    steward(author_mode: :unavailable, author_delay_ms: 0, draw_delay_ms: 6_000)
 
     before = steward_pids()
     :ok = Rooms.give(ctx.slug, ctx.mara.id, "deep canyon")
-    mask_work = new_pids(before, 1)
+    mask_work = new_steward_pids(before, 1)
 
     # Only Mara's draw stays held, so the work captured for the Page itself
     # carries no second Mask draw for this same giving.
-    set_fake(draw_delay_ms: 0)
+    steward(draw_delay_ms: 0)
 
     before_page = steward_pids()
     :ok = Rooms.give(ctx.slug, ctx.jacob.id, "echoing wind")
-    old_page_work = new_pids(before_page, 4)
+    old_page_work = new_steward_pids(before_page, 4)
 
     await_author_failure(ctx.slug, ctx.mara.id)
     # The old Page's Vamp, title and score are still held open.
     assert alive(old_page_work) != []
 
-    set_fake(
+    steward(
       author_mode: :ok,
       author_delay_ms: @held,
       vamp_delay_ms: @held,
@@ -154,36 +133,37 @@ defmodule Thereish.Rooms.ShutdownTest do
 
     before_retry = steward_pids()
     assert :ok = Rooms.retry_author(ctx.slug, ctx.mara.id)
-    new_page_work = new_pids(before_retry, 4)
+    new_page_work = new_steward_pids(before_retry, 4)
 
     # The replaced Page's Foley and score no longer run; its Mask draws, which
     # belong to the same Gives, still do.
-    assert_dead(old_page_work)
     assert alive(mask_work) != []
+    await_gone(old_page_work)
     assert alive(new_page_work) != []
     assert Rooms.snapshot(ctx.slug, ctx.mara.id).phase == :writing
   end
 
-  test "New Gives onto different Gives stops the left Page's Mask draws and score, and the new Page has a score of its own",
+  test "leaving a Page for different Gives stops the left Page's work and the new Page's score is the one that runs",
        ctx do
     hold_all_work()
-    set_fake(author_mode: :unavailable, author_delay_ms: 0)
+    steward(author_mode: :unavailable, author_delay_ms: 0)
 
     before = steward_pids()
     :ok = Rooms.give(ctx.slug, ctx.mara.id, "deep canyon")
     :ok = Rooms.give(ctx.slug, ctx.jacob.id, "echoing wind")
-    old_work = new_pids(before, 5)
+    old_work = new_steward_pids(before, 5)
 
     await_author_failure(ctx.slug, ctx.mara.id)
     assert alive(old_work) != []
 
     assert :ok = Rooms.reset_gives(ctx.slug, ctx.mara.id)
-    assert_dead(old_work)
+    await_gone(old_work)
 
-    # A score of its own: different Gives, held open so it is running.
-    set_fake(
+    # A score of its own: different Gives, Foley held open so it is running,
+    # the Author answering at once so the Page is written while it runs.
+    steward(
       author_mode: :ok,
-      author_delay_ms: @held,
+      author_delay_ms: 0,
       vamp_delay_ms: @held,
       music_delay_ms: @held,
       title_delay_ms: @held,
@@ -193,10 +173,25 @@ defmodule Thereish.Rooms.ShutdownTest do
     before_new = steward_pids()
     :ok = Rooms.give(ctx.slug, ctx.mara.id, "harbour")
     :ok = Rooms.give(ctx.slug, ctx.jacob.id, "lantern")
-    new_work = new_pids(before_new, 5)
+    new_work = new_steward_pids(before_new, 5)
 
     assert alive(new_work) != []
-    assert_dead(old_work)
-    assert Rooms.snapshot(ctx.slug, ctx.mara.id).phase == :writing
+    await_gone(old_work)
+    assert Rooms.snapshot(ctx.slug, ctx.mara.id).phase in [:writing, :bridging]
+
+    # The score that lands is the new Page's own, for its different Gives -
+    # and so is the Page the Author writes from them. (Try again itself
+    # re-asks from the same Gives, so different Gives are reached, as here,
+    # through New Gives.)
+    eventually(
+      fn ->
+        view = Rooms.snapshot(ctx.slug, ctx.mara.id)
+        view.phase == :bridging && view.track != nil && view
+      end,
+      "the new Page's score never landed",
+      6_000
+    )
+
+    assert Rooms.snapshot(ctx.slug, ctx.mara.id).track.path =~ "harbour-lantern"
   end
 end

@@ -490,7 +490,11 @@ defmodule Thereish.Steward do
   # left - takes the act it was waiting on down with it, so no provider
   # request is left running for work nobody is waiting on. Inside the
   # deadline the act reaches its caller exactly as it always did, a raise
-  # included. No deadline in the role's settings is no bound at all.
+  # included. No deadline in the role's settings is no bound at all. That
+  # link, and the reraise, are the named difference from `await_task/2` below,
+  # whose caller waits synchronously for an answer nobody else can cut short
+  # and so hears an exit as an error instead; a task this one loses to an
+  # outside exit answers `{:error, {:exit, reason}}`, as a grading does.
   defp bounded(deadline_ms, call) when is_integer(deadline_ms) and deadline_ms > 0 do
     task = Task.Supervisor.async(Thereish.Steward.Tasks, fn -> capture(call) end)
 
@@ -517,14 +521,16 @@ defmodule Thereish.Steward do
   # `timeout_ms`, where it carries one, is one request's and stays the
   # provider's business.
   defp role_deadline(name, job) do
-    Map.get(role(name, job), :deadline_ms)
+    deadline_ms(role(name, job))
   rescue
     _error -> nil
   end
 
   defp author_deadline(opts) do
-    Map.get(author_role(Keyword.get(opts, :job, :flash)), :deadline_ms)
+    deadline_ms(author_role(Keyword.get(opts, :job, :flash)))
   end
+
+  defp deadline_ms(settings), do: Map.get(settings, :deadline_ms)
 
   defp author_role(job) do
     role(:author, job)

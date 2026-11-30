@@ -3,6 +3,8 @@ defmodule Thereish.Foley.ScoreQueueTest do
 
   @moduletag :capture_log
 
+  import Thereish.RoomFixtures, only: [await_gone: 1, new_steward_pids: 2, steward_pids: 0]
+
   alias Thereish.Foley.ScoreQueue
 
   setup do
@@ -206,40 +208,17 @@ defmodule Thereish.Foley.ScoreQueueTest do
     page_ref1 = make_ref()
     page_ref2 = make_ref()
 
-    before = MapSet.new(Task.Supervisor.children(Thereish.Steward.Tasks))
+    before = steward_pids()
     ScoreQueue.enqueue(self(), page_ref1, ["held", "score"])
+    running = new_steward_pids(before, 1)
 
-    running =
-      Enum.reduce_while(1..200, MapSet.new(), fn _, _ ->
-        pids =
-          MapSet.difference(
-            MapSet.new(Task.Supervisor.children(Thereish.Steward.Tasks)),
-            before
-          )
-
-        if MapSet.size(pids) >= 1, do: {:halt, pids}, else: Process.sleep(5) && {:cont, pids}
-      end)
-
-    assert running != MapSet.new()
     assert Enum.all?(running, &Process.alive?/1)
 
     ScoreQueue.enqueue(self(), page_ref2, ["next", "score"])
     assert :ok = ScoreQueue.cancel(page_ref1)
 
     # The held job's work is not running any more.
-    Enum.each(running, fn pid ->
-      deadline = System.monotonic_time(:millisecond) + 1_000
-
-      wait_dead = fn wait_dead ->
-        cond do
-          not Process.alive?(pid) -> :ok
-          System.monotonic_time(:millisecond) > deadline -> flunk("cancelled job still running")
-          true -> Process.sleep(5) && wait_dead.(wait_dead)
-        end
-      end
-
-      wait_dead.(wait_dead)
-    end)
+    await_gone(running)
 
     # Nothing is delivered for the dropped Page, and cancelling it again is fine.
     assert :ok = ScoreQueue.cancel(page_ref1)

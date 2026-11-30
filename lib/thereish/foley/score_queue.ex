@@ -57,10 +57,10 @@ defmodule Thereish.Foley.ScoreQueue do
   def handle_call({:cancel, page_ref}, _from, state) do
     cond do
       state.current_job != nil and state.current_job.page_ref == page_ref ->
-        {:reply, :ok, drop_current_job(state)}
+        {:reply, :ok, cancel_current_job(state)}
 
       MapSet.member?(state.in_flight, page_ref) ->
-        {:reply, :ok, drop_queued_job(state, page_ref)}
+        {:reply, :ok, prune_queue(state, fn job -> job.page_ref != page_ref end)}
 
       true ->
         {:reply, :ok, state}
@@ -69,19 +69,12 @@ defmodule Thereish.Foley.ScoreQueue do
 
   @impl true
   def handle_call(:reset, _from, state) do
-    if state.current_job && state.current_job.task do
-      Task.shutdown(state.current_job.task, :brutal_kill)
+    if state.current_job do
+      stop_task(state.current_job)
+      stand_down_room(state.current_job)
     end
 
-    if state.current_job && state.current_job[:room_ref] do
-      Process.demonitor(state.current_job.room_ref, [:flush])
-    end
-
-    state.queue
-    |> :queue.to_list()
-    |> Enum.each(fn job ->
-      if job[:room_ref], do: Process.demonitor(job.room_ref, [:flush])
-    end)
+    _ = prune_queue(state, fn _job -> false end)
 
     {:reply, :ok, %{queue: :queue.new(), current_job: nil, in_flight: MapSet.new()}}
   end
@@ -120,67 +113,60 @@ defmodule Thereish.Foley.ScoreQueue do
   end
 
   def handle_info({:DOWN, ref, :process, _pid, _reason}, state) do
-    {remaining_jobs, dropped_jobs} =
-      state.queue
-      |> :queue.to_list()
-      |> Enum.split_with(fn job -> job.room_ref != ref and room_alive?(job.room) end)
-
-    Enum.each(dropped_jobs, fn job ->
-      if job[:room_ref] && job.room_ref != ref do
-        Process.demonitor(job.room_ref, [:flush])
-      end
-    end)
-
-    in_flight =
-      Enum.reduce(dropped_jobs, state.in_flight, fn job, acc ->
-        MapSet.delete(acc, job.page_ref)
-      end)
-
-    state = %{state | queue: :queue.from_list(remaining_jobs), in_flight: in_flight}
-
-    {:noreply, state}
+    {:noreply,
+     prune_queue(state, fn job -> job.room_ref != ref and room_alive?(job.room) end, ref)}
   end
 
   def handle_info(_msg, state), do: {:noreply, state}
 
-  # The dropped job's monitors are stood down before it is killed, so neither
-  # its result nor its exit is ever taken for an answer; the next job then
-  # starts as it does after a finish, without the finish's delivery.
-  defp drop_current_job(state) do
+  # The cancelled job's monitors are stood down before it is killed, so
+  # neither its result nor its exit is ever taken for an answer; the next job
+  # then starts as it does after a finish, without the finish's delivery.
+  defp cancel_current_job(state) do
     job = state.current_job
-
-    if job[:task] do
-      Process.demonitor(job.task.ref, [:flush])
-      Process.exit(job.task.pid, :kill)
-    end
-
-    if job[:room_ref], do: Process.demonitor(job.room_ref, [:flush])
+    stop_task(job)
+    stand_down_room(job)
 
     state = %{state | current_job: nil, in_flight: MapSet.delete(state.in_flight, job.page_ref)}
     maybe_start_next_job(state)
   end
 
-  defp drop_queued_job(state, page_ref) do
+  # Drops every queued job `keep?` refuses: its Room monitor is stood down
+  # (unless `already_down` is that monitor, which has already fired) and its
+  # Page is no longer in flight.
+  defp prune_queue(state, keep?, already_down \\ nil) do
     {remaining, dropped} =
       state.queue
       |> :queue.to_list()
-      |> Enum.split_with(fn job -> job.page_ref != page_ref end)
+      |> Enum.split_with(keep?)
 
     Enum.each(dropped, fn job ->
-      if job[:room_ref], do: Process.demonitor(job.room_ref, [:flush])
+      if job[:room_ref] && job.room_ref != already_down do
+        Process.demonitor(job.room_ref, [:flush])
+      end
     end)
 
-    %{
-      state
-      | queue: :queue.from_list(remaining),
-        in_flight: MapSet.delete(state.in_flight, page_ref)
-    }
+    in_flight =
+      Enum.reduce(dropped, state.in_flight, fn job, acc -> MapSet.delete(acc, job.page_ref) end)
+
+    %{state | queue: :queue.from_list(remaining), in_flight: in_flight}
   end
 
+  defp stop_task(%{task: %Task{} = task}) do
+    Process.demonitor(task.ref, [:flush])
+    Process.exit(task.pid, :kill)
+  end
+
+  defp stop_task(_job), do: :ok
+
+  defp stand_down_room(%{room_ref: room_ref}) when not is_nil(room_ref) do
+    Process.demonitor(room_ref, [:flush])
+  end
+
+  defp stand_down_room(_job), do: :ok
+
   defp finish_current_job(state, result) do
-    if state.current_job[:room_ref] do
-      Process.demonitor(state.current_job.room_ref, [:flush])
-    end
+    stand_down_room(state.current_job)
 
     if room_alive?(state.current_job.room) do
       send(state.current_job.room, {:scored, state.current_job.page_ref, result})
@@ -212,7 +198,7 @@ defmodule Thereish.Foley.ScoreQueue do
         if room_alive?(next_job.room) do
           start_job(next_job, state)
         else
-          if next_job[:room_ref], do: Process.demonitor(next_job.room_ref, [:flush])
+          stand_down_room(next_job)
           in_flight = MapSet.delete(state.in_flight, next_job.page_ref)
           maybe_start_next_job(%{state | in_flight: in_flight})
         end

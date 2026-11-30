@@ -29,8 +29,7 @@ defmodule Thereish.Rooms.Server do
   rescue-and-log, so a failed write never takes the Room down.
 
   It keeps the task it started for the Author, a Page's Vamp and title, and
-  each Mask draw, and the Page references it put on the shared score queue.
-  When Play says a Page was left - Try again, New Gives, or the Author
+  each Mask draw. When Play says a Page was left - Try again, New Gives, or the Author
   deadline for the Author alone - those tasks are shut down and that Page's
   score job dropped, rather than left running with only their answers
   ignored. The Assayer and Voice are not kept: nothing here shuts them down.
@@ -70,8 +69,7 @@ defmodule Thereish.Rooms.Server do
           %{members: members(room), durations: durations(), now: now()}
         )
 
-      {:ok,
-       %{slug: slug, room: room, play: play, tasks: %{}, monitors: %{}, scores: MapSet.new()}}
+      {:ok, %{slug: slug, room: room, play: play, tasks: %{}, monitors: %{}}}
     else
       nil -> {:stop, {:no_such_room, slug}}
     end
@@ -141,10 +139,6 @@ defmodule Thereish.Rooms.Server do
       {key, monitors} ->
         {:noreply, %{state | tasks: Map.delete(state.tasks, key), monitors: monitors}}
     end
-  end
-
-  def handle_info({:scored, page_ref, result}, state) do
-    heard(%{state | scores: MapSet.delete(state.scores, page_ref)}, {:scored, page_ref, result})
   end
 
   # Every background result the Room hears is a command of play.
@@ -315,7 +309,7 @@ defmodule Thereish.Rooms.Server do
       end
     )
 
-    %{state | scores: MapSet.put(state.scores, page_ref)}
+    state
   end
 
   defp perform({:start_title, page_ref, gives}, state, _now) do
@@ -333,7 +327,6 @@ defmodule Thereish.Rooms.Server do
     state
     |> shutdown({:vamp, page_ref})
     |> shutdown({:title, page_ref})
-    |> then(&%{&1 | scores: MapSet.delete(&1.scores, page_ref)})
   end
 
   defp perform({:shutdown_giving, giving_ref}, state, _now) do

@@ -241,7 +241,7 @@ defmodule Thereish.Rooms.Play do
   # the replaced Page was still waiting on is shut down, while the Masks of
   # the same Gives, which the new Page still wears, are left running.
   def apply(%__MODULE__{} = play, {:retry_author, seat_id}, now) do
-    left = left_work(play)
+    left = shutdowns_for_left_page(play)
 
     with {:ok, play, effects} <- move(play, {:author_retried, %{seat_id: seat_id}}, now) do
       {:ok, play, effects ++ left}
@@ -276,7 +276,7 @@ defmodule Thereish.Rooms.Play do
   # still writing, or a late tap after the Page is written, must leave that
   # wait, that music and those times alone.
   def apply(%__MODULE__{} = play, {:reset_gives, seat_id}, now) do
-    left = left_work(play, giving: true)
+    left = shutdowns_for_cleared_giving(play)
 
     with {:ok, game, effects} <- Game.apply(play.game, {:gives_reset, %{seat_id: seat_id}}) do
       play = %{
@@ -651,19 +651,21 @@ defmodule Thereish.Rooms.Play do
 
   # The shutdowns for the work of the Page in play, read before anything
   # forgets its refs: the Author ask, and every Page asked under this giving
-  # - an Author retry asked for one of its own. New Gives clears the giving
-  # itself, so its Mask draws go too; Try again keeps them.
-  defp left_work(play, opts \\ []) do
+  # - an Author retry asked for one of its own.
+  defp shutdowns_for_left_page(play) do
     author =
       case Pacing.author_ref(play.pacing) do
         nil -> []
         ref -> [{:shutdown_author, ref}]
       end
 
-    pages = Enum.map(Pages.page_refs(play.pages), &{:shutdown_page, &1})
-    giving = if opts[:giving], do: [{:shutdown_giving, Pages.giving(play.pages)}], else: []
+    author ++ Enum.map(Pages.page_refs(play.pages), &{:shutdown_page, &1})
+  end
 
-    author ++ pages ++ giving
+  # New Gives clears the giving itself, so its Mask draws go with the Page's
+  # work. Try again keeps them: it is the same Gives being asked again.
+  defp shutdowns_for_cleared_giving(play) do
+    shutdowns_for_left_page(play) ++ [{:shutdown_giving, Pages.giving(play.pages)}]
   end
 
   defp write_page(play, ref, write) do

@@ -126,7 +126,7 @@ defmodule Thereish.Rooms.Pacing do
           beat: token() | nil,
           held: [Game.event()],
           assayer: %{step: :grading | :slow, token: token()} | nil,
-          author: %{ref: reference(), step: :writing | :still_writing, token: token()} | nil,
+          author: %{step: :writing | :still_writing, token: token()} | nil,
           author_ref: reference() | nil,
           hold: %{revealed_ms: integer(), token: token() | nil} | nil,
           opened_at: DateTime.t() | nil,
@@ -219,7 +219,7 @@ defmodule Thereish.Rooms.Pacing do
   when it was superseded, timed out or never made.
   """
   @spec author_answered(t(), reference()) :: {:current, t()} | :stale
-  def author_answered(%__MODULE__{author: %{ref: ref}} = pacing, ref) do
+  def author_answered(%__MODULE__{author: %{}, author_ref: ref} = pacing, ref) do
     {:current, %{pacing | author: nil}}
   end
 
@@ -301,7 +301,7 @@ defmodule Thereish.Rooms.Pacing do
   end
 
   def elapsed(
-        %__MODULE__{author: %{token: token, step: :still_writing, ref: ref}} = pacing,
+        %__MODULE__{author: %{token: token, step: :still_writing}, author_ref: ref} = pacing,
         :author,
         token,
         _
@@ -311,12 +311,12 @@ defmodule Thereish.Rooms.Pacing do
   end
 
   def elapsed(
-        %__MODULE__{author: %{token: token, step: :writing} = author} = pacing,
+        %__MODULE__{author: %{token: token, step: :writing}} = pacing,
         :author,
         token,
         _
       ) do
-    {pacing, effects} = author_step(pacing, author.ref, :still_writing)
+    {pacing, effects} = author_step(pacing, pacing.author_ref, :still_writing)
     {pacing, effects ++ [:broadcast]}
   end
 
@@ -431,7 +431,7 @@ defmodule Thereish.Rooms.Pacing do
 
   defp author_step(pacing, ref, step) do
     {pacing, token} = mint(pacing)
-    pacing = %{pacing | author: %{ref: ref, step: step, token: token}, author_ref: ref}
+    pacing = %{pacing | author: %{step: step, token: token}, author_ref: ref}
 
     {pacing, [{:timer, :author, token, rung_ms(pacing.durations, step)}]}
   end
