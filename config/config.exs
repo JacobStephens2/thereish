@@ -210,6 +210,9 @@ config :thereish, :steward,
           duration_seconds: 30.0,
           loop: true,
           format: "mp3_44100_128",
+          # One request is the whole job, so its deadline and its timeout
+          # are the same thirty seconds.
+          deadline_ms: 30_000,
           timeout_ms: 30_000,
           api_key: nil
         ],

@@ -216,6 +216,32 @@ defmodule Thereish.RoomFixtures do
     :ok
   end
 
+  @doc "Every pid running under the Steward's task supervisor right now."
+  def steward_pids, do: MapSet.new(Task.Supervisor.children(Thereish.Steward.Tasks))
+
+  @doc """
+  The Steward pids that appeared since `before`, once at least `count` have.
+
+  How a test names the work a Page started without reaching into the Room:
+  snapshot before, ask after.
+  """
+  def new_steward_pids(before, count) do
+    eventually(fn ->
+      pids = MapSet.difference(steward_pids(), before)
+      MapSet.size(pids) >= count && pids
+    end)
+  end
+
+  @doc "Waits until none of `pids` is alive."
+  def await_gone(pids) do
+    eventually(
+      fn -> not Enum.any?(pids, &Process.alive?/1) end,
+      "work a test was waiting to die was still running"
+    )
+
+    :ok
+  end
+
   @doc "Waits for any background notice delivery tasks to finish."
   def await_notice do
     eventually(

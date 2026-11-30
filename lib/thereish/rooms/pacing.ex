@@ -17,6 +17,9 @@ defmodule Thereish.Rooms.Pacing do
     * `{:timer, name, token, ms}` — arm a timer that answers with
       `elapsed(pacing, name, token, now)` after `ms` milliseconds
     * `{:apply, events}` — apply these Game events, in order
+    * `{:shutdown_author, ref}` — the Author deadline passed with the ask
+      made under `ref` unanswered: shut its task down. That Page's Foley is
+      not Pacing's to stop and keeps going until the Page is left
     * `:broadcast` — what every screen says about the wait has changed
 
   ## When each part of a Page happened
@@ -84,6 +87,7 @@ defmodule Thereish.Rooms.Pacing do
             held: [],
             assayer: nil,
             author: nil,
+            author_ref: nil,
             hold: nil,
             opened_at: nil,
             times: %{gives: %{}, attempts: %{}}
@@ -122,7 +126,8 @@ defmodule Thereish.Rooms.Pacing do
           beat: token() | nil,
           held: [Game.event()],
           assayer: %{step: :grading | :slow, token: token()} | nil,
-          author: %{ref: reference(), step: :writing | :still_writing, token: token()} | nil,
+          author: %{step: :writing | :still_writing, token: token()} | nil,
+          author_ref: reference() | nil,
           hold: %{revealed_ms: integer(), token: token() | nil} | nil,
           opened_at: DateTime.t() | nil,
           times: %{
@@ -138,6 +143,7 @@ defmodule Thereish.Rooms.Pacing do
   @type effect ::
           {:timer, name(), token(), non_neg_integer()}
           | {:apply, [Game.event()]}
+          | {:shutdown_author, reference()}
           | :broadcast
 
   @typedoc "What every screen is told about the Room's waits."
@@ -213,11 +219,19 @@ defmodule Thereish.Rooms.Pacing do
   when it was superseded, timed out or never made.
   """
   @spec author_answered(t(), reference()) :: {:current, t()} | :stale
-  def author_answered(%__MODULE__{author: %{ref: ref}} = pacing, ref) do
+  def author_answered(%__MODULE__{author: %{}, author_ref: ref} = pacing, ref) do
     {:current, %{pacing | author: nil}}
   end
 
   def author_answered(%__MODULE__{}, _ref), do: :stale
+
+  @doc """
+  The ref of the most recent Author ask, kept after the ask was answered or
+  given up on until the Gives are reset or the Page turns, so the Room can
+  shut that ask's task down when its Page is left.
+  """
+  @spec author_ref(t()) :: reference() | nil
+  def author_ref(%__MODULE__{author_ref: ref}), do: ref
 
   @doc """
   The Gives were reset: the Author is no longer waited on, and the Page's
@@ -287,21 +301,22 @@ defmodule Thereish.Rooms.Pacing do
   end
 
   def elapsed(
-        %__MODULE__{author: %{token: token, step: :still_writing}} = pacing,
+        %__MODULE__{author: %{token: token, step: :still_writing}, author_ref: ref} = pacing,
         :author,
         token,
         _
       ) do
-    {%{pacing | author: nil}, [{:apply, [{:author_failed, %{reason: "timed out"}}]}]}
+    {%{pacing | author: nil},
+     [{:apply, [{:author_failed, %{reason: "timed out"}}]}, {:shutdown_author, ref}]}
   end
 
   def elapsed(
-        %__MODULE__{author: %{token: token, step: :writing} = author} = pacing,
+        %__MODULE__{author: %{token: token, step: :writing}} = pacing,
         :author,
         token,
         _
       ) do
-    {pacing, effects} = author_step(pacing, author.ref, :still_writing)
+    {pacing, effects} = author_step(pacing, pacing.author_ref, :still_writing)
     {pacing, effects ++ [:broadcast]}
   end
 
@@ -342,7 +357,7 @@ defmodule Thereish.Rooms.Pacing do
   defp revealed?(phase), do: phase in [:reveal, :closed]
 
   defp forget_page(pacing) do
-    %{pacing | author: nil, opened_at: nil, times: %{gives: %{}, attempts: %{}}}
+    %{pacing | author: nil, author_ref: nil, opened_at: nil, times: %{gives: %{}, attempts: %{}}}
   end
 
   defp open_page(%{opened_at: nil} = pacing, phase, now) when phase != :waiting do
@@ -416,7 +431,7 @@ defmodule Thereish.Rooms.Pacing do
 
   defp author_step(pacing, ref, step) do
     {pacing, token} = mint(pacing)
-    pacing = %{pacing | author: %{ref: ref, step: step, token: token}}
+    pacing = %{pacing | author: %{step: step, token: token}, author_ref: ref}
 
     {pacing, [{:timer, :author, token, rung_ms(pacing.durations, step)}]}
   end

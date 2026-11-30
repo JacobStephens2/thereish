@@ -81,7 +81,7 @@ config :thereish, :steward,
       hume_secret_key: "recorded-responses-need-no-key",
       jobs: [
         effects: [timeout_ms: 1_000, api_key: "recorded-responses-need-no-key"],
-        vamp: [timeout_ms: 1_000, api_key: "recorded-responses-need-no-key"],
+        vamp: [deadline_ms: 2_000, timeout_ms: 1_000, api_key: "recorded-responses-need-no-key"],
         music: [
           deadline_ms: 2_000,
           poll_interval_ms: 5,
