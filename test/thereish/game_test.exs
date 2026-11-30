@@ -2559,7 +2559,7 @@ defmodule Thereish.GameTest do
       assert Game.view(again, "seat-Jacob").may.retry_author
     end
 
-    test "a Seat that joined after the Author was asked only watches: no Try again, no New Gives" do
+    test "either Seat, including one seated after the ask, may Try again and reset after failure" do
       state = Game.init(seat_limit: 3, seats: [seat("Mara"), seat("Jacob")])
 
       {:ok, state, []} =
@@ -2570,21 +2570,39 @@ defmodule Thereish.GameTest do
 
       {:ok, state, [_author]} = Game.apply(state, {:start_page, %{seat_id: "seat-Jacob"}})
       {:ok, state, []} = Game.apply(state, {:seat_joined, seat("Wren")})
-      {:ok, failed, []} = fail(state)
+      {:ok, failed, []} = Game.apply(state, {:author_failed, %{reason: "timed out"}})
 
-      assert Game.view(failed, "seat-Wren").late?
-      refute Game.view(failed, "seat-Wren").may.retry_author
-      refute Game.view(failed, "seat-Wren").may.reset_gives
-
-      assert {:error, :not_playing_page} =
+      assert {:ok, _state, [{:author, _}]} =
                Game.apply(failed, {:author_retried, %{seat_id: "seat-Wren"}})
 
-      assert {:error, :not_playing_page} =
-               Game.apply(failed, {:gives_reset, %{seat_id: "seat-Wren"}})
+      assert {:ok, _state, []} = Game.apply(failed, {:gives_reset, %{seat_id: "seat-Wren"}})
+    end
 
-      # The Seats whose Gives these are keep both, the allowance unspent.
-      assert Game.view(failed, "seat-Mara").may.retry_author
-      assert Game.view(failed, "seat-Jacob").may.reset_gives
+    test "Game.init does not consult application env" do
+      orig = Application.get_env(:thereish, :author_escalation_ms)
+      Application.delete_env(:thereish, :author_escalation_ms)
+      on_exit(fn -> Application.put_env(:thereish, :author_escalation_ms, orig) end)
+      assert %Game{} = Game.init(seat_limit: 2, seats: [])
+    end
+
+    test "a bad retry allowance is refused, not silently replaced" do
+      assert_raise ArgumentError, fn ->
+        Game.init(seat_limit: 2, seats: [], author_retry_allowance: -1)
+      end
+    end
+
+    test "writing the Page starts its retry count over" do
+      {:ok, failed, []} = fail(writing([]))
+
+      {:ok, retried, [{:author, _}]} =
+        Game.apply(failed, {:author_retried, %{seat_id: "seat-Mara"}})
+
+      {:ok, spent, []} = fail(retried)
+
+      {:ok, written, []} =
+        Game.apply(spent, {:page_written, %{bookends: ["cliff", "wax"]}})
+
+      assert written.author_retries_used == 0
     end
 
     defp writing_from(state) do

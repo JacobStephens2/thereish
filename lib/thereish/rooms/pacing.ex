@@ -93,13 +93,22 @@ defmodule Thereish.Rooms.Pacing do
 
   @typedoc """
   How long each wait lasts, in milliseconds. Each ladder's rungs count from the
-  moment its wait began.
+  moment its wait began. The Author's list also carries `retries`, a count
+  rather than a wait: how many times the Seats may together ask the Author
+  again for one set of Gives, kept with the escalation times so Play can hand
+  it to the Game. Pacing never reads it.
   """
   @type durations :: %{
           beat: non_neg_integer(),
           hold: non_neg_integer(),
           assayer: [slow: pos_integer(), unavailable: pos_integer()],
-          author: [still_writing: pos_integer(), deadline: pos_integer()]
+          author:
+            [still_writing: pos_integer(), deadline: pos_integer()]
+            | [
+                still_writing: pos_integer(),
+                deadline: pos_integer(),
+                retries: non_neg_integer()
+              ]
         }
 
   @attempt_times [:started_at, :assaying_started_at, :revealed_at, :advanced_at]
