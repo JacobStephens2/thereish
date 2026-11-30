@@ -1281,9 +1281,12 @@ defmodule Thereish.Game do
 
   # New Gives waits for the Author to fail. Try again is the allowance kept
   # with the Author's escalation times (`retries`, default 1), shared by
-  # every Seat for this set of Gives. New Gives and the next Page clear it.
+  # the Seats playing this Page for this set of Gives: a Seat that joined
+  # after the Author was asked only watches. New Gives and the next Page
+  # clear the allowance.
   defp may_retry_author(state, seat_id) do
-    with :ok <- taken_by_a_seat(state, seat_id) do
+    with :ok <- taken_by_a_seat(state, seat_id),
+         :ok <- playing_page_seat(state, seat_id) do
       cond do
         phase(state) != :writing or is_nil(state.author_failure) ->
           {:error, :not_failed}
@@ -1298,7 +1301,8 @@ defmodule Thereish.Game do
   end
 
   defp may_reset_gives(state, seat_id) do
-    with :ok <- taken_by_a_seat(state, seat_id) do
+    with :ok <- taken_by_a_seat(state, seat_id),
+         :ok <- playing_page_seat(state, seat_id) do
       cond do
         phase(state) != :writing -> {:error, :not_writing}
         is_nil(state.author_failure) -> {:error, :not_failed}

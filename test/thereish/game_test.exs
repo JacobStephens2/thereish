@@ -2559,6 +2559,34 @@ defmodule Thereish.GameTest do
       assert Game.view(again, "seat-Jacob").may.retry_author
     end
 
+    test "a Seat that joined after the Author was asked only watches: no Try again, no New Gives" do
+      state = Game.init(seat_limit: 3, seats: [seat("Mara"), seat("Jacob")])
+
+      {:ok, state, []} =
+        Game.apply(state, {:give_committed, %{seat_id: "seat-Mara", give: "lighthouse"}})
+
+      {:ok, state, []} =
+        Game.apply(state, {:give_committed, %{seat_id: "seat-Jacob", give: "candle"}})
+
+      {:ok, state, [_author]} = Game.apply(state, {:start_page, %{seat_id: "seat-Jacob"}})
+      {:ok, state, []} = Game.apply(state, {:seat_joined, seat("Wren")})
+      {:ok, failed, []} = fail(state)
+
+      assert Game.view(failed, "seat-Wren").late?
+      refute Game.view(failed, "seat-Wren").may.retry_author
+      refute Game.view(failed, "seat-Wren").may.reset_gives
+
+      assert {:error, :not_playing_page} =
+               Game.apply(failed, {:author_retried, %{seat_id: "seat-Wren"}})
+
+      assert {:error, :not_playing_page} =
+               Game.apply(failed, {:gives_reset, %{seat_id: "seat-Wren"}})
+
+      # The Seats whose Gives these are keep both, the allowance unspent.
+      assert Game.view(failed, "seat-Mara").may.retry_author
+      assert Game.view(failed, "seat-Jacob").may.reset_gives
+    end
+
     defp writing_from(state) do
       {:ok, state, []} =
         Game.apply(state, {:give_committed, %{seat_id: "seat-Mara", give: "harbour"}})
