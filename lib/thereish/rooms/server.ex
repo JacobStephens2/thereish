@@ -121,8 +121,8 @@ defmodule Thereish.Rooms.Server do
   # The failure metadata reads the Steward's adapter config, so it is made
   # here and Play decides where it goes.
   @impl true
-  def handle_info({:voice_spoken, attempt, kind, {:error, reason}}, state) do
-    heard(state, {:voice_spoken, attempt, kind, {:error, Steward.voice_failure(reason)}})
+  def handle_info({:voice_spoken, request, {:error, reason}}, state) do
+    heard(state, {:voice_spoken, request, {:error, Steward.voice_failure(reason)}})
   end
 
   def handle_info({:author_completed, ref, {:error, reason}}, state) do
@@ -259,14 +259,12 @@ defmodule Thereish.Rooms.Server do
     keep(state, {:author, ref}, started)
   end
 
-  # An Assayer that blows up has failed to grade, which is a thing the game has
-  # a rule for. It is not a thing the Room should die of.
-  defp perform({:ask_assayer, request}, state, _now) do
+  defp perform({:ask_assayer, request_id, request}, state, _now) do
     chronicle = Chronicle.page_views(state.room.id, :asc)
 
     Steward.answer_later(
       fn -> Steward.assay(request, chronicle: chronicle) end,
-      &{:assayed, verdict_event(&1)}
+      &{:assayed, request_id, &1}
     )
 
     state
@@ -290,8 +288,8 @@ defmodule Thereish.Rooms.Server do
     keep(state, {:mask, seat_id, giving_ref}, started)
   end
 
-  defp perform({:speak, attempt, kind, line}, state, _now) do
-    Steward.answer_later(fn -> Steward.speak(line) end, &{:voice_spoken, attempt, kind, &1})
+  defp perform({:speak, request, line}, state, _now) do
+    Steward.answer_later(fn -> Steward.speak(line) end, &{:voice_spoken, request, &1})
     state
   end
 
@@ -374,8 +372,6 @@ defmodule Thereish.Rooms.Server do
   # are looking at along with it, is worse.
   defp perform({:write_chronicle, entry}, state, now) do
     {:ok, page} = Chronicle.write(state.room.id, entry)
-
-    _ = Experiments.record_outcome(state.room.id, page, entry)
 
     Scribe.write_about(state.room, page)
 
@@ -473,7 +469,8 @@ defmodule Thereish.Rooms.Server do
       beat: Application.fetch_env!(:thereish, :reveal_beat_ms),
       hold: Application.fetch_env!(:thereish, :reveal_hold_ms),
       assayer: Application.fetch_env!(:thereish, :assayer_escalation_ms),
-      author: Application.fetch_env!(:thereish, :author_escalation_ms)
+      author: Application.fetch_env!(:thereish, :author_escalation_ms),
+      sequence: Application.get_env(:thereish, :reveal_sequence_ms)
     }
   end
 
@@ -489,12 +486,6 @@ defmodule Thereish.Rooms.Server do
   end
 
   defp wall_clock, do: DateTime.utc_now()
-
-  defp verdict_event({:ok, verdict}), do: {:verdict_received, verdict}
-
-  # The Assayer failing is a rule, not an exception: the game says it has no
-  # verdict and the call goes to the players.
-  defp verdict_event({:error, _reason}), do: {:verdict_unavailable, %{}}
 
   defp broadcast(slug, message \\ :room_changed) do
     Phoenix.PubSub.broadcast(Thereish.PubSub, Thereish.Rooms.topic(slug), message)

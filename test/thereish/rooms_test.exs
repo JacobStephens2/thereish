@@ -487,7 +487,7 @@ defmodule Thereish.RoomsTest do
         view = Rooms.snapshot(ctx.slug, viewer)
 
         assert view.phase == :bridging
-        assert [_lantern, _harbour] = view.bookends
+        assert [_lantern, _harbour, _summit, _ember] = view.bookends
       end
     end
 
@@ -809,7 +809,7 @@ defmodule Thereish.RoomsTest do
       assert view.phase == :closed
       assert view.closed == %{because: :attempts_spent, attempt: 2}
       refute view.reveal.melded?
-      assert Enum.map(view.played, & &1.bookends) == [["lantern", "harbour"]]
+      assert Enum.map(view.played, & &1.bookends) == [["lantern", "harbour", "summit", "ember"]]
     end
 
     test "one more? is a fresh Page with the same Seats", ctx do
@@ -883,6 +883,21 @@ defmodule Thereish.RoomsTest do
       assert Rooms.snapshot(ctx.slug, nil).phase == :bridging
       assert Rooms.snapshot(ctx.slug, nil).attempt.number == 2
     end
+  end
+
+  test "a Room with missing sequence settings reveals immediately without a performance" do
+    settings = Application.fetch_env!(:thereish, :reveal_sequence_ms)
+    on_exit(fn -> Application.put_env(:thereish, :reveal_sequence_ms, settings) end)
+    Application.delete_env(:thereish, :reveal_sequence_ms)
+    slug = open_room()
+    {:ok, mara} = Rooms.join(slug, "Mara", device_token())
+    {:ok, jacob} = Rooms.join(slug, "Jacob", device_token())
+    :ok = Rooms.give(slug, mara.id, "setting one")
+    :ok = Rooms.give(slug, jacob.id, "setting two")
+    await_phase(slug, :bridging)
+    view = play(%{slug: slug, mara: mara, jacob: jacob}, "cairn", "beacon")
+    assert %{duration: 0, steps: [], elapsed: 0} = view.reveal_sequence
+    assert view.can_advance?
   end
 
   describe "the Assayer remembers its Quips (ticket 11)" do
@@ -1577,7 +1592,7 @@ defmodule Thereish.RoomsTest do
 
       view = await_phase(ctx.slug, :bridging)
       assert view.phase == :bridging
-      assert [_b1, _b2] = view.bookends
+      assert [_b1, _b2, _b3, _b4] = view.bookends
     end
 
     test "an Author failure allows retry or entering new settings", ctx do
@@ -1822,9 +1837,10 @@ defmodule Thereish.RoomsTest do
       refute Map.has_key?(view, :arm)
       refute Map.has_key?(view, :current_arm)
 
-      json = Jason.encode!(view)
-      refute json =~ ~r/"arm"\s*:\s*"bait"/
-      refute json =~ ~r/"arm"\s*:\s*"plain"/
+      # A snapshot contains domain structs such as Mask and is not a JSON
+      # document. Inspect the whole value, without truncating nested metadata.
+      snapshot = inspect(view, limit: :infinity, printable_limit: :infinity)
+      refute snapshot =~ ~r/(?:\barm:|"arm"\s*=>)\s*[:"](?:bait|plain|flash|astra)\b/
     end
 
     test "author_model assigns alternating arms and allows bookends taps at closed", ctx do
@@ -1858,7 +1874,8 @@ defmodule Thereish.RoomsTest do
 
       [page] = Chronicle.pages(room.id)
       count = page.author_meta["count"] || page.author_meta[:count]
-      assert count == 2
+      # Two Gives, two Bookends each (ADR-0022).
+      assert count == 4
 
       assert :ok = Rooms.next_page(ctx.slug, ctx.mara.id)
       await_phase(ctx.slug, :giving)
@@ -2164,6 +2181,26 @@ defmodule Thereish.RoomsTest do
       assert is_nil(view.prologue)
     end
 
+    test "Nudges default to on and the Room restores its choice after a restart", ctx do
+      assert Rooms.snapshot(ctx.slug, ctx.mara.id).nudges_enabled?
+      assert :ok = Rooms.toggle(ctx.slug, :nudges)
+
+      pid = GenServer.whereis(Server.via(ctx.slug))
+      ref = Process.monitor(pid)
+      Process.exit(pid, :kill)
+      assert_receive {:DOWN, ^ref, :process, ^pid, :killed}
+
+      view =
+        once_restarted(fn ->
+          {:ok, _slug, _pid} = Rooms.ensure_started(ctx.slug)
+          Rooms.snapshot(ctx.slug, ctx.mara.id)
+        end)
+
+      refute view.nudges_enabled?
+      assert :ok = Rooms.toggle(ctx.slug, :nudges)
+      assert Rooms.snapshot(ctx.slug, ctx.mara.id).nudges_enabled?
+    end
+
     test "prologue_skipped survives a Room process restart", ctx do
       assert :ok = Rooms.skip_prologue(ctx.slug)
 
@@ -2387,6 +2424,19 @@ defmodule Thereish.RoomsTest do
       await_phase(ctx.slug, :giving)
 
       assert {:error, :not_found} = Rooms.voice_audio(ctx.slug, 1)
+
+      :ok = Rooms.release_speaker(ctx.slug, ctx.token_a)
+      :ok = Rooms.give(ctx.slug, ctx.mara.id, "deep canyon")
+      :ok = Rooms.give(ctx.slug, ctx.jacob.id, "echoing wind")
+      await_phase(ctx.slug, :bridging)
+      :ok = Rooms.commit_bridge(ctx.slug, ctx.mara.id, "cairn")
+      :ok = Rooms.commit_bridge(ctx.slug, ctx.jacob.id, "cairn")
+      await_phase(ctx.slug, :closed)
+
+      room = Repo.get_by!(Thereish.Rooms.Room, slug: ctx.slug)
+      assert [first, second] = Chronicle.pages(room.id)
+      assert [%{verdicts: [%{voice_meta: %{"provider" => "fake"}}]}] = first.attempts
+      assert [%{verdicts: [%{voice_meta: nil}]}] = second.attempts
     end
   end
 
@@ -3433,6 +3483,16 @@ defmodule Thereish.RoomsTest do
       assert page_before.music_meta.failure == "unfinished"
       assert [%{track: nil} | _] = Thereish.Chronicle.page_views(ctx.slug)
 
+      for experiment_id <- ["author_model", "channel"] do
+        assert [%{page_id: page_id}] =
+                 ExperimentFixtures.outcomes(page_before.room_id, experiment_id)
+
+        assert page_id == page_before.id
+
+        assert [%{page_id: ^page_id}] =
+                 ExperimentFixtures.assignments(page_before.room_id, experiment_id)
+      end
+
       eventually(
         fn ->
           [page_after | _] = page_rows(ctx.slug)
@@ -3443,6 +3503,7 @@ defmodule Thereish.RoomsTest do
       )
 
       [page_after | _] = page_rows(ctx.slug)
+      assert page_after.id == page_before.id
       assert is_nil(page_after.music_meta.failure)
       assert [%{track: track} | _] = Thereish.Chronicle.page_views(ctx.slug)
       assert track
@@ -3997,6 +4058,7 @@ defmodule Thereish.RoomsTest do
 
     test "a Page played under an assigned arm records its outcome under that arm", ctx do
       meld(ctx)
+      assert :ok = Rooms.tap_bookends(ctx.slug, ctx.mara.id, "great")
       :ok = Rooms.next_page(ctx.slug, ctx.mara.id)
       meld(ctx)
 
@@ -4009,6 +4071,53 @@ defmodule Thereish.RoomsTest do
         Map.new(ExperimentFixtures.outcomes(ctx.room.id, "author_model"), &{&1.page_id, &1.arm})
 
       assert outcomes == %{first.id => "flash", second.id => "astra"}
+
+      assert Map.new(ExperimentFixtures.outcomes(ctx.room.id, "channel"), &{&1.page_id, &1.arm}) ==
+               %{first.id => "nudge_on", second.id => "nudge_off"}
+
+      for experiment_id <- ["author_model", "channel"] do
+        assert Enum.map(ExperimentFixtures.assignments(ctx.room.id, experiment_id), & &1.page_id) ==
+                 [first.id, second.id]
+
+        [first_outcome, second_outcome] = ExperimentFixtures.outcomes(ctx.room.id, experiment_id)
+        assert first_outcome.taps == %{ctx.mara.id => "great"}
+        assert second_outcome.taps == %{}
+      end
+    end
+
+    test "a database rejection leaves the Room playing without a Page acknowledgement or Recap",
+         ctx do
+      pid = GenServer.whereis(Server.via(ctx.slug))
+
+      Repo.query!("""
+      ALTER TABLE chronicle_experiment_outcomes ADD CONSTRAINT reject_channel_outcome
+      CHECK (experiment_id != 'channel') NOT VALID
+      """)
+
+      try do
+        log = capture_log(fn -> meld(ctx) end)
+        assert log =~ "the Chronicle could not be written"
+        assert GenServer.whereis(Server.via(ctx.slug)) == pid
+        assert Rooms.snapshot(ctx.slug, ctx.mara.id).phase == :closed
+        assert Chronicle.pages(ctx.room.id) == []
+
+        for experiment_id <- ["author_model", "channel"] do
+          assert ExperimentFixtures.outcomes(ctx.room.id, experiment_id) == []
+          assert [%{page_id: nil}] = ExperimentFixtures.assignments(ctx.room.id, experiment_id)
+        end
+
+        # A Page write waits for acknowledgement, which the rejected Entry never got.
+        assert :ok = Rooms.tap_bookends(ctx.slug, ctx.mara.id, "great")
+        assert ExperimentFixtures.bookends_taps(ctx.room.id) == []
+        await_scribe()
+        assert Chronicle.recaps(ctx.room.id) == []
+        assert :ok = Rooms.next_page(ctx.slug, ctx.mara.id)
+        assert Rooms.snapshot(ctx.slug, ctx.mara.id).phase == :giving
+      after
+        Repo.query!(
+          "ALTER TABLE chronicle_experiment_outcomes DROP CONSTRAINT reject_channel_outcome"
+        )
+      end
     end
   end
 

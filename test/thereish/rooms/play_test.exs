@@ -28,6 +28,12 @@ defmodule Thereish.Rooms.PlayTest do
   @track %{path: "/media/track.mp3", meta: %{provider: "fake"}}
   @assignment %Assignment{id: "assignment-1", experiment_id: "author_model", arm: :astra}
 
+  # The Page's Assignment with the channel Experiment's Arm beside the
+  # Author's, as `Experiments.assign/1` hands one out.
+  defp channel(arm) do
+    %{@assignment | also: [%Assignment{id: "assignment-2", experiment_id: "channel", arm: arm}]}
+  end
+
   # A Room as full as its Seats, unless `room` says otherwise.
   defp new(opts \\ []) do
     seats = Keyword.get(opts, :seats, @seats)
@@ -37,10 +43,10 @@ defmodule Thereish.Rooms.PlayTest do
   end
 
   # Applies a command the Room's process would run, answering the asks that
-  # a real Room answers with a follow-up command. `writes` names the Chronicle
-  # Page id each `{:write_chronicle, _}` comes back with.
+  # a real Room answers with a follow-up command. `written` names the Chronicle
+  # Page id each `{:write_chronicle, _}` comes back with. `now` sets the clock.
   defp run(play, command, opts \\ []) do
-    {:ok, play, effects} = Play.apply(play, command, @now)
+    {:ok, play, effects} = Play.apply(play, command, opts[:now] || @now)
     follow_up(play, effects, opts)
   end
 
@@ -57,8 +63,8 @@ defmodule Thereish.Rooms.PlayTest do
     end)
   end
 
-  defp answer({:open_page, request, assignment}, _opts),
-    do: {:page_opened, request, assignment || @assignment, nil}
+  defp answer({:open_page, request, assignment}, opts),
+    do: {:page_opened, request, assignment || opts[:assignment] || @assignment, nil}
 
   defp answer({:look_up_track, page_ref, _gives}, _opts), do: {:track_looked_up, page_ref, nil}
 
@@ -78,15 +84,19 @@ defmodule Thereish.Rooms.PlayTest do
   # Both Gives in, the Author asked and answered. Answers the Play at the
   # Bookends, the Page ref its Foley was asked under and the giving ref its
   # Masks were drawn under.
-  defp written(play) do
-    {play, given} = run(play, {:give, "mara", "deep canyon"})
-    {play, opened} = run(play, {:give, "jacob", "echoing wind"})
+  defp written(play, opts \\ []) do
+    {play, given} = run(play, {:give, "mara", "deep canyon"}, opts)
+    {play, opened} = run(play, {:give, "jacob", "echoing wind"}, opts)
     {:draw_mask, "mara", giving, "deep canyon", _colour} = find(given, :draw_mask)
     {:ask_author, ref, _request, _arm} = find(opened, :ask_author)
     {:start_vamp, page_ref, _gives} = find(opened, :start_vamp)
 
     {play, _} =
-      run(play, {:author_completed, ref, {:ok, %{bookends: ["lighthouse", "picnic"], meta: %{}}}})
+      run(
+        play,
+        {:author_completed, ref, {:ok, %{bookends: ["lighthouse", "picnic"], meta: %{}}}},
+        opts
+      )
 
     {play, page_ref, giving}
   end
@@ -97,14 +107,21 @@ defmodule Thereish.Rooms.PlayTest do
   end
 
   defp verdict(closeness, quip \\ "a quip") do
-    {:verdict_received,
+    {:ok,
      %{closeness: closeness, reasoning: "r", quip: quip, furthest: ["cairn", "cairo"], meta: %{}}}
+  end
+
+  defp at(ms), do: %{ms: ms, at: DateTime.add(@now.at, ms, :millisecond)}
+
+  defp assay_reply(effects, result) do
+    {:ask_assayer, request_id, _request} = find(effects, :ask_assayer)
+    {:assayed, request_id, result}
   end
 
   # The Verdict lands during the Beat and is applied when the Beat ends.
   defp assayed(play, bridged, closeness, opts) do
     {:timer, :beat, token, _ms} = find(bridged, :timer)
-    {play, heard} = run(play, {:assayed, verdict(closeness)}, opts)
+    {play, heard} = run(play, assay_reply(bridged, verdict(closeness)), opts)
     {play, beat} = run(play, {:pacing, :beat, token}, opts)
     {play, heard ++ beat}
   end
@@ -147,7 +164,8 @@ defmodule Thereish.Rooms.PlayTest do
       assert {:ok, play, [{:persist_room, %{speaker: @speaker}}, :broadcast | voiced]} =
                Play.apply(play, {:room_fact, {:claim_speaker, @speaker}}, @now)
 
-      assert {:speak, 1, :bookends, _line} = find(voiced, :speak)
+      assert {:speak, request, _line} = find(voiced, :speak)
+      assert is_reference(request)
       assert view(play, nil, @speaker).speaker?
     end
 
@@ -299,12 +317,12 @@ defmodule Thereish.Rooms.PlayTest do
       assert view(play).bookends == ["lighthouse", "picnic"]
 
       {play, bridged} = bridges(play, "cairn", "cairn")
-      assert {:ask_assayer, %{bridges: _}} = find(bridged, :ask_assayer)
+      assert {:ask_assayer, _request_id, %{bridges: _}} = find(bridged, :ask_assayer)
       assert phase(play) == :assaying
 
       # The Verdict is held for the Beat, then applied.
       {:timer, :beat, token, 2_500} = find(bridged, :timer)
-      {play, heard} = run(play, {:assayed, verdict(95)})
+      {play, heard} = run(play, assay_reply(bridged, verdict(95)))
       assert find(heard, :write_chronicle) == nil
       assert phase(play) == :assaying
 
@@ -340,6 +358,50 @@ defmodule Thereish.Rooms.PlayTest do
     end
   end
 
+  describe "the Nudge, the Call and the Reaction (#200)" do
+    test "a Nudge reaches the Game and asks the Room for nothing but a broadcast" do
+      {play, _page_ref, _giving} = written(new())
+
+      {play, nudged} = run(play, {:nudge, "mara", "beacon"})
+
+      assert nudged == [:broadcast]
+      assert [%{seat_id: "mara", word: "beacon", attempt: 1}] = view(play).nudges
+      assert view(play, "mara").your_nudges_left == 0
+    end
+
+    test "the Assayer is never told a Nudge" do
+      {play, _page_ref, _giving} = written(new())
+      {play, _nudged} = run(play, {:nudge, "mara", "beacon"})
+      {_play, bridged} = bridges(play, "cairn", "cairo")
+
+      assert {:ask_assayer, _request_id, request} = find(bridged, :ask_assayer)
+      refute inspect(request) =~ "beacon"
+    end
+
+    test "a Call reaches the Game inside the Beat and is refused outside it" do
+      {play, _page_ref, _giving} = written(new())
+
+      assert Play.apply(play, {:call, "mara", :close}, @now) == {:error, :call_window_closed}
+
+      {play, _bridged} = bridges(play, "cairn", "cairo")
+      {play, called} = run(play, {:call, "mara", "almost"})
+
+      assert called == [:broadcast]
+      assert [%{seat_id: "mara", band: :almost}] = view(play).calls
+    end
+
+    test "a Reaction reaches the Game at the reveal" do
+      {play, _page_ref, _giving} = written(new())
+      {play, bridged} = bridges(play, "cairn", "cairo")
+      {play, _revealed} = assayed(play, bridged, 83, [])
+
+      {play, reacted} = run(play, {:react, "mara", "ooh"})
+
+      assert reacted == [:broadcast]
+      assert [%{seat_id: "mara", reaction: :ooh}] = view(play).reactions
+    end
+  end
+
   describe "the Page's Assignment" do
     test "from the Page's opening reaches its Entry at the close and its Bookends tap's write" do
       {play, _page_ref, _giving} = written(new())
@@ -354,14 +416,143 @@ defmodule Thereish.Rooms.PlayTest do
     end
   end
 
+  describe "the channel Experiment's Arm" do
+    test "turning Nudges off preserves this Page's allowance and chips, then takes effect" do
+      {play, _page_ref, _giving} = written(new())
+      {play, _} = run(play, {:nudge, "mara", "beacon"})
+      {play, _} = run(play, {:room_fact, {:toggle, :nudges}})
+
+      refute view(play).nudges_enabled?
+      assert [%{word: "beacon"}] = view(play).nudges
+      assert view(play, "jacob").may.nudge
+      assert {:ok, _play, _effects} = Play.apply(play, {:nudge, "jacob", "signal"}, @now)
+
+      {play, _} = meld(play, written: "page-1")
+      {play, _} = run(play, {:next_page, "mara", @members})
+      {play, _page_ref, _giving} = written(play)
+
+      assert view(play).nudges == []
+      assert Play.apply(play, {:nudge, "mara", "beacon"}, @now) == {:error, :nudges_off}
+
+      {play, _} = run(play, {:room_fact, {:toggle, :nudges}})
+      assert Play.apply(play, {:nudge, "mara", "beacon"}, @now) == {:error, :nudges_off}
+
+      {play, _} = meld(play, written: "page-2")
+      {play, _} = run(play, {:next_page, "mara", @members})
+      {play, _page_ref, _giving} = written(play, assignment: channel(:nudge_on))
+
+      assert view(play, "mara").your_nudges_left == 1
+      assert view(play, "mara").may.nudge
+    end
+
+    test "retrying the Author keeps the Page's original Nudge budget" do
+      {play, _} = run(new(), {:give, "mara", "deep canyon"})
+      {play, opened} = run(play, {:give, "jacob", "echoing wind"})
+      {:ask_author, ref, _request, _arm} = find(opened, :ask_author)
+
+      {play, _} = run(play, {:author_completed, ref, {:error, :unavailable}})
+      {play, _} = run(play, {:room_fact, {:toggle, :nudges}})
+      {play, retried} = run(play, {:retry_author, "mara"})
+      {:ask_author, retry_ref, _request, _arm} = find(retried, :ask_author)
+
+      {play, _} =
+        run(
+          play,
+          {:author_completed, retry_ref, {:ok, %{bookends: ["lighthouse", "picnic"], meta: %{}}}}
+        )
+
+      refute view(play).nudges_enabled?
+      assert view(play, "mara").may.nudge
+    end
+
+    test "a Room with Nudges off gives its next Page no budget, even with an on Arm" do
+      {play, _page_ref, _giving} =
+        written(new(room: %{nudges: false}), assignment: channel(:nudge_on))
+
+      assert view(play, "mara").your_nudges_left == 0
+      refute view(play, "mara").may.nudge
+      assert Play.apply(play, {:nudge, "mara", "beacon"}, @now) == {:error, :nudges_off}
+    end
+
+    test "on its off Arm leaves the Page with no Nudge to spend" do
+      {play, _page_ref, _giving} = written(new(), assignment: channel(:nudge_off))
+
+      assert view(play, "mara").your_nudges_left == 0
+      refute view(play, "mara").may.nudge
+      assert Play.apply(play, {:nudge, "mara", "beacon"}, @now) == {:error, :nudges_off}
+    end
+
+    test "on its on Arm leaves the configured budget alone" do
+      {play, _page_ref, _giving} = written(new(), assignment: channel(:nudge_on))
+
+      assert view(play, "mara").your_nudges_left == 1
+      assert view(play, "mara").may.nudge
+    end
+
+    test "is not read off the Author's Arm, which says nothing about it" do
+      {play, _page_ref, _giving} = written(new())
+
+      assert view(play, "mara").your_nudges_left == 1
+    end
+
+    test "a Page the Experiment assigned nothing gets the configured budget back" do
+      {play, _page_ref, _giving} = written(new(), assignment: channel(:nudge_off))
+      refute view(play, "mara").may.nudge
+
+      {play, _} = meld(play, assignment: channel(:nudge_off), written: "page-1")
+      {play, _} = run(play, {:next_page, "mara", @members})
+
+      # The Page after it is handed an Assignment with no channel Arm at all —
+      # a lost row, or the default a rescue hands back — so it plays the
+      # configured budget rather than inheriting the Arm before it.
+      {play, _page_ref, _giving} = written(play)
+
+      assert view(play, "mara").your_nudges_left == 1
+      assert view(play, "mara").may.nudge
+    end
+  end
+
   describe "a turned Page" do
-    test "a Page whose write Voice held is still written, with what was held for it" do
+    for order <- [:before_current, :after_current] do
+      test "old Bookends delivered #{order} cannot become the next Page's clip" do
+        {play, _page_ref, _giving} = written(new())
+        {play, claimed} = run(play, {:room_fact, {:claim_speaker, @speaker}})
+        {:speak, old, "lighthouse. picnic"} = find(claimed, :speak)
+        {play, _} = meld(play)
+        {play, _} = run(play, {:next_page, "mara", @members}, written: "page-1")
+        {play, _} = run(play, {:room_fact, {:release_speaker, @speaker}})
+        {play, _page_ref, _giving} = written(play)
+        {play, claimed} = run(play, {:room_fact, {:claim_speaker, @speaker}})
+        {:speak, current, _line} = find(claimed, :speak)
+        refute old == current
+
+        if unquote(order) == :before_current do
+          assert {:ok, ^play, [{:log, :warning, _}]} =
+                   Play.apply(play, {:voice_spoken, old, {:ok, %{audio: "old"}}}, @now)
+
+          assert {:error, :not_found} = Play.clip(play, 1, :bookends)
+        end
+
+        assert {play, [{:broadcast, {:bookends_ready, 1}}]} =
+                 run(play, {:voice_spoken, current, {:ok, %{audio: "current"}}})
+
+        if unquote(order) == :after_current do
+          assert {:ok, ^play, [{:log, :warning, _}]} =
+                   Play.apply(play, {:voice_spoken, old, {:ok, %{audio: "old"}}}, @now)
+        end
+
+        assert {:ok, "current", :mp3} = Play.clip(play, 1, "bookends")
+        assert is_binary(Jason.encode!(view(play)))
+      end
+    end
+
+    test "a Page whose Entry Pages held is still written, with what was held for it" do
       {play, _} = run(new(), {:room_fact, {:claim_speaker, @speaker}})
       {play, _page_ref, giving} = written(play)
 
       # With a Speaker, the Verdict is spoken, so the close waits for it.
       {play, closed} = meld(play)
-      assert {:speak, 1, :verdict, _line} = find(closed, :speak)
+      assert {:speak, request, _line} = find(closed, :speak)
       assert find(closed, :write_chronicle) == nil
 
       {play, tapped} = run(play, {:tap_bookends, "mara", "great"})
@@ -383,28 +574,146 @@ defmodule Thereish.Rooms.PlayTest do
         run(play, {:mask_landed, "mara", giving, %Mask{url: "/m.png", meta: %{}}})
 
       assert {:write_page, "page-1", {:mask, "mara", _mask}} = find(landed, :write_page)
+      assert view(play, "mara").your_mask == nil
+
+      {play, spoken} = run(play, {:voice_spoken, request, {:ok, %{audio: "late"}}})
+      assert find(spoken, :write_chronicle) == nil
 
       {_play, given} = run(play, {:give, "mara", "harbour"})
       assert {:draw_mask, "mara", new_giving, _give, _colour} = find(given, :draw_mask)
       refute new_giving == giving
     end
+
+    test "an unacknowledged turn releases no FIFO and cannot bind it to the next Page" do
+      {play, _} = run(new(), {:room_fact, {:claim_speaker, @speaker}})
+      {play, old_ref, giving} = written(play)
+      {play, _} = meld(play)
+      {play, _} = run(play, {:tap_bookends, "mara", "great"})
+
+      {play, turned} = run(play, {:next_page, "mara", @members})
+      assert [:write_chronicle | _] = tags(turned)
+      assert find(turned, :write_page) == nil
+      assert {:error, :page_open} = Play.apply(play, {:next_page, "mara", @members}, @now)
+
+      {play, _} = run(play, {:room_fact, {:release_speaker, @speaker}})
+      {play, _ref, _giving} = written(play)
+      {play, closed} = meld(play, written: "page-2")
+      assert {:write_chronicle, _} = find(closed, :write_chronicle)
+      assert find(closed, :write_page) == nil
+
+      {play, landed} = run(play, {:mask_landed, "mara", giving, %Mask{url: "/old", meta: %{}}})
+      assert find(landed, :write_page) == nil
+      {_play, scored} = run(play, {:scored, old_ref, {:ok, @track}})
+      assert find(scored, :write_page) == nil
+    end
   end
 
-  describe "results that land while Voice holds the write" do
+  describe "results that land while Pages holds the Entry" do
+    for outcome <- [:ok, :error] do
+      test "old Page completions cannot release Attempt 1's Entry before its current #{outcome}" do
+        {play, _} = run(new(), {:room_fact, {:claim_speaker, @speaker}})
+        {play, _page_ref, _giving} = written(play)
+        {play, closed} = meld(play)
+        {:speak, old, _line} = find(closed, :speak)
+
+        {play, turned} = run(play, {:next_page, "mara", @members}, written: "page-1")
+        assert [:write_chronicle | _] = tags(turned)
+        {play, _page_ref, _giving} = written(play)
+        {play, closed} = meld(play)
+        {:speak, current, _line} = find(closed, :speak)
+        refute old == current
+        assert find(closed, :write_chronicle) == nil
+        {play, tapped} = run(play, {:tap_bookends, "mara", "great"})
+        assert find(tapped, :write_page) == nil
+
+        old_failure = %{"provider" => "old-page", "failure" => "old failure"}
+
+        for request <- [old, make_ref()],
+            result <- [{:ok, %{audio: "old"}}, {:error, old_failure}] do
+          assert {:ok, ^play, effects} =
+                   Play.apply(play, {:voice_spoken, request, result}, @now)
+
+          assert Enum.all?(effects, &match?({:log, _, _}, &1))
+          assert {:error, :not_found} = Play.clip(play, 1, :verdict)
+        end
+
+        failure = %{"provider" => "current-page", "failure" => "current failure"}
+
+        result =
+          if unquote(outcome) == :ok,
+            do: {:ok, %{audio: "current", meta: %{provider: "current-page"}}},
+            else: {:error, failure}
+
+        {play, completed} = run(play, {:voice_spoken, current, result}, written: "page-2")
+        {:write_chronicle, entry} = find(completed, :write_chronicle)
+        assert [%{number: 1, verdicts: [%{voice_meta: meta}]}] = entry.attempts
+        assert meta["provider"] == "current-page"
+
+        if unquote(outcome) == :ok do
+          assert [:write_chronicle, :write_page, :broadcast] = tags(completed)
+          assert List.last(completed) == {:broadcast, {:voice_ready, 1}}
+          assert {:ok, "current", :mp3} = Play.clip(play, 1, :verdict)
+        else
+          assert [:log, :write_chronicle, :write_page] = tags(completed)
+          assert meta == failure
+        end
+
+        assert {:write_page, "page-2", {:bookends_tap, %{label: "great"}}} =
+                 find(completed, :write_page)
+
+        for request <- [old, current],
+            duplicate <- [{:ok, %{audio: "duplicate"}}, {:error, old_failure}] do
+          assert {:ok, ^play, effects} =
+                   Play.apply(play, {:voice_spoken, request, duplicate}, @now)
+
+          assert Enum.all?(effects, &match?({:log, _, _}, &1))
+        end
+      end
+    end
+
+    test "an earlier Attempt's Verdict failure keeps its metadata without releasing the latest Entry" do
+      {play, _} = run(new(), {:room_fact, {:claim_speaker, @speaker}})
+      {play, _page_ref, _giving} = written(play)
+      {play, bridged} = bridges(play, "cairn", "cairo")
+      {play, revealed} = assayed(play, bridged, 10, [])
+      {:speak, earlier, _line} = find(revealed, :speak)
+
+      {play, _} = run(play, {:next_attempt, "mara"})
+      {play, bridged} = bridges(play, "echo", "echo")
+      {play, closed} = assayed(play, bridged, 95, [])
+      {:speak, latest, _line} = find(closed, :speak)
+      assert find(closed, :write_chronicle) == nil
+
+      earlier_meta = %{"provider" => "earlier", "failure" => "timeout"}
+      {play, effects} = run(play, {:voice_spoken, earlier, {:error, earlier_meta}})
+      assert [{:log, :warning, _}] = effects
+      assert {:error, :not_found} = Play.clip(play, 2, :verdict)
+
+      {_play, completed} =
+        run(play, {:voice_spoken, latest, {:ok, %{audio: "latest", meta: %{provider: "latest"}}}},
+          written: "page-1"
+        )
+
+      assert [{:write_chronicle, entry}, {:broadcast, {:voice_ready, 2}}] = completed
+
+      assert [
+               %{number: 1, verdicts: [%{voice_meta: ^earlier_meta}]},
+               %{number: 2, verdicts: [%{voice_meta: %{"provider" => "latest"}}]}
+             ] = entry.attempts
+    end
+
     test "a Bookends tap and a Track are written onto that Page, in the order they landed" do
       {play, _} = run(new(), {:room_fact, {:claim_speaker, @speaker}})
       {play, page_ref, _giving} = written(play)
       {play, closed} = meld(play)
-      {:speak, 1, :verdict, _line} = find(closed, :speak)
+      {:speak, request, _line} = find(closed, :speak)
 
       {play, tapped} = run(play, {:tap_bookends, "jacob", "flat"})
       {play, scored} = run(play, {:scored, page_ref, {:ok, @track}})
       assert find(tapped ++ scored, :write_page) == nil
 
       {_play, spoken} =
-        run(play, {:voice_spoken, 1, :verdict, {:ok, %{audio: "mp3", meta: %{}}}},
-          written: "page-1"
-        )
+        run(play, {:voice_spoken, request, {:ok, %{audio: "mp3", meta: %{}}}}, written: "page-1")
 
       assert [
                {:write_chronicle, entry},
@@ -419,10 +728,11 @@ defmodule Thereish.Rooms.PlayTest do
     test "a write that failed releases nothing: the results held for it stay held" do
       {play, _} = run(new(), {:room_fact, {:claim_speaker, @speaker}})
       {play, _page_ref, _giving} = written(play)
-      {play, _} = meld(play)
+      {play, closed} = meld(play)
+      {:speak, request, _line} = find(closed, :speak)
       {play, _} = run(play, {:tap_bookends, "jacob", "flat"})
 
-      {_play, spoken} = run(play, {:voice_spoken, 1, :verdict, {:error, %{"failure" => "x"}}})
+      {_play, spoken} = run(play, {:voice_spoken, request, {:error, %{"failure" => "x"}}})
       assert {:write_chronicle, _entry} = find(spoken, :write_chronicle)
       assert find(spoken, :write_page) == nil
     end
@@ -590,34 +900,268 @@ defmodule Thereish.Rooms.PlayTest do
     end
   end
 
+  describe "the Assayer's wait" do
+    test "an expired answer leaves the next Attempt waiting for its own Verdict" do
+      {play, _} = run(new(), {:room_fact, {:claim_speaker, @speaker}})
+      {play, _page_ref, _giving} = written(play)
+      {play, first} = bridges(play, "cairn", "cairo")
+
+      assert [
+               {:timer, :beat, beat, 2_500},
+               {:ask_assayer, request_id, %{bridges: ["cairn", "cairo"]}},
+               {:timer, :assayer, grading, 4_000},
+               :broadcast
+             ] = first
+
+      refute request_id in [beat, grading]
+
+      {:ok, play, []} = Play.apply(play, {:pacing, :beat, beat}, at(2_500))
+
+      {:ok, play, [{:timer, :assayer, slow, 6_000}, :broadcast]} =
+        Play.apply(play, {:pacing, :assayer, grading}, at(4_000))
+
+      {:ok, play, [:broadcast]} = Play.apply(play, {:pacing, :assayer, slow}, at(10_000))
+      assert %{phase: :reveal, reveal: %{graded?: false}} = view(play)
+
+      {play, _} = run(play, {:next_attempt, "mara"}, now: at(10_100))
+      {play, second} = bridges(play, "echo", "echo", now: at(10_500))
+      {:timer, :beat, second_beat, 2_500} = find(second, :timer)
+
+      late_timers = [
+        {:pacing, :beat, beat},
+        {:pacing, :assayer, grading},
+        {:pacing, :assayer, slow}
+      ]
+
+      play = assert_ignored(play, late_timers, at(12_000))
+
+      {:ok, play, []} = Play.apply(play, {:pacing, :beat, second_beat}, at(13_000))
+      waiting = view(play)
+      assert %{phase: :assaying, attempt: %{number: 2}, assayer_step: :grading} = waiting
+
+      expired = assay_reply(first, verdict(10, "An expired Quip"))
+      {:ok, unchanged, effects} = Play.apply(play, expired, at(13_100))
+      assert effects == []
+      assert view(unchanged) == waiting
+
+      current = assay_reply(second, verdict(95, "The current Quip"))
+
+      assert {:ok, closed, [{:speak, speech, "meld. The current Quip"}, :broadcast]} =
+               Play.apply(unchanged, current, at(13_200))
+
+      assert %{phase: :closed, reveal: %{closeness: 95, quip: "The current Quip"}} = view(closed)
+
+      {_play, effects} =
+        run(
+          closed,
+          {:voice_spoken, speech, {:ok, %{audio: "current", meta: %{provider: "current"}}}},
+          now: at(13_300)
+        )
+
+      assert [{:write_chronicle, entry}, {:broadcast, {:voice_ready, 2}}] = effects
+
+      assert [
+               %{number: 1, verdicts: [%{graded?: false, voice_meta: nil}]},
+               %{number: 2, verdicts: [%{closeness: 95, voice_meta: %{"provider" => "current"}}]}
+             ] = entry.attempts
+    end
+
+    test "an expired answer from a previous Page's Attempt 1 is dropped during the new Attempt 1" do
+      durations = %{@durations | beat: 12_000}
+      {play, _} = run(new(durations: durations), {:room_fact, {:claim_speaker, @speaker}})
+      {play, _page_ref, _giving} = written(play)
+      {play, first} = bridges(play, "cairn", "cairn")
+
+      assert [
+               {:timer, :beat, first_beat, 12_000},
+               {:ask_assayer, _request_id, _request},
+               {:timer, :assayer, grading, 4_000},
+               :broadcast
+             ] = first
+
+      assert {:ok, play, [{:timer, :assayer, slow, 6_000}, :broadcast]} =
+               Play.apply(play, {:pacing, :assayer, grading}, at(4_000))
+
+      assert {:ok, play, [:broadcast]} = Play.apply(play, {:pacing, :assayer, slow}, at(10_000))
+      assert %{phase: :reveal, reveal: %{graded?: false}} = view(play)
+
+      {play, _} = run(play, {:propose_overrule, "mara", closeness: 95}, now: at(10_100))
+      {play, closed} = run(play, {:agree_overrule, "jacob"}, now: at(10_200), written: "page-1")
+      assert {:write_chronicle, _entry} = find(closed, :write_chronicle)
+      assert %{phase: :closed, attempt: %{number: 1}} = view(play)
+
+      {play, _} = run(play, {:next_page, "mara", @members}, now: at(10_300))
+      {play, _page_ref, _giving} = written(play, now: at(10_400))
+      {play, second} = bridges(play, "echo", "echo", now: at(10_500))
+      {:timer, :beat, second_beat, 12_000} = find(second, :timer)
+      assert %{phase: :assaying, attempt: %{number: 1}, assayer_step: :grading} = view(play)
+
+      prior = [
+        {:pacing, :beat, first_beat},
+        assay_reply(first, verdict(95, "The first Page")),
+        assay_reply(first, {:error, :timeout})
+      ]
+
+      play = assert_ignored(play, prior, at(12_000))
+
+      current = assay_reply(second, verdict(95, "The current Page"))
+
+      assert {:ok, held, [{:speak, speech, "meld. The current Page"}]} =
+               Play.apply(play, current, at(12_100))
+
+      assert {:ok, closed, [:broadcast]} =
+               Play.apply(held, {:pacing, :beat, second_beat}, at(22_500))
+
+      assert %{phase: :closed, reveal: %{quip: "The current Page"}} = view(closed)
+
+      reply =
+        {:voice_spoken, speech, {:ok, %{audio: "current", meta: %{provider: "second-page"}}}}
+
+      assert {:ok, _play, [{:write_chronicle, entry}, {:broadcast, {:voice_ready, 1}}]} =
+               Play.apply(closed, reply, at(22_600))
+
+      assert [%{number: 1, verdicts: [%{quip: "The current Page", voice_meta: meta}]}] =
+               entry.attempts
+
+      assert meta["provider"] == "second-page"
+    end
+
+    test "an answer on the slow rung prepares Voice once and holds the Verdict for the Beat" do
+      durations = %{@durations | beat: 5_500}
+      {play, _} = run(new(durations: durations), {:room_fact, {:claim_speaker, @speaker}})
+      {play, _page_ref, _giving} = written(play)
+      {play, asked} = bridges(play, "cairn", "cairo")
+
+      assert [
+               {:timer, :beat, beat, 5_500},
+               {:ask_assayer, _request_id, _request},
+               {:timer, :assayer, grading, 4_000},
+               :broadcast
+             ] = asked
+
+      assert {:ok, play, [{:timer, :assayer, slow, 6_000}, :broadcast]} =
+               Play.apply(play, {:pacing, :assayer, grading}, at(4_000))
+
+      assert view(play).assayer_step == :slow
+      reply = assay_reply(asked, verdict(10, "The accepted Quip"))
+      failure = assay_reply(asked, {:error, :timeout})
+
+      assert {:ok, held, [{:speak, _speech, "miss. The accepted Quip"}]} =
+               Play.apply(play, reply, at(4_200))
+
+      assert %{phase: :assaying, reveal: nil, assayer_step: nil} = view(held)
+
+      held = assert_ignored(held, [reply, failure], at(4_300))
+
+      assert {:ok, revealed, [:broadcast]} = Play.apply(held, {:pacing, :beat, beat}, at(5_500))
+
+      assert %{phase: :reveal, reveal: %{closeness: 10, quip: "The accepted Quip"}} =
+               view(revealed)
+
+      late = [reply, failure, {:pacing, :beat, beat}, {:pacing, :assayer, slow}]
+      assert_ignored(revealed, late, at(10_000))
+    end
+
+    test "a Steward error during the Beat holds one ungraded reveal" do
+      {play, _} = run(new(), {:room_fact, {:claim_speaker, @speaker}})
+      {play, _page_ref, _giving} = written(play)
+      {play, asked} = bridges(play, "cairn", "cairo")
+      {:timer, :beat, beat, 2_500} = find(asked, :timer)
+      failure = assay_reply(asked, {:error, :timeout})
+      success = assay_reply(asked, verdict(95))
+
+      assert {:ok, held, []} = Play.apply(play, failure, at(1_000))
+      assert %{phase: :assaying, reveal: nil, assayer_step: nil} = view(held)
+
+      held = assert_ignored(held, [failure, success], at(1_500))
+
+      assert {:ok, revealed, [:broadcast]} = Play.apply(held, {:pacing, :beat, beat}, at(2_500))
+      assert %{phase: :reveal, reveal: %{graded?: false}} = view(revealed)
+
+      assert_ignored(revealed, [failure, success], at(2_600))
+    end
+
+    test "a Steward error after the Beat reveals immediately" do
+      {play, _} = run(new(), {:room_fact, {:claim_speaker, @speaker}})
+      {play, _page_ref, _giving} = written(play)
+      {play, asked} = bridges(play, "cairn", "cairo")
+      {:timer, :beat, beat, 2_500} = find(asked, :timer)
+
+      assert {:ok, play, []} = Play.apply(play, {:pacing, :beat, beat}, at(2_500))
+      assert %{phase: :assaying, assayer_step: :grading} = view(play)
+
+      reply = assay_reply(asked, {:error, :timeout})
+      assert {:ok, revealed, [:broadcast]} = Play.apply(play, reply, at(3_000))
+      assert %{phase: :reveal, reveal: %{graded?: false}, assayer_step: nil} = view(revealed)
+    end
+  end
+
+  defp assert_ignored(play, commands, now) do
+    Enum.reduce(commands, play, fn command, play ->
+      assert {:ok, unchanged, []} = Play.apply(play, command, now)
+      assert view(unchanged) == view(play)
+      unchanged
+    end)
+  end
+
   describe "the Assayer's prior Quips" do
     test "this Page's ride on the request's earlier Attempts" do
       {play, _page_ref, _giving} = written(new())
       {play, bridged} = bridges(play, "cairn", "cairo")
-      {:ask_assayer, %{earlier_attempts: []}} = find(bridged, :ask_assayer)
+      {:ask_assayer, _request_id, %{earlier_attempts: []}} = find(bridged, :ask_assayer)
 
       {:timer, :beat, token, _ms} = find(bridged, :timer)
-      {play, _} = run(play, {:assayed, verdict(10, "a first quip")})
+      {play, _} = run(play, assay_reply(bridged, verdict(10, "a first quip")))
       {play, _} = run(play, {:pacing, :beat, token})
       assert phase(play) == :reveal
 
       {play, _} = run(play, {:next_attempt, "mara"})
       {_play, bridged} = bridges(play, "harbour", "lantern")
 
-      assert {:ask_assayer, request} = find(bridged, :ask_assayer)
+      assert {:ask_assayer, _request_id, request} = find(bridged, :ask_assayer)
       assert [%{number: 1, quip: "a first quip"}] = request.earlier_attempts
       refute Map.has_key?(request, :prior_quips)
     end
   end
 
   describe "the reveal hold" do
+    test "every device and a reconnect see the same retained performance" do
+      durations =
+        Map.put(%{@durations | hold: 1}, :sequence, stagger: 260, cap: 1_400, settle: 900)
+
+      {play, _page_ref, _giving} = written(new(durations: durations))
+      {play, bridged} = bridges(play, "cairn", "cairo")
+      {play, effects} = assayed(play, bridged, 83, [])
+      assert {:timer, :hold, token, 1_420} = find(effects, :timer)
+      sequence = view(play, "mara", "phone").reveal_sequence
+      assert view(play, nil, "stage").reveal_sequence == sequence
+      assert view(play, "jacob", "quiet-phone").reveal_sequence == sequence
+
+      {play, _} = run(play, {:react, "mara", :ooh})
+      {play, _} = run(play, {:room_fact, {:set, :split_readings, false}})
+      assert view(play).reveal_sequence == sequence
+
+      resumed =
+        Play.view(play, "mara", "reconnected", %{now: %{@now | ms: 750}, has_chronicle?: false})
+
+      assert resumed.reveal_sequence == %{sequence | elapsed: 750}
+
+      assert {:error, :reveal_held} =
+               Play.apply(play, {:next_attempt, "mara"}, %{@now | ms: 1_419})
+
+      {:ok, play, [:broadcast]} = Play.apply(play, {:pacing, :hold, token}, %{@now | ms: 1_420})
+      assert view(play).reveal_sequence.id == sequence.id
+      assert {:ok, play, _} = Play.apply(play, {:next_attempt, "mara"}, %{@now | ms: 1_420})
+      assert view(play).reveal_sequence == nil
+    end
+
     test "holds Next Attempt and Next Page alike until it is over" do
       play = new(durations: %{@durations | hold: 5_000})
 
       {play, _page_ref, _giving} = written(play)
       {play, bridged} = bridges(play, "cairn", "cairo")
       {:timer, :beat, token, _ms} = find(bridged, :timer)
-      {play, _} = run(play, {:assayed, verdict(10)})
+      {play, _} = run(play, assay_reply(bridged, verdict(10)))
       {play, revealed} = run(play, {:pacing, :beat, token})
       assert {:timer, :hold, _token, 5_000} = find(revealed, :timer)
 

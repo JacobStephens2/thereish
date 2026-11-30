@@ -8,7 +8,8 @@ defmodule Thereish.Rooms.Play do
   gets back the new Play and one flat list of effects to perform in order. It
   touches no database, process, PubSub or Steward, and reads no clock: `now`
   is the `%{ms, at}` map Pacing already takes. Its one impurity is the one
-  Pages already has: it mints fresh refs for the Author and for a Page.
+  Pages and Voice already have: they mint fresh refs for a Page, the Author
+  and speech. Voice alone owns each speech request's Attempt and kind.
 
   Refusals answer `{:error, reason}` and change nothing: the Game's reasons,
   `:reveal_held` from Pacing, `:refused` from Occupancy and
@@ -17,20 +18,21 @@ defmodule Thereish.Rooms.Play do
 
   ## The orderings
 
-    * A turned Page is passed to Voice first, so a Chronicle write Voice was
-      holding is released, then to Pacing, Pages and Occupancy, then the
-      Game's move is taken. The write lands after the turn has been decided,
-      so the Pages of the turned Page are kept until it does: its
-      `{:chronicle_written, page_id}` still binds that Page and releases what
-      was held for it.
+    * Pages releases a held Entry before the turn's ordinary effects. Pacing,
+      Voice and Occupancy reset, then the Game's move is taken. Pages keeps
+      the submitted refs and deferred writes until `{:chronicle_written,
+      page_id}` binds them, without replacing the next Page's state.
     * A reset of Gives reaches Pacing, Occupancy and Pages only once the Game
       accepts it, so a tap while the Author is still writing, or a late tap
       after the Author has written the Page, leaves that wait, that music and
       those times alone.
+    * Pacing admits the Assayer's answer. Play prepares Voice and lets Pages
+      mark the speech pending before applying a Verdict that might close
+      the Page.
     * The Entry closing a Page carries Occupancy's music for the Room's music
-      setting, the Page's Assignment and Pacing's times. Pages then holds
-      results for it, and Voice decides whether it is written now or once the
-      Verdict has been spoken.
+      setting, the Page's Assignment and Pacing's times. Pages owns its hold,
+      speech metadata and deferred writes. Voice's speech facts are folded
+      through Pages in effect order, before the ready notification.
 
   ## Broadcasts
 
@@ -49,7 +51,8 @@ defmodule Thereish.Rooms.Play do
 
     * `{:open_page, request, assignment_or_nil}`: the Room makes an
       Assignment when this is nil, reads the Track cache for the request's
-      Gives, and runs `{:page_opened, request, assignment, cached_track}`
+      Gives, and runs `{:page_opened, request, assignment, cached_track}`,
+      which is also where the Page's Nudge budget is read off its Arm
     * `{:look_up_track, page_ref, gives}`: runs
       `{:track_looked_up, page_ref, cached_track}`
     * `{:write_chronicle, entry}`: runs `{:chronicle_written, page_id}`, or
@@ -70,11 +73,13 @@ defmodule Thereish.Rooms.Play do
     * `{:ask_author, ref, request, arm}`, the Arm being the Author's job:
       answer with
       `{:author_completed, ref, result}`
-    * `{:ask_assayer, request}`: answer with `{:assayed, event}`
+    * `{:ask_assayer, request_id, request}`: echo the opaque identity with
+      the raw Steward result in `{:assayed, request_id, result}`
     * `{:draw_mask, seat_id, giving_ref, give, colour}`: answer with
       `{:mask_landed, seat_id, giving_ref, mask_or_dot}`
-    * `{:speak, attempt, kind, line}`: answer with
-      `{:voice_spoken, attempt, kind, result}`
+    * `{:speak, request, line}`: echo Voice's opaque request on success or
+      failure with `{:voice_spoken, request, result}`; Play passes it to
+      Voice without reconstructing the Page, Attempt or kind
     * `{:start_vamp, ...}`, `{:enqueue_track, ...}`, `{:start_title, ...}`,
       `{:look_up_track, ...}`, `{:cache_track, ...}`, `{:record_never, path}`
       and `{:log, page_ref, event, gives_landed_at}`, as Occupancy names them
@@ -92,6 +97,7 @@ defmodule Thereish.Rooms.Play do
   import Kernel, except: [apply: 3]
 
   alias Thereish.Chronicle.Entry
+  alias Thereish.Experiments.Assignment
   alias Thereish.Foley.Occupancy
   alias Thereish.Foley.Repertoire
   alias Thereish.Foley.Voice
@@ -101,10 +107,9 @@ defmodule Thereish.Rooms.Play do
   alias Thereish.Rooms.Pacing
   alias Thereish.Rooms.Pages
   alias Thereish.Rooms.Room
+  alias Thereish.Steward
 
-  # `pages_before_turn` is Pages as it stood before a turn that released the
-  # Chronicle write, kept until that write's Page id comes back.
-  defstruct [:game, :pacing, :pages, :occupancy, :voice, :facts, :pages_before_turn]
+  defstruct [:game, :pacing, :pages, :occupancy, :voice, :facts]
 
   @type t :: %__MODULE__{
           game: Game.t(),
@@ -112,8 +117,7 @@ defmodule Thereish.Rooms.Play do
           pages: Pages.t(),
           occupancy: Occupancy.t(),
           voice: Voice.t(),
-          facts: Facts.t(),
-          pages_before_turn: Pages.t() | nil
+          facts: Facts.t()
         }
 
   @type seat_id :: String.t()
@@ -126,6 +130,9 @@ defmodule Thereish.Rooms.Play do
           | {:retry_author, seat_id()}
           | {:reset_gives, seat_id()}
           | {:commit_bridge, seat_id(), String.t()}
+          | {:nudge, seat_id(), String.t()}
+          | {:call, seat_id(), atom()}
+          | {:react, seat_id(), atom()}
           | {:next_attempt, seat_id()}
           | {:next_page, seat_id(), [Repertoire.member()]}
           | {:propose_overrule, seat_id(), keyword() | map()}
@@ -137,9 +144,9 @@ defmodule Thereish.Rooms.Play do
           | {:next, device_token()}
           | {:never, device_token()}
           | {:author_completed, reference(), {:ok, map()} | {:error, String.t()}}
-          | {:assayed, Game.event()}
+          | {:assayed, Pacing.assay_id(), Pacing.assay_result()}
           | {:pacing, Pacing.name(), Pacing.token()}
-          | {:voice_spoken, integer(), Voice.kind(), {:ok, map()} | {:error, map()}}
+          | {:voice_spoken, Voice.request(), Voice.result()}
           | {:vamped | :scored | :titled, reference(), {:ok, map()} | {:error, term()}}
           | {:mask_landed, seat_id(), reference(), Mask.t() | :dot}
           | {:page_opened, map(), atom(), map() | nil}
@@ -155,9 +162,9 @@ defmodule Thereish.Rooms.Play do
           | {:timer, Pacing.name(), Pacing.token(), non_neg_integer()}
           | {:open_page, map(), atom() | nil}
           | {:ask_author, reference(), map(), atom()}
-          | {:ask_assayer, map()}
+          | {:ask_assayer, Pacing.assay_id(), Steward.request()}
           | {:draw_mask, seat_id(), reference(), String.t(), String.t()}
-          | {:speak, integer(), Voice.kind(), String.t()}
+          | {:speak, Voice.request(), String.t()}
           | {:start_vamp, reference(), [String.t()]}
           | {:enqueue_track, reference(), [String.t()], integer()}
           | {:start_title, reference(), [String.t()]}
@@ -251,6 +258,15 @@ defmodule Thereish.Rooms.Play do
   def apply(%__MODULE__{} = play, {:commit_bridge, seat_id, bridge}, now),
     do: move(play, {:bridge_committed, %{seat_id: seat_id, bridge: bridge}}, now)
 
+  def apply(%__MODULE__{} = play, {:nudge, seat_id, word}, now),
+    do: move(play, {:nudge_sent, %{seat_id: seat_id, word: word}}, now)
+
+  def apply(%__MODULE__{} = play, {:call, seat_id, band}, now),
+    do: move(play, {:call_made, %{seat_id: seat_id, band: band}}, now)
+
+  def apply(%__MODULE__{} = play, {:react, seat_id, reaction}, now),
+    do: move(play, {:reacted, %{seat_id: seat_id, reaction: reaction}}, now)
+
   def apply(%__MODULE__{} = play, {:propose_overrule, seat_id, opts}, now),
     do: move(play, {:overrule_proposed, opts |> Map.new() |> Map.put(:seat_id, seat_id)}, now)
 
@@ -291,23 +307,18 @@ defmodule Thereish.Rooms.Play do
     end
   end
 
-  # A closed Page must not vanish if Foley is still speaking when the Seats
-  # tap next: Voice releases whatever Page it is holding before Pacing, Pages
-  # and Occupancy forget the Page in play. That write lands after this
-  # command, so the Pages it closed with are kept for its
-  # `{:chronicle_written, page_id}`.
+  # Only an accepted turn releases the Entry; Pages owns its acknowledgement
+  # context while all current-Page modules start fresh.
   def apply(%__MODULE__{} = play, {:next_page, seat_id, members}, now) do
     with :ok <- Pacing.may_advance(play.pacing, now),
          {:ok, game, effects} <- Game.apply(play.game, {:next_page, %{seat_id: seat_id}}) do
-      {play, released} = voice(play, &Voice.page_turned/1)
-      writes? = Enum.any?(released, &match?({:write_chronicle, _entry}, &1))
+      {play, released} = pages(play, &Pages.page_turned/1)
+      {play, []} = voice(play, &Voice.page_turned/1)
 
       play = %{
         play
         | pacing: Pacing.page_turned(play.pacing),
-          pages: Pages.page_turned(play.pages),
-          occupancy: Occupancy.page_turned(play.occupancy, members),
-          pages_before_turn: if(writes?, do: play.pages)
+          occupancy: Occupancy.page_turned(play.occupancy, members)
       }
 
       {play, moved} = advance(play, game, effects, now)
@@ -353,12 +364,9 @@ defmodule Thereish.Rooms.Play do
     end
   end
 
-  # Pacing decides whether the Verdict is held for the Beat, applied or
-  # dropped; Voice hears it as it arrives, so its line is ready by the reveal.
-  def apply(%__MODULE__{} = play, {:assayed, event}, now) do
-    {play, heard} = verdict_heard(play, event)
-    {play, paced} = pace(play, &Pacing.assayed(&1, event), now)
-    {:ok, play, heard ++ paced}
+  def apply(%__MODULE__{} = play, {:assayed, request_id, result}, now) do
+    {play, effects} = pace(play, &Pacing.assayed(&1, request_id, result), now)
+    {:ok, play, effects}
   end
 
   def apply(%__MODULE__{} = play, {:pacing, name, token}, now) do
@@ -366,8 +374,8 @@ defmodule Thereish.Rooms.Play do
     {:ok, play, effects}
   end
 
-  def apply(%__MODULE__{} = play, {:voice_spoken, attempt, kind, result}, _now) do
-    {play, effects} = voice(play, &Voice.spoken(&1, attempt, kind, result, voice_table(play)))
+  def apply(%__MODULE__{} = play, {:voice_spoken, request, result}, _now) do
+    {play, effects} = voice(play, &Voice.spoken(&1, request, result, voice_table(play)))
     {:ok, play, effects}
   end
 
@@ -418,7 +426,12 @@ defmodule Thereish.Rooms.Play do
     gives = Enum.map(request.gives, & &1.text)
     music = play.facts.music
 
-    play = %{play | pages: Pages.page_opened(play.pages, page_ref, assignment)}
+    play = %{
+      play
+      | pages: Pages.page_opened(play.pages, page_ref, assignment),
+        game: nudge_budget(play, assignment)
+    }
+
     {play, paced} = pace(play, &Pacing.author_asked(&1, ref, now), now)
 
     {play, occupied} =
@@ -433,18 +446,9 @@ defmodule Thereish.Rooms.Play do
   end
 
   # The outcome is in, so a tap released here finds it.
-  def apply(%__MODULE__{pages_before_turn: nil} = play, {:chronicle_written, page_id}, _now) do
-    {pages, writes} = Pages.written(play.pages, page_id)
-    {:ok, %{play | pages: pages}, page_writes(writes)}
-  end
-
-  # The write a turn released answers here, before any other command, so
-  # nothing has told Pages anything since the turn: the turned Page's Pages is
-  # bound to its Chronicle Page and turned again, which is the whole of what
-  # the turn did to Pages.
-  def apply(%__MODULE__{pages_before_turn: turned} = play, {:chronicle_written, page_id}, _now) do
-    {pages, writes} = Pages.written(turned, page_id)
-    {:ok, %{play | pages: Pages.page_turned(pages), pages_before_turn: nil}, page_writes(writes)}
+  def apply(%__MODULE__{} = play, {:chronicle_written, page_id}, _now) do
+    {play, effects} = pages(play, &Pages.written(&1, page_id))
+    {:ok, play, effects}
   end
 
   # -- reads ------------------------------------------------------------------
@@ -498,8 +502,6 @@ defmodule Thereish.Rooms.Play do
     end
   end
 
-  # A Verdict for a Page that has moved on is nothing to act on and nothing
-  # to crash over.
   defp apply_events(play, events, now) do
     each(play, events, fn play, event ->
       case Game.apply(play.game, event) do
@@ -520,10 +522,8 @@ defmodule Thereish.Rooms.Play do
     {play, paced ++ performed ++ voiced ++ [:broadcast]}
   end
 
-  defp game_effect(play, :beat, now), do: pace(play, &Pacing.beat_owed(&1, now), now)
-
   # The Entry takes the Page's Assignment here, at the close, so a held write
-  # still records the Assignment the Page was played under. Voice decides
+  # still records the Assignment the Page was played under. Pages decides
   # whether the write waits for the closing Verdict's speech: ADR-0003 forbids
   # updating the Verdict row afterwards.
   defp game_effect(play, {:chronicle, %Entry{} = entry}, _now) do
@@ -533,8 +533,7 @@ defmodule Thereish.Rooms.Play do
       |> struct!(assignment: Pages.assignment(play.pages))
       |> then(&Pacing.stamp(play.pacing, &1))
 
-    play = %{play | pages: Pages.page_closed(play.pages), pages_before_turn: nil}
-    voice(play, &Voice.page_closed(&1, entry))
+    pages(play, &Pages.page_closed(&1, entry))
   end
 
   defp game_effect(play, {:overrule, overrule}, _now), do: {play, [{:record_overrule, overrule}]}
@@ -543,7 +542,7 @@ defmodule Thereish.Rooms.Play do
     do: {play, [{:record_fairness_tap, data}]}
 
   # A tap is made on a closed Page, so it belongs to the Page in play, which
-  # Voice may not have let into the Chronicle yet, and is recorded under that
+  # Pages may not have let into the Chronicle yet, and is recorded under that
   # Page's Assignment.
   defp game_effect(play, {:bookends_tap, data}, _now) do
     data = Map.put(data, :assignment, Pages.assignment(play.pages))
@@ -553,9 +552,21 @@ defmodule Thereish.Rooms.Play do
   defp game_effect(play, {:author, request}, _now),
     do: {play, [{:open_page, request, Pages.assignment(play.pages)}]}
 
-  defp game_effect(play, {:assay, request}, now) do
-    {play, paced} = pace(play, &Pacing.assayer_asked(&1, now), now)
-    {play, [{:ask_assayer, request} | paced]}
+  defp game_effect(play, {:assay, request}, now),
+    do: pace(play, &Pacing.start_assay(&1, request), now)
+
+  # A retry keeps this Page's budget, just as it keeps its Assignment. The
+  # Room's choice and the blinded channel Arm can each take the Nudge away
+  # from a new Page; every other Page gets the configured budget (ADR-0020).
+  defp nudge_budget(play, assignment) do
+    if Pages.assignment(play.pages) do
+      play.game
+    else
+      budget =
+        if not play.facts.nudges or Assignment.arm(assignment, :channel) == :nudge_off, do: 0
+
+      Game.set_nudges_per_page(play.game, budget)
+    end
   end
 
   defp author_event(play, {:ok, result}) do
@@ -578,8 +589,14 @@ defmodule Thereish.Rooms.Play do
     {pacing, effects} = transition.(play.pacing)
 
     each(%{play | pacing: pacing}, effects, fn
-      play, {:apply, events} -> apply_events(play, events, now)
-      play, effect -> {play, [effect]}
+      play, {:prepare_verdict_voice, verdict} ->
+        voice(play, &Voice.verdict_received(&1, verdict, voice_table(play)))
+
+      play, {:apply, events} ->
+        apply_events(play, events, now)
+
+      play, effect ->
+        {play, [effect]}
     end)
   end
 
@@ -668,32 +685,36 @@ defmodule Thereish.Rooms.Play do
     shutdowns_for_left_page(play) ++ [{:shutdown_giving, Pages.giving(play.pages)}]
   end
 
-  defp write_page(play, ref, write) do
-    {pages, writes} = Pages.write(play.pages, ref, write)
-    {%{play | pages: pages}, page_writes(writes)}
+  defp write_page(play, ref, write), do: pages(play, &Pages.write(&1, ref, write))
+
+  defp pages(play, transition) do
+    {pages, effects} = transition.(play.pages)
+
+    effects =
+      Enum.map(effects, fn
+        {:commit_chronicle, entry} -> {:write_chronicle, entry}
+        {:write, id, write} -> {:write_page, id, write}
+      end)
+
+    {%{play | pages: pages}, effects}
   end
 
-  defp page_writes(writes),
-    do: Enum.map(writes, fn {:write, id, write} -> {:write_page, id, write} end)
-
   # -- Voice --------------------------------------------------------------------
-
-  defp verdict_heard(play, {:verdict_received, verdict}),
-    do: voice(play, &Voice.verdict_received(&1, verdict, voice_table(play)))
-
-  defp verdict_heard(play, _event), do: {play, []}
 
   # A held Chronicle write lands before the voice_ready that follows it.
   defp voice(play, transition) do
     {voice, effects} = transition.(play.voice)
 
-    effects =
-      Enum.map(effects, fn
-        {:commit_chronicle, entry} -> {:write_chronicle, entry}
-        effect -> effect
-      end)
+    each(%{play | voice: voice}, effects, fn
+      play, {:verdict_pending, attempt} ->
+        pages(play, &Pages.verdict_pending(&1, attempt))
 
-    {%{play | voice: voice}, effects}
+      play, {:verdict_spoken, attempt, meta} ->
+        pages(play, &Pages.verdict_spoken(&1, attempt, meta))
+
+      play, effect ->
+        {play, [effect]}
+    end)
   end
 
   # The Try again allowance travels with the Author's escalation times.

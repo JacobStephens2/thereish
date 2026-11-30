@@ -21,6 +21,10 @@ defmodule ThereishWeb.RoomLiveTest do
     view |> form("[data-role=bridge-form]", %{"bridge" => bridge}) |> render_submit()
   end
 
+  defp nudge(view, word) do
+    view |> form("[data-role=nudge-form]", %{"nudge" => word}) |> render_submit()
+  end
+
   defp give_setting(view, give) do
     view |> form("[data-role=setting-form]", %{"give" => give}) |> render_submit()
   end
@@ -76,6 +80,26 @@ defmodule ThereishWeb.RoomLiveTest do
   end
 
   describe "joining" do
+    test "a Bridge preview arriving while waiting tolerates the absent barred list" do
+      slug = open_room()
+      {:ok, view, _html} = live(phone(slug))
+
+      render_change(view, "validate_bridge", %{"bridge" => "cairn"})
+
+      assert has_element?(view, "form[phx-submit=join]")
+      assert Rooms.snapshot(slug, nil).phase == :waiting
+    end
+
+    test "a returning Seat sees Give guidance in the initial page before the Scribe answers" do
+      slug = open_room()
+      token = device_token()
+      {:ok, _} = Rooms.join(slug, "Mara", token)
+      {:ok, _} = Rooms.join(slug, "Jacob", device_token())
+
+      conn = build_conn() |> init_test_session(%{"device_token" => token}) |> get(~p"/r/#{slug}")
+      assert html_response(conn, 200) =~ "Give a"
+    end
+
     test "a phone types a name and is in the Room" do
       slug = open_room()
       {:ok, mara, html} = live(phone(slug))
@@ -289,11 +313,19 @@ defmodule ThereishWeb.RoomLiveTest do
     end
 
     test "a phone whose socket dies mid-Room comes back to the identical view" do
+      # Hold the Scribe's wording fixed here: this test compares the Room's
+      # play state across reconnects; fresh guidance is covered below.
+      steward = Application.fetch_env!(:thereish, :steward)
+      on_exit(fn -> Application.put_env(:thereish, :steward, steward) end)
+      fake = Keyword.put(steward[:fake] || [], :guidance_text, "Give a feeling or a memory.")
+      Application.put_env(:thereish, :steward, Keyword.put(steward, :fake, fake))
+
       slug = open_room()
       conn = get(build_conn(), ~p"/r/#{slug}")
       {:ok, mara, _} = live(conn)
       join(mara, "Mara")
       {:ok, _} = Rooms.join(slug, "Jacob", device_token())
+      render_async(mara)
       before = rendered_room(mara)
 
       # The phone locks and the socket dies, taking the view process with it.
@@ -304,6 +336,7 @@ defmodule ThereishWeb.RoomLiveTest do
 
       # It wakes: same URL, same cookie, same view, nothing retyped.
       {:ok, again, _} = live(get(conn, ~p"/r/#{slug}"))
+      render_async(again)
 
       assert rendered_room(again) == before
     end
@@ -1186,8 +1219,15 @@ defmodule ThereishWeb.RoomLiveTest do
       commit(ctx.mara, "cairn")
       commit(ctx.jacob, "cairo")
 
+      # The Stage holds the breath; the phones spend it on the Call (T4), which
+      # is the beat being a thing to do rather than a thing to watch.
+      assert has_element?(stage, "[data-role=beat-meter]")
+
+      for view <- [ctx.mara, ctx.jacob] do
+        assert has_element?(view, "[data-role=call-bands]")
+      end
+
       for view <- [ctx.mara, ctx.jacob, stage] do
-        assert has_element?(view, "[data-role=beat-meter]")
         refute render(view) =~ "loading-spinner"
         refute render(view) =~ "spinner"
       end
@@ -1206,7 +1246,9 @@ defmodule ThereishWeb.RoomLiveTest do
         assert has_element?(view, "[data-role=comparison]")
         assert has_element?(view, "[data-role=closeness]", "91")
         assert has_element?(view, "[data-role=band]", "meld")
-        assert html =~ "ClimbNumber"
+        assert html =~ "RevealSequence"
+        assert has_element?(view, "[data-role=ladder-rail]")
+        assert has_element?(view, "[data-role=meld-line]")
         refute has_element?(view, "[data-role=reasoning]")
         refute html =~ "reasoning"
         assert has_element?(view, "[data-role=quip]")
@@ -1249,6 +1291,17 @@ defmodule ThereishWeb.RoomLiveTest do
       assert has_element?(stage, "header h1 a[href='/']", "Thereish")
       assert has_element?(stage, "[data-mode=stage]")
       refute has_element?(stage, "[data-bridge][data-you=true]")
+
+      # The Stage's presence quiets the phones; all consume the Room's schedule.
+      eventually(fn -> has_element?(ctx.mara, "[data-role=reveal][data-mode=quiet]") end)
+      sequence = Rooms.snapshot(ctx.slug, nil).reveal_sequence
+
+      encoded =
+        sequence |> Jason.encode!() |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
+
+      for screen <- [ctx.mara, ctx.jacob, stage] do
+        assert render(screen) =~ ~s(data-sequence="#{encoded}")
+      end
     end
 
     test "an almost grade lands in the almost band and next attempt is offered", ctx do
@@ -1467,16 +1520,55 @@ defmodule ThereishWeb.RoomLiveTest do
       assert has_element?(ctx.mara, "[data-role=give-examples]")
 
       examples = element(ctx.mara, "[data-role=give-examples]") |> render()
-      assert examples =~ "restless"
-      assert examples =~ "can of worms"
-      assert examples =~ "first snow"
-      assert examples =~ "Kiss Heavy Metal"
+      assert examples =~ "Give"
+      assert examples =~ " · "
+      assert examples =~ ~r/feeling|idea|memory|mood|moment/
 
       stage = render(ctx.stage)
       assert stage =~ "Waiting for Gives"
       refute stage =~ "Waiting for settings"
 
       give_setting(ctx.mara, "   ")
+      assert has_element?(ctx.mara, "[data-role=give-error]", "Type a Give first.")
+    end
+
+    test "slow failed guidance leaves the Give form and its validation usable", ctx do
+      fake = Keyword.merge(ctx.steward[:fake] || [], author_mode: :unavailable)
+      Application.put_env(:thereish, :steward, Keyword.put(ctx.steward, :fake, fake))
+      give_setting(ctx.mara, "setting one")
+      give_setting(ctx.jacob, "setting two")
+      eventually(fn -> has_element?(ctx.mara, "[data-role=author-failure]") end)
+
+      fake = Keyword.merge(fake, guidance_delay_ms: 100, guidance_mode: :unavailable)
+      Application.put_env(:thereish, :steward, Keyword.put(ctx.steward, :fake, fake))
+      ctx.mara |> element("[data-role=reset-gives]") |> render_click()
+      fallback = element(ctx.mara, "[data-role=give-examples]") |> render()
+      assert fallback =~ "Give a"
+
+      give_setting(ctx.mara, "   ")
+      render_async(ctx.mara)
+      assert has_element?(ctx.mara, "[data-role=give-error]", "Type a Give first.")
+      assert element(ctx.mara, "[data-role=give-examples]") |> render() == fallback
+    end
+
+    test "the next Give request gets fresh guidance that stays steady while typing", ctx do
+      initial = element(ctx.mara, "[data-role=give-examples]") |> render()
+      play_to_bridging(ctx.mara, ctx.jacob, ctx.slug)
+      commit(ctx.mara, "cairn")
+      commit(ctx.jacob, "cairns")
+      await_reveal_on(ctx.mara)
+
+      fresh = "Give a sound, a feeling, or an unlikely idea: brass rain · homesick · a loose end."
+      fake = Keyword.put(ctx.steward[:fake] || [], :guidance_text, fresh)
+      Application.put_env(:thereish, :steward, Keyword.put(ctx.steward, :fake, fake))
+
+      ctx.mara |> element("[data-role=one-more]") |> render_click()
+      eventually(fn -> has_element?(ctx.mara, "[data-role=give-examples]", fresh) end)
+      refute element(ctx.mara, "[data-role=give-examples]") |> render() == initial
+
+      render_hook(ctx.mara, "resync", %{})
+      give_setting(ctx.mara, "   ")
+      assert has_element?(ctx.mara, "[data-role=give-examples]", fresh)
       assert has_element?(ctx.mara, "[data-role=give-error]", "Type a Give first.")
     end
 
@@ -1690,7 +1782,8 @@ defmodule ThereishWeb.RoomLiveTest do
       assert render(ctx.jacob) =~ "value=\"misty harbor\""
     end
 
-    @tag author_escalation: [still_writing: 30, deadline: 100]
+    # All three LiveViews must render each rung before its timer advances.
+    @tag author_escalation: [still_writing: 250, deadline: 750]
     test "stage shows waiting count with no give text, then writing animation, then still writing, then failure state",
          ctx do
       fake_config = Keyword.get(ctx.steward, :fake, [])
@@ -1701,7 +1794,7 @@ defmodule ThereishWeb.RoomLiveTest do
         Keyword.put(
           ctx.steward,
           :fake,
-          Keyword.merge(fake_config, author_delay_ms: 250, author_mode: :ok)
+          Keyword.merge(fake_config, author_delay_ms: 1_250, author_mode: :ok)
         )
       )
 
@@ -1718,7 +1811,7 @@ defmodule ThereishWeb.RoomLiveTest do
       assert render(ctx.stage) =~ "The Author is reading your Gives..."
       assert render(ctx.mara) =~ "The Author is reading your Gives..."
 
-      # 3. At five seconds (30ms test time): every screen says the Author is still writing
+      # 3. At five seconds (250ms test time): every screen says the Author is still writing
       eventually(fn -> render(ctx.stage) =~ "The Author is still writing..." end)
       assert render(ctx.mara) =~ "The Author is still writing..."
       assert render(ctx.jacob) =~ "The Author is still writing..."
@@ -1871,11 +1964,16 @@ defmodule ThereishWeb.RoomLiveTest do
       assert has_element?(ctx.jacob, "[data-role=author-failure]")
 
       # Mara clicks New settings
+      fresh = "Give an idea or a feeling: a lucky break · awestruck · a midnight train."
+      fake_config = Keyword.merge(fake_config, guidance_text: fresh, author_mode: :refused)
+      Application.put_env(:thereish, :steward, Keyword.put(ctx.steward, :fake, fake_config))
       ctx.mara |> element("[data-role=reset-gives]", "New Gives") |> render_click()
 
       # Both phones return to giving form
       eventually(fn -> has_element?(ctx.mara, "[data-role=setting-form]") end)
       assert has_element?(ctx.jacob, "[data-role=setting-form]")
+      eventually(fn -> has_element?(ctx.mara, "[data-role=give-examples]", fresh) end)
+      eventually(fn -> has_element?(ctx.jacob, "[data-role=give-examples]", fresh) end)
 
       # Each phone is prefilled with its own last give
       assert render(ctx.mara) =~ "value=\"setting mara\""
@@ -2011,7 +2109,8 @@ defmodule ThereishWeb.RoomLiveTest do
       for phone <- [mara, jacob] do
         assert has_element?(phone, "[data-role=reveal][data-mode=quiet]")
         assert has_element?(phone, "[data-role=comparison]")
-        assert has_element?(phone, "[data-role=fairness-controls]")
+        assert has_element?(phone, "[data-role=reactions]")
+        refute has_element?(phone, "[data-role=fairness-controls]")
         assert has_element?(phone, "[data-role=propose-overrule]")
         assert has_element?(phone, "[data-role=again]")
         refute has_element?(phone, "[data-role=closeness]")
@@ -2065,7 +2164,8 @@ defmodule ThereishWeb.RoomLiveTest do
 
       refute has_element?(mara, "[data-role=band]")
       refute has_element?(mara, "[data-role=quip]")
-      assert has_element?(mara, "[data-role=fairness-controls]")
+      assert has_element?(mara, "[data-role=reactions]")
+      refute has_element?(mara, "[data-role=fairness-controls]")
 
       # Stage exits
       Process.flag(:trap_exit, true)
@@ -2324,7 +2424,8 @@ defmodule ThereishWeb.RoomLiveTest do
       for phone <- phones do
         assert has_element?(phone, "[data-role=reveal][data-mode=quiet]")
         assert has_element?(phone, "[data-role=comparison]")
-        assert has_element?(phone, "[data-role=fairness-controls]")
+        assert has_element?(phone, "[data-role=reactions]")
+        refute has_element?(phone, "[data-role=fairness-controls]")
         assert has_element?(phone, "[data-role=propose-overrule]")
         assert has_element?(phone, "[data-role=again]")
         refute has_element?(phone, "[data-role=closeness]")
@@ -4057,14 +4158,14 @@ defmodule ThereishWeb.RoomLiveTest do
         await_reveal_on(phone)
       end
 
-      # Late seat (phone4) does NOT see propose overrule or fairness controls or again
+      # Late seat (phone4) does NOT see propose overrule or the Reactions or again
       refute has_element?(phone4, "[data-role=propose-overrule]")
-      refute has_element?(phone4, "[data-role=fairness-controls]")
+      refute has_element?(phone4, "[data-role=reactions]")
       refute has_element?(phone4, "[data-role=again]")
 
-      # Participating seat sees overrule button and fairness controls and again
+      # Participating seat sees overrule button and the Reactions and again
       assert has_element?(phone1, "[data-role=propose-overrule]")
-      assert has_element?(phone1, "[data-role=fairness-controls]")
+      assert has_element?(phone1, "[data-role=reactions]")
       assert has_element?(phone1, "[data-role=again]")
 
       # Propose overrule: Phone 1 proposes
@@ -4594,6 +4695,466 @@ defmodule ThereishWeb.RoomLiveTest do
       end
 
       refute has_element?(stage, "[data-role=pair]")
+    end
+  end
+
+  describe "the phone's Nudge (T4)" do
+    setup do
+      slug = open_room()
+      {:ok, mara, _} = live(phone(slug))
+      {:ok, bram, _} = live(phone(slug))
+
+      join(mara, "Mara")
+      join(bram, "Bram")
+      play_to_bridging(mara, bram, slug)
+
+      %{slug: slug, mara: mara, bram: bram}
+    end
+
+    test "a Seat spends its one word and both phones wear the chip", ctx do
+      assert has_element?(ctx.mara, "[data-role=nudge-form]")
+      assert has_element?(ctx.mara, "label", "Nudge the table")
+
+      assert has_element?(
+               ctx.mara,
+               "[data-role=nudge-cost]",
+               "point the table toward a meaning. Then nobody can use it as a bridge"
+             )
+
+      assert has_element?(ctx.mara, "[data-role=nudge-cost]", "1 left on this Page")
+
+      nudge(ctx.mara, "rope")
+
+      for view <- [ctx.mara, ctx.bram] do
+        eventually(fn -> has_element?(view, "[data-role=nudge-chip]", "rope") end)
+        assert has_element?(view, "[data-role=nudge-spent]", "Spent")
+      end
+
+      # The chip renders between the Bookends and the Bridge form, where the
+      # word it bars can be read before anything is typed.
+      assert_order(rendered_room(ctx.bram), [
+        ~s(data-role="bookends"),
+        ~s(data-role="nudges"),
+        ~s(data-role="bridge-form")
+      ])
+    end
+
+    test "the budget is one: the form goes, and a stale tap is told why", ctx do
+      nudge(ctx.mara, "rope")
+
+      eventually(fn -> has_element?(ctx.mara, "[data-role=nudge-chip]", "rope") end)
+      refute has_element?(ctx.mara, "[data-role=nudge-form]")
+      assert has_element?(ctx.bram, "[data-role=nudge-form]")
+
+      # A phone whose form was still on screen when the thumb landed: the tap
+      # reaches the Room and the Room says what the budget is.
+      render_submit(ctx.mara, "send_nudge", %{"nudge" => "cable"})
+
+      assert has_element?(
+               ctx.mara,
+               "[data-role=nudge-error]",
+               "You have spent your nudge on this Page."
+             )
+
+      refute has_element?(ctx.mara, "[data-role=nudge-chip]", "cable")
+    end
+
+    test "a nudged word is barred for everyone, live and at commit", ctx do
+      nudge(ctx.bram, "rope")
+
+      eventually(fn -> has_element?(ctx.mara, "[data-role=nudge-chip]", "rope") end)
+
+      ctx.mara
+      |> form("[data-role=bridge-form]", %{"bridge" => "rope"})
+      |> render_change()
+
+      preview =
+        ctx.mara
+        |> element("[data-role=bridge-error]")
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.text()
+
+      assert has_element?(
+               ctx.mara,
+               "[data-role=bridge-error]",
+               ~s(Bram nudged "rope" — nobody can use it as a bridge.)
+             )
+
+      commit(ctx.mara, "rope")
+
+      committed =
+        ctx.mara
+        |> element("[data-role=bridge-error]")
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.text()
+
+      assert committed == preview
+      assert Rooms.snapshot(ctx.slug, nil).phase == :bridging
+    end
+
+    test "malformed Bridges keep their lexical reason with a Nudge present", ctx do
+      nudge(ctx.bram, "rope")
+      eventually(fn -> has_element?(ctx.mara, "[data-role=nudge-chip]", "rope") end)
+
+      ctx.mara
+      |> form("[data-role=bridge-form]", %{"bridge" => " ABC! "})
+      |> render_change()
+
+      assert has_element?(
+               ctx.mara,
+               "[data-role=bridge-error]",
+               ~s|Letters, digits, spaces, hyphens and apostrophes only ("abc!").|
+             )
+
+      preview = ctx.mara |> element("[data-role=bridge-error]") |> render()
+      commit(ctx.mara, " ABC! ")
+      assert ctx.mara |> element("[data-role=bridge-error]") |> render() == preview
+    end
+
+    test "a Seat that has committed may no longer nudge", ctx do
+      commit(ctx.mara, "cairn")
+
+      refute has_element?(ctx.mara, "[data-role=nudge-form]")
+      assert has_element?(ctx.bram, "[data-role=nudge-form]")
+    end
+
+    test "a Nudge arriving after preview is checked at commit using the current Page", ctx do
+      ctx.mara |> form("[data-role=bridge-form]", %{"bridge" => "ropes"}) |> render_change()
+      refute has_element?(ctx.mara, "[data-role=bridge-error]")
+
+      nudge(ctx.bram, "rope")
+      eventually(fn -> has_element?(ctx.mara, "[data-role=nudge-chip]", "rope") end)
+      commit(ctx.mara, "ropes")
+
+      assert has_element?(
+               ctx.mara,
+               "[data-role=bridge-error]",
+               ~s(Bram nudged "rope" — nobody can use it as a bridge.)
+             )
+
+      assert Rooms.snapshot(ctx.slug, nil).phase == :bridging
+      assert has_element?(ctx.mara, "[data-role=bridge-form]")
+    end
+
+    test "blank previews stay quiet and each submission keeps its required wording", ctx do
+      ctx.mara |> form("[data-role=bridge-form]", %{"bridge" => " \t "}) |> render_change()
+      refute has_element?(ctx.mara, "[data-role=bridge-error]")
+      commit(ctx.mara, " \t ")
+      assert has_element?(ctx.mara, "[data-role=bridge-error]", "Write a word first.")
+
+      ctx.mara |> form("[data-role=nudge-form]", %{"nudge" => " \t "}) |> render_change()
+      refute has_element?(ctx.mara, "[data-role=nudge-error]")
+      nudge(ctx.mara, " \t ")
+      assert has_element?(ctx.mara, "[data-role=nudge-error]", "Write one word first.")
+    end
+
+    test "Nudge preview and submission keep the same normalized generic rejections", ctx do
+      nudge(ctx.bram, "rope")
+      eventually(fn -> has_element?(ctx.mara, "[data-role=nudge-chip]", "rope") end)
+
+      for {input, reason} <- [
+            {" ROPES ", ~s("ropes" shares a root with "rope".)},
+            {" ABC! ", ~s|Letters, digits, spaces, hyphens and apostrophes only ("abc!").|}
+          ] do
+        ctx.mara |> form("[data-role=nudge-form]", %{"nudge" => input}) |> render_change()
+        assert has_element?(ctx.mara, "[data-role=nudge-error]", reason)
+        preview = ctx.mara |> element("[data-role=nudge-error]") |> render()
+        nudge(ctx.mara, input)
+        assert ctx.mara |> element("[data-role=nudge-error]") |> render() == preview
+      end
+
+      assert has_element?(ctx.mara, "[data-role=nudge-cost]", "1 left on this Page")
+    end
+
+    test "a Seat that has committed may Call while the others write, and only it sees the Call",
+         ctx do
+      commit(ctx.mara, "cairn")
+
+      assert has_element?(ctx.mara, "[data-role=call-band][data-band=almost]")
+      refute has_element?(ctx.bram, "[data-role=call-band]")
+
+      ctx.mara |> element("[data-role=call-band][data-band=almost]") |> render_click()
+
+      assert has_element?(ctx.mara, "[data-role=call-band][data-band=almost][data-called=true]")
+      refute has_element?(ctx.bram, "[data-role=called]")
+    end
+  end
+
+  describe "the phone's Call (T4)" do
+    setup do
+      # The Beat is the Call window, and a suite's beat is five milliseconds:
+      # a test that taps a band needs the window a couch gets.
+      beat(1_000)
+
+      slug = open_room()
+      {:ok, mara, _} = live(phone(slug))
+      {:ok, bram, _} = live(phone(slug))
+
+      join(mara, "Mara")
+      join(bram, "Bram")
+      play_to_bridging(mara, bram, slug)
+
+      %{slug: slug, mara: mara, bram: bram}
+    end
+
+    test "one fat button per callable band, and never deep meld", ctx do
+      commit(ctx.mara, "cairn")
+      commit(ctx.bram, "cairo")
+
+      assert has_element?(ctx.mara, "[data-role=call-bands]")
+      assert has_element?(ctx.mara, "[data-role=call-caption]", "Call it.")
+
+      for band <- Thereish.Game.callable_bands() do
+        assert has_element?(ctx.mara, "[data-role=call-band][data-band=#{band}]")
+      end
+
+      refute has_element?(ctx.mara, "[data-role=call-band][data-band=deep_meld]")
+      refute render(ctx.mara) =~ "data-role=\"beat-meter\""
+
+      await_reveal_on(ctx.mara)
+      refute has_element?(ctx.mara, "[data-role=call-band]")
+    end
+
+    test "a tap is selected on the caller's phone and public on the other", ctx do
+      commit(ctx.mara, "cairn")
+      commit(ctx.bram, "cairo")
+
+      ctx.mara |> element("[data-role=call-band][data-band=almost]") |> render_click()
+
+      assert has_element?(ctx.mara, "[data-role=call-band][data-band=almost][data-called=true]")
+      assert has_element?(ctx.mara, "[data-role=call-band][data-band=meld][data-called=false]")
+
+      eventually(fn -> has_element?(ctx.bram, "[data-role=call-row]") end)
+      assert has_element?(ctx.bram, "[data-role=called]", "Mara called")
+      assert has_element?(ctx.bram, "[data-role=called][data-band=almost]")
+
+      # The latest Call wins: the Seat changes its mind and has one pin, not two.
+      ctx.mara |> element("[data-role=call-band][data-band=meld]") |> render_click()
+
+      assert has_element?(ctx.mara, "[data-role=call-band][data-band=meld][data-called=true]")
+      assert has_element?(ctx.mara, "[data-role=call-band][data-band=almost][data-called=false]")
+      eventually(fn -> has_element?(ctx.bram, "[data-role=called][data-band=meld]") end)
+      refute has_element?(ctx.bram, "[data-role=called][data-band=almost]")
+    end
+  end
+
+  describe "the quiet phone gets the Rail (T4)" do
+    test "with a Stage present the phone holds the Rail and says to look up", _ctx do
+      slug = open_room()
+      {:ok, mara, _} = live(phone(slug))
+      {:ok, bram, _} = live(phone(slug))
+      {:ok, stage, _} = live(build_conn(), ~p"/r/#{slug}/stage")
+
+      join(mara, "Mara")
+      join(bram, "Bram")
+      play_to_bridging(mara, bram, slug)
+
+      commit(mara, "cairn")
+      commit(bram, "cairo")
+
+      await_reveal_on(stage)
+      await_reveal_on(mara)
+
+      assert has_element?(mara, "[data-role=reveal][data-mode=quiet]")
+      assert has_element?(mara, "[data-role=ladder-rail]")
+      assert has_element?(mara, "[data-role=rail-marker]")
+      assert has_element?(mara, "[data-role=look-up]", "Look up.")
+
+      refute has_element?(mara, "[data-role=quip]")
+      refute has_element?(mara, "[data-role=closeness]")
+      refute has_element?(stage, "[data-role=look-up]")
+    end
+  end
+
+  describe "the noise at the punchline (T5)" do
+    setup do
+      slug = open_room()
+      {:ok, mara, _} = live(phone(slug))
+      {:ok, bram, _} = live(phone(slug))
+      {:ok, stage, _} = live(build_conn(), ~p"/r/#{slug}/stage")
+
+      join(mara, "Mara")
+      join(bram, "Bram")
+      play_to_bridging(mara, bram, slug)
+
+      commit(mara, "cairn")
+      commit(bram, "cairo")
+
+      await_reveal_on(mara)
+      await_reveal_on(bram)
+      await_reveal_on(stage)
+
+      %{slug: slug, mara: mara, bram: bram, stage: stage}
+    end
+
+    test "four words on the phone, the latest one wins, and nothing is counted", ctx do
+      for reaction <- Thereish.Game.reactions() do
+        assert has_element?(ctx.mara, "[data-role=reaction][data-reaction=#{reaction}]")
+      end
+
+      ctx.mara |> element("[data-role=reaction][data-reaction=ooh]") |> render_click()
+
+      assert has_element?(ctx.mara, "[data-role=reaction][data-reaction=ooh][data-chosen=true]")
+      assert has_element?(ctx.mara, "[data-role=reaction][data-reaction=yes][data-chosen=false]")
+
+      # Bram shouted nothing, so nothing of his is chosen, and the Stage reads
+      # who shouted what — never how many did.
+      refute has_element?(ctx.bram, "[data-role=reaction][data-chosen=true]")
+      eventually(fn -> has_element?(ctx.stage, "#juice-container[data-reactions]") end)
+      assert render(ctx.stage) =~ ":ooh"
+
+      ctx.mara |> element("[data-role=reaction][data-reaction=no_way]") |> render_click()
+
+      assert has_element?(
+               ctx.mara,
+               "[data-role=reaction][data-reaction=no_way][data-chosen=true]"
+             )
+
+      refute has_element?(ctx.mara, "[data-role=reaction][data-reaction=ooh][data-chosen=true]")
+    end
+
+    test "the Stage performs the words when there is one, and the phones do when there is not",
+         ctx do
+      assert has_element?(ctx.mara, "[data-role=reveal][data-mode=quiet]")
+      assert has_element?(ctx.stage, "#juice-container[data-floats=true]")
+      refute has_element?(ctx.mara, "#juice-container[data-floats=true]")
+
+      # A Room of four phones and no stage is still a Room, and it has no Masks
+      # for a word to lift off, so there the phone performs the Reactions as
+      # well as feeling them.
+      slug = open_room()
+      {:ok, esme, _} = live(phone(slug))
+      {:ok, cole, _} = live(phone(slug))
+
+      join(esme, "Esme")
+      join(cole, "Cole")
+      play_to_bridging(esme, cole, slug)
+
+      commit(esme, "cairn")
+      commit(cole, "cairo")
+      await_reveal_on(esme)
+
+      assert has_element?(esme, "#juice-container[data-floats=true]")
+    end
+
+    test "the survey about the grader has left the punchline for the closing card", ctx do
+      refute has_element?(ctx.mara, "[data-role=fairness-controls]")
+      refute has_element?(ctx.mara, "[data-role=notes]")
+      refute has_element?(ctx.stage, "[data-role=reactions]")
+
+      # Spend the Page out so it closes, then the taps are there to be made.
+      spend_the_page(ctx.mara, ctx.bram)
+
+      eventually(fn -> has_element?(ctx.mara, "[data-role=ending]") end)
+      assert has_element?(ctx.mara, "[data-role=notes]", "Notes")
+      assert has_element?(ctx.mara, "[data-role=fairness-controls]")
+      assert has_element?(ctx.mara, "[data-role=bookends-controls]")
+      refute has_element?(ctx.stage, "[data-role=notes]")
+
+      ctx.mara |> element("[data-role=tap-fair]") |> render_click()
+      assert has_element?(ctx.mara, "[data-role=seat-tap]", "fair")
+    end
+  end
+
+  # Misses its way to the end of the Page, so the closing card is on screen. A
+  # pair of words per Attempt, each far from every word the Page has spent,
+  # because a Bridge that echoes a Bookend's root is refused.
+  @spent_words [
+    {"ferry", "granite"},
+    {"oboe", "plume"},
+    {"zebra", "trombone"},
+    {"mango", "velvet"}
+  ]
+
+  defp spend_the_page(mara, bram) do
+    for {a, b} <- Enum.take(@spent_words, Thereish.Game.attempt_cap() - 1) do
+      mara |> element("[data-role=again]") |> render_click()
+      eventually(fn -> has_element?(mara, "[data-role=bridge-form]") end)
+      eventually(fn -> has_element?(bram, "[data-role=bridge-form]") end)
+
+      commit(mara, a)
+      commit(bram, b)
+
+      await_reveal_on(mara)
+      await_reveal_on(bram)
+    end
+  end
+
+  describe "the Split reading on the phone (T6)" do
+    # The Fake's third dial: the reverse ordering grades forty higher, so the
+    # Steward reconciles a Verdict the Assayer plainly disagrees with itself
+    # about — which is the only reveal this screen is for.
+    defp fake_spread(spread) do
+      steward = Application.fetch_env!(:thereish, :steward)
+      on_exit(fn -> Application.put_env(:thereish, :steward, steward) end)
+
+      Application.put_env(
+        :thereish,
+        :steward,
+        Keyword.update!(steward, :fake, &Keyword.put(&1, :spread, spread))
+      )
+    end
+
+    setup do
+      fake_spread(40)
+
+      slug = open_room()
+      {:ok, mara, _} = live(phone(slug))
+      {:ok, bram, _} = live(phone(slug))
+
+      join(mara, "Mara")
+      join(bram, "Bram")
+      play_to_bridging(mara, bram, slug)
+
+      # No shared prefix: the forward ordering grades nothing, the reverse forty.
+      commit(mara, "cairn")
+      commit(bram, "beacon")
+
+      await_reveal_on(mara)
+      await_reveal_on(bram)
+
+      %{slug: slug, mara: mara, bram: bram}
+    end
+
+    test "the two readings are drawn and written, and the generous one is one tap", ctx do
+      assert has_element?(ctx.mara, "[data-role=split-reading]")
+      assert has_element?(ctx.mara, "[data-role=split-headline]", "graded this twice")
+      assert has_element?(ctx.mara, "[data-role=rail-mark]")
+      assert has_element?(ctx.mara, "[data-role=propose-split-overrule]", "40")
+
+      ctx.mara |> element("[data-role=propose-split-overrule]") |> render_click()
+
+      # The same proposal as any other, at the number the table was shown, and
+      # every Seat still has to agree to it.
+      assert has_element?(ctx.bram, "[data-role=overrule-pending]", "to 40")
+      assert has_element?(ctx.bram, "[data-role=agree-overrule]")
+      assert Rooms.snapshot(ctx.slug, nil).reveal.closeness == 20
+
+      ctx.bram |> element("[data-role=agree-overrule]") |> render_click()
+
+      assert Rooms.snapshot(ctx.slug, nil).reveal.closeness == 40
+    end
+
+    test "a declined proposal says who declined instead of disappearing", ctx do
+      ctx.mara |> element("[data-role=propose-split-overrule]") |> render_click()
+      ctx.bram |> element("[data-role=decline-overrule]") |> render_click()
+
+      for phone <- [ctx.mara, ctx.bram] do
+        assert has_element?(phone, "[data-role=overrule-declined]", "Bram")
+        refute has_element?(phone, "[data-role=overrule-banner]")
+      end
+    end
+
+    test "a Room that turned Split readings off is shown none of it", ctx do
+      :ok = Rooms.set_split_readings(ctx.slug, false)
+
+      eventually(fn -> not has_element?(ctx.mara, "[data-role=split-reading]") end)
+
+      refute has_element?(ctx.mara, "[data-role=rail-mark]")
+      refute has_element?(ctx.mara, "[data-role=propose-split-overrule]")
+      assert has_element?(ctx.mara, "[data-role=propose-overrule]")
     end
   end
 end

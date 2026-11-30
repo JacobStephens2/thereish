@@ -122,28 +122,6 @@ defmodule Thereish.StewardFixtures do
   end
 
   @doc """
-  Holds an answer back until `wanted` requests for this ordering have arrived.
-
-  What makes hedging hedging is that both requests are in flight at once, and a
-  test that answered the first one immediately would be asserting on whether the
-  second had got out of the gate yet.
-  """
-  def once_asked(counts, ordering, wanted, deadline \\ 1_000)
-
-  def once_asked(_counts, ordering, wanted, deadline) when deadline <= 0 do
-    flunk("only one request for #{ordering} arrived; expected #{wanted}")
-  end
-
-  def once_asked(counts, ordering, wanted, deadline) do
-    if Agent.get(counts, &Map.get(&1, ordering, 0)) >= wanted do
-      :ok
-    else
-      Process.sleep(5)
-      once_asked(counts, ordering, wanted, deadline - 5)
-    end
-  end
-
-  @doc """
   Changes what answers the Assayer for one test — how many identical requests,
   how many retries, how long it waits.
 
@@ -280,6 +258,28 @@ defmodule Thereish.StewardFixtures do
       |> put_in([:roles, :foley, :jobs, :voice, :timeout_ms], 5_000)
 
     Application.put_env(:thereish, :steward, live)
+  end
+
+  @doc "Puts the real Lyria provider behind the seam for the smoke test."
+  def let_it_call_lyria do
+    steward = Application.fetch_env!(:thereish, :steward)
+    ExUnit.Callbacks.on_exit(fn -> Application.put_env(:thereish, :steward, steward) end)
+
+    System.get_env("GEMINI_API_KEY") ||
+      flunk("this test calls a provider and needs GEMINI_API_KEY in the environment")
+
+    Application.put_env(:thereish, :steward, Keyword.put(steward, :http_options, []))
+  end
+
+  @doc "Puts the real APIFRAME provider behind the seam for the smoke test."
+  def let_it_call_apiframe do
+    steward = Application.fetch_env!(:thereish, :steward)
+    ExUnit.Callbacks.on_exit(fn -> Application.put_env(:thereish, :steward, steward) end)
+
+    System.get_env("APIFRAME_API_KEY") ||
+      flunk("this test calls a provider and needs APIFRAME_API_KEY in the environment")
+
+    Application.put_env(:thereish, :steward, Keyword.put(steward, :http_options, []))
   end
 
   @doc "Puts the real Mureka provider behind the seam for the smoke test."

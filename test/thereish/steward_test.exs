@@ -4,9 +4,10 @@ defmodule Thereish.StewardTest do
 
   Everything here asks the same question the couch asks — grade this Attempt's
   Bridges — and checks the things that are true of a grade whatever the model
-  said: that both orderings were asked and both were kept, that a malformed
-  answer was sent back rather than shown, that a hedged pair of requests was one
-  question asked twice, and that a failure is a failure rather than a number.
+  said: that both orderings were asked and both were kept, that role-specific
+  rejections were sent back rather than shown, and that a failure is a failure
+  rather than a number. Shared request, retry and provenance policy is tested
+  through `Thereish.Steward.Gate.answer/3` in `GateTest`.
 
   The two orderings, their deadline and how they are reconciled are the
   Steward's, in front of the seam, so the tests of them ask
@@ -15,9 +16,7 @@ defmodule Thereish.StewardTest do
 
   Nothing here asserts on what the Assayer is asked. The words of the question
   are going to move as the couple calibrate it, and a test that froze them would
-  turn every calibration into a test failure. The one thing any of this compares
-  is that two hedged requests are byte-identical to each other, which is a fact
-  about hedging rather than about the wording.
+  turn every calibration into a test failure.
 
   The Precedent is the Steward's, not the live adapter's, so the tests of it ask
   `Thereish.Steward.assay/2`: with the live adapter where they watch what the
@@ -36,7 +35,6 @@ defmodule Thereish.StewardTest do
   alias Thereish.Rooms.Store
   alias Thereish.Steward
   alias Thereish.Steward.Live
-  alias Thereish.Steward.Precedent
 
   @pair %{bookends: ["lantern", "harbour"], bridges: ["beacon", "cairn"]}
 
@@ -70,6 +68,28 @@ defmodule Thereish.StewardTest do
   # Which way round this request asked, named by the Bridge it put first.
   defp ordering(body), do: first_bridge(body, @pair.bridges)
 
+  defp hold_grading(test_pid, room, ordering) do
+    token = make_ref()
+    send(test_pid, {:grading, room, ordering, self(), token})
+
+    receive do
+      {:finish_grading, ^token} -> :ok
+    after
+      5_000 -> flunk("the test did not release #{room}'s #{ordering} grading")
+    end
+  end
+
+  defp await_gradings(room, orderings) do
+    Enum.map(orderings, fn ordering ->
+      assert_receive {:grading, ^room, ^ordering, grader, token}, 2_000
+      {grader, token}
+    end)
+  end
+
+  defp finish_gradings(gradings) do
+    Enum.each(gradings, fn {grader, token} -> send(grader, {:finish_grading, token}) end)
+  end
+
   describe "grading a pair" do
     setup do
       assayer(adapter: Live)
@@ -93,6 +113,32 @@ defmodule Thereish.StewardTest do
       assert verdict.meta.reverse == 40
       assert verdict.reasoning == "Forward."
       assert verdict.meta.reasoning_reverse == "Reverse."
+    end
+
+    test "how far the two orderings disagreed is recorded beside the mean" do
+      recorded(fn conn, body ->
+        case ordering(body) do
+          "beacon" -> Req.Test.json(conn, response(verdict(closeness: 31)))
+          "cairn" -> Req.Test.json(conn, response(verdict(closeness: 78)))
+        end
+      end)
+
+      {:ok, verdict} = Steward.assay(@pair)
+
+      # The grade is still the mean and nothing about grading has moved. The
+      # spread is the one number that decides whether the table is ever shown
+      # the two readings (ADR-0024), so it is measured where they are.
+      assert verdict.meta.spread == 47
+      assert verdict.closeness == 55
+    end
+
+    test "two orderings that agree are a spread of nothing" do
+      recorded(fn conn, _body -> Req.Test.json(conn, response(verdict(closeness: 62))) end)
+
+      {:ok, verdict} = Steward.assay(@pair)
+
+      assert verdict.meta.spread == 0
+      assert verdict.closeness == 62
     end
 
     test "the quip and the provenance ride along with the grade" do
@@ -142,8 +188,7 @@ defmodule Thereish.StewardTest do
       end)
 
       assert {:error, {:http, 503, _body}} = Steward.assay(@pair)
-      role = Steward.role(:assayer)
-      assert :miss = Precedent.get(role.model, Thereish.Steward.Assay.version(), @pair)
+      assert_fresh_grade(@pair)
     end
 
     test "when both orderings fail, the forward ordering's reason is the one reported" do
@@ -157,95 +202,6 @@ defmodule Thereish.StewardTest do
       end)
 
       assert {:error, {:http, 503, _body}} = Steward.assay(@pair)
-    end
-  end
-
-  describe "the validator has the last word" do
-    setup do
-      assayer(requests: 1, retries: 2)
-    end
-
-    test "an answer the schema rejects is asked for again rather than shown" do
-      counts = counts()
-
-      recorded(fn conn, body ->
-        case asked(counts, ordering(body)) do
-          # A closeness the ladder has no rung for. The schema catches it, and
-          # what the players see is the corrected answer.
-          1 -> Req.Test.json(conn, response(verdict(closeness: 4000)))
-          _ -> Req.Test.json(conn, response(verdict(closeness: 55)))
-        end
-      end)
-
-      assert {:ok, verdict} = Live.assay(@pair, @pair.bridges)
-      assert verdict.closeness == 55
-      assert Agent.get(counts, &Map.values/1) == [2]
-    end
-
-    test "an answer that is not JSON at all is asked for again" do
-      counts = counts()
-
-      recorded(fn conn, body ->
-        case asked(counts, ordering(body)) do
-          1 -> Req.Test.json(conn, response("These two words are pretty close, I'd say."))
-          _ -> Req.Test.json(conn, response(verdict(closeness: 55)))
-        end
-      end)
-
-      assert {:ok, verdict} = Live.assay(@pair, @pair.bridges)
-      assert verdict.closeness == 55
-    end
-
-    test "a model that never produces a valid answer is no verdict, not a crash" do
-      assayer(requests: 1, retries: 1)
-
-      recorded(fn conn, _body -> Req.Test.json(conn, response(verdict(closeness: 4000))) end)
-
-      assert {:error, {:rejected, why}} = Live.assay(@pair, @pair.bridges)
-      assert why =~ "schema"
-    end
-  end
-
-  describe "hedging" do
-    setup do
-      assayer(requests: 2, retries: 0)
-    end
-
-    test "fires two identical requests to one model and takes the first answer" do
-      counts = counts()
-      test = self()
-
-      recorded(fn conn, body ->
-        ordering = ordering(body)
-        send(test, {:asked, ordering, body})
-
-        case asked(counts, ordering) do
-          1 ->
-            # Both requests are in flight before either is answered, which is
-            # what makes this hedging rather than a retry.
-            once_asked(counts, ordering, 2)
-            Req.Test.json(conn, response(verdict(closeness: 80)))
-
-          _ ->
-            # The straggler. It answers differently so that a reveal built on it
-            # would be visible, and late enough that taking it would be a choice
-            # rather than a race.
-            Process.sleep(300)
-            Req.Test.json(conn, response(verdict(closeness: 20)))
-        end
-      end)
-
-      {:ok, verdict} = Live.assay(@pair, @pair.bridges)
-
-      assert verdict.closeness == 80
-
-      # Identical requests, not a race between two different questions: hedging
-      # against a second question would make the grade a coin toss between two
-      # distributions (design law 11).
-      assert_receive {:asked, "beacon", first}
-      assert_receive {:asked, "beacon", second}
-      assert first == second
-      refute_received {:asked, "cairn", _}
     end
   end
 
@@ -267,7 +223,7 @@ defmodule Thereish.StewardTest do
     # request's socket timeout. That is the one that has to hold: the escalation
     # ladder gives up at ten seconds, and it can only do that if the Steward has.
     test "a provider that never answers gives up before the game does" do
-      assayer(adapter: Live, requests: 1, retries: 0, deadline_ms: 50)
+      assayer(adapter: Live, requests: 2, retries: 0, deadline_ms: 50)
 
       recorded(fn conn, _body ->
         Process.sleep(5_000)
@@ -452,6 +408,166 @@ defmodule Thereish.StewardTest do
   describe "the verdict cache is the precedent" do
     setup do
       assayer(adapter: Live, requests: 1, retries: 0)
+    end
+
+    test "overlapping Assays share the stored Verdict and keep their own Spend" do
+      assayer(deadline_ms: 10_000, prompt_version: "assay-overlap")
+      test_pid = self()
+
+      first_request = Map.put(@table, :gives, ["First Room's Give"])
+
+      second_request = %{
+        bookends: [" HARBOUR ", "Lantern"],
+        bridges: [" SEAGULL ", " LAMP ", " CAIRN ", " BEACON "],
+        gives: ["Second Room's Give"]
+      }
+
+      recorded(fn conn, body ->
+        case body["response_format"]["json_schema"]["name"] do
+          "quip" ->
+            send(test_pid, :fresh_quip)
+            Req.Test.json(conn, quip_response("A fresh joke for the next Room."))
+
+          "verdict" ->
+            [%{"content" => user}] = Enum.filter(body["messages"], &(&1["role"] == "user"))
+
+            if user =~ "First Room's Give" do
+              ordering = table_ordering(body)
+              hold_grading(test_pid, :first, ordering)
+
+              {closeness, reasoning} =
+                case ordering do
+                  "beacon" -> {82, "First forward reading."}
+                  "seagull" -> {34, "First reverse reading."}
+                end
+
+              Req.Test.json(
+                conn,
+                response(
+                  verdict(
+                    closeness: closeness,
+                    reasoning: reasoning,
+                    quip: "The first Room's Quip.",
+                    furthest: ["beacon", "seagull"]
+                  )
+                )
+              )
+            else
+              ordering = first_bridge(body, second_request.bridges)
+              hold_grading(test_pid, :second, ordering)
+
+              {closeness, reasoning, prompt_tokens} =
+                case ordering do
+                  " SEAGULL " -> {21, "Second forward reading.", 400}
+                  " BEACON " -> {11, "Second reverse reading.", 500}
+                end
+
+              answer =
+                verdict(
+                  closeness: closeness,
+                  reasoning: reasoning,
+                  quip: "The second Room's Quip.",
+                  furthest: ["lamp", "cairn"]
+                )
+                |> response()
+                |> Map.put("model", "gpt-6-astra")
+                |> Map.put("usage", %{
+                  "prompt_tokens" => prompt_tokens,
+                  "total_tokens" => 2 * prompt_tokens
+                })
+
+              Req.Test.json(conn, answer)
+            end
+        end
+      end)
+
+      first_assay = Task.async(fn -> Steward.assay(first_request) end)
+      second_assay = Task.async(fn -> Steward.assay(second_request) end)
+
+      first_gradings = await_gradings(:first, ["beacon", "seagull"])
+      second_gradings = await_gradings(:second, [" SEAGULL ", " BEACON "])
+
+      finish_gradings(first_gradings)
+      assert {:ok, first} = Task.await(first_assay)
+      finish_gradings(second_gradings)
+      assert {:ok, second} = Task.await(second_assay)
+
+      stored = %{
+        closeness: 58,
+        reasoning: "First forward reading.",
+        quip: "The first Room's Quip.",
+        furthest: ["beacon", "seagull"],
+        meta: %{forward: 82, reverse: 34, reasoning_reverse: "First reverse reading.", spread: 48}
+      }
+
+      for verdict <- [first, second] do
+        assert Map.drop(verdict, [:meta]) == Map.drop(stored, [:meta])
+        assert Map.take(verdict.meta, Map.keys(stored.meta)) == stored.meta
+        assert verdict.meta.prompt_version == "assay-overlap"
+        assert is_integer(verdict.meta.latency_ms) and verdict.meta.latency_ms >= 0
+      end
+
+      refute Map.get(first.meta, :precedent_hit, false)
+      assert first.meta.model == "gemini-3.8-flash"
+      assert_in_delta first.meta.cost_usd, 0.0016305, 1.0e-10
+      assert second.meta.precedent_hit
+      assert second.meta.model == "gpt-6-astra"
+      assert_in_delta second.meta.cost_usd, 0.0045, 1.0e-10
+      refute_received :fresh_quip
+
+      assert {:ok, later} = Steward.assay(second_request)
+
+      assert Map.take(later, [:closeness, :reasoning, :furthest]) ==
+               Map.take(stored, [:closeness, :reasoning, :furthest])
+
+      assert Map.take(later.meta, Map.keys(stored.meta)) == stored.meta
+      assert later.quip == "A fresh joke for the next Room."
+      assert later.meta.precedent_hit
+      assert_in_delta later.meta.cost_usd, 0.00081525, 1.0e-10
+      assert_received :fresh_quip
+      refute_received :fresh_quip
+      refute_received {:grading, _, _, _, _}
+    end
+
+    test "an Overrule recorded during a cold Assay supplies its Verdict" do
+      assayer(deadline_ms: 10_000)
+      test_pid = self()
+
+      recorded(fn conn, body ->
+        assert body["response_format"]["json_schema"]["name"] == "verdict"
+        hold_grading(test_pid, :overruled, ordering(body))
+        Req.Test.json(conn, response(verdict(closeness: 41, reasoning: "Original grade.")))
+      end)
+
+      assay = Task.async(fn -> Steward.assay(@pair) end)
+      gradings = await_gradings(:overruled, ["beacon", "cairn"])
+
+      assert {room_id, {:ok, overrule}} = overrule(%{couple_closeness: 95})
+      assert [recorded] = Chronicle.overrules(room_id)
+      assert recorded.id == overrule.id
+      assert recorded.couple_closeness == 95
+      assert recorded.machine_closeness == 41
+
+      finish_gradings(gradings)
+      assert {:ok, verdict} = Task.await(assay)
+      assert verdict.closeness == 95
+      assert verdict.reasoning == "Overruled jointly across all Seats. Recorded as precedent."
+      assert verdict.quip == "House law."
+      assert verdict.furthest == nil
+      assert %{forward: nil, reverse: nil, reasoning_reverse: nil, spread: nil} = verdict.meta
+      assert verdict.meta.precedent_hit
+      assert_in_delta verdict.meta.cost_usd, 0.0016305, 1.0e-10
+    end
+
+    defp assert_fresh_grade(request) do
+      assayer(adapter: Live, requests: 1, retries: 0)
+
+      recorded(fn conn, body ->
+        assert body["response_format"]["json_schema"]["name"] == "verdict"
+        Req.Test.json(conn, response(verdict()))
+      end)
+
+      assert {:ok, %{meta: %{precedent_hit: false}}} = Steward.assay(request)
     end
 
     test "a Precedent hit's fresh-Quip request carries prior Quips in user content" do
@@ -725,16 +841,14 @@ defmodule Thereish.StewardTest do
       assert {room_id, {:error, %Ecto.Changeset{}}} = overrule(%{couple_quip: nil})
 
       assert Chronicle.overrules(room_id) == []
-      role = Steward.role(:assayer)
-      assert :miss = Precedent.get(role.model, Thereish.Steward.Assay.version(), @pair)
+      assert_fresh_grade(@pair)
     end
 
     test "a ruling whose Chronicle row fails leaves the Precedent alone" do
       assert {room_id, {:error, %Ecto.Changeset{}}} = overrule(%{couple_closeness: nil})
 
       assert Chronicle.overrules(room_id) == []
-      role = Steward.role(:assayer)
-      assert :miss = Precedent.get(role.model, Thereish.Steward.Assay.version(), @pair)
+      assert_fresh_grade(@pair)
     end
   end
 
@@ -756,8 +870,7 @@ defmodule Thereish.StewardTest do
 
       refute Map.has_key?(again, :precedent_hit)
       assert Agent.get(counts, &Map.values/1) == [2]
-      role = Steward.role(:assayer)
-      assert :miss = Precedent.get(role.model, Thereish.Steward.Assay.version(), @pair)
+      assert_fresh_grade(@pair)
     end
 
     test "its quip is one request that answers the Quip and what it cost" do
@@ -780,15 +893,33 @@ defmodule Thereish.StewardTest do
     end
 
     test "its quip is not asked again when it fails, whatever the role's retries" do
-      counts = counts()
+      assayer(requests: 3, retries: 2)
 
-      recorded(fn conn, _body ->
-        asked(counts, :quip)
-        Plug.Conn.send_resp(conn, 500, "quip model failed")
-      end)
+      for failure <- [:provider, :schema, :role, :cap] do
+        counts = counts()
 
-      assert {:error, _reason} = Live.quip(@pair)
-      assert Agent.get(counts, &Map.get(&1, :quip)) == 1
+        recorded(fn conn, _body ->
+          asked(counts, :quip)
+
+          case failure do
+            :provider ->
+              Plug.Conn.send_resp(conn, 500, "quip model failed")
+
+            :schema ->
+              Req.Test.json(conn, response("{}"))
+
+            :role ->
+              Req.Test.json(conn, quip_response(" "))
+
+            :cap ->
+              capped = put_in(response(nil), ["choices", Access.at(0), "finish_reason"], "length")
+              Req.Test.json(conn, capped)
+          end
+        end)
+
+        assert {:error, _reason} = Live.quip(@pair)
+        assert Agent.get(counts, &Map.get(&1, :quip)) == 1
+      end
     end
   end
 
@@ -897,6 +1028,16 @@ defmodule Thereish.StewardTest do
       assert verdict.furthest == ["cairn", "beacon"]
       assert verdict.reasoning =~ ~s("cairn" and "beacon")
       assert verdict.meta.reasoning_reverse =~ ~s("beacon" and "cable")
+    end
+
+    test "the spread dial is a grader that disagrees with itself by exactly that much" do
+      fake(spread: 25)
+
+      assert {:ok, verdict} = Steward.assay(@pair)
+
+      assert verdict.meta.spread == 25
+      assert verdict.meta.reverse - verdict.meta.forward == 25
+      assert verdict.closeness == round((verdict.meta.forward + verdict.meta.reverse) / 2)
     end
 
     test "the Verdict carries the Assayer role's prompt version, the Precedent's key" do
@@ -1249,31 +1390,29 @@ defmodule Thereish.StewardTest do
       assert hd(candidates).bytes == <<255, 251, 144, 100, 1>>
     end
 
-    test "forge with music calls Mureka" do
-      Req.Test.stub(Thereish.Steward.Mureka, fn conn ->
-        case {conn.method, conn.request_path} do
-          {"POST", "/v1/instrumental/generate"} ->
-            conn
-            |> Plug.Conn.put_resp_header("content-type", "application/json")
-            |> Plug.Conn.send_resp(200, Jason.encode!(%{"id" => "task_mureka_live"}))
-
-          {"GET", "/v1/instrumental/query/task_mureka_live"} ->
-            conn
-            |> Plug.Conn.put_resp_header("content-type", "application/json")
-            |> Plug.Conn.send_resp(
-              200,
-              Jason.encode!(%{
-                "id" => "task_mureka_live",
-                "status" => "succeeded",
-                "choices" => [%{"url" => "https://cdn.mureka.ai/track.mp3"}]
-              })
-            )
-
-          {"GET", "/track.mp3"} ->
-            conn
-            |> Plug.Conn.put_resp_header("content-type", "audio/mpeg")
-            |> Plug.Conn.send_resp(200, <<255, 251, 144, 100, 2>>)
-        end
+    test "forge with music calls the configured music provider" do
+      Req.Test.stub(Thereish.Steward.Lyria, fn conn ->
+        conn
+        |> Plug.Conn.put_resp_header("content-type", "application/json")
+        |> Plug.Conn.send_resp(
+          200,
+          Jason.encode!(%{
+            "candidates" => [
+              %{
+                "content" => %{
+                  "parts" => [
+                    %{
+                      "inlineData" => %{
+                        "mimeType" => "audio/mpeg",
+                        "data" => Base.encode64(<<255, 251, 144, 100, 2>>)
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          })
+        )
       end)
 
       assert {:ok, candidates} = Live.forge(%{prompt: "house loop", kind: :music}, n: 1)
@@ -1342,7 +1481,7 @@ defmodule Thereish.StewardTest do
   describe "the words for an Author failure" do
     test "each reason reads as the Game shows it" do
       for {reason, words} <- [
-            {{:max_tokens, 4096}, "too broad or complex"},
+            {{:max_tokens, 4096}, "it ran long"},
             {:refused, "content declined"},
             {{:refusal, "not that"}, "declined: not that"},
             {{:rejected, "schema: bookends must be a list of exactly 2 items"},

@@ -27,6 +27,12 @@ config :thereish,
   # anyone may start the next Attempt or open the next Page. Distinct from the
   # beat that runs before the reveal.
   reveal_hold_ms: 5_000,
+  # How the reveal is performed inside that hold: how long between one Bridge
+  # flipping and the next, a ceiling on the whole flip run so eight Seats
+  # cannot stretch it, and how long the number and the marker take to settle
+  # after it. The sequence is absorbed by the hold rather than added to it, so
+  # these numbers move the theatre and never the ten-second ceiling.
+  reveal_sequence_ms: [stagger: 260, cap: 1_400, settle: 900],
   # How the reveal escalates when the Assayer is slow (design law 10). Visible
   # activity through four seconds; at ten the game states it has no verdict and
   # hands the ruling to the players. Ten seconds is a ceiling, not a target: the
@@ -42,6 +48,28 @@ config :thereish,
   # how long a converging arc stays funny, which makes it a setting the couch
   # moves rather than a number in the rules.
   attempts_per_page: 5,
+  # How wide a Full table opens: how many Bookends each Give heads. This is the
+  # difficulty dial the couch owns, and the one answer to "two players is too
+  # easy" that needs no new rule and no new wait — two Seats open on four words
+  # rather than on the same two the carry-forward would have handed them anyway.
+  bookends_per_give: 2,
+  # And how wide is too wide. A ceiling on the Bookends one Attempt shows, so a
+  # large table is not drowned in words it cannot hold in its head at once. The
+  # Seat count outranks it: a Full table's promise is a word per Seat, so eight
+  # Seats still open on eight.
+  max_bookends: 6,
+  # How many Nudges one Seat may spend on a Page. One is a guess about how much
+  # a channel between Seats may carry before the Bridges stop being written
+  # alone, which makes it the couch's number: zero is today's game, and two is
+  # a different one. An Arm takes it to zero for a Page
+  # (`Thereish.Game.set_nudges_per_page/2`).
+  nudges_per_page: 1,
+  # How far apart the Assayer's two readings of the same Bridges have to land
+  # before the table is shown both of them. Rarity is the whole safety argument:
+  # a grader caught disagreeing with itself once a night is the table's best
+  # argument and the first reason anyone reaches for an Overrule; one caught at
+  # it every Page is a grader nobody believes.
+  split_decision_at: 20,
   # The ladder a closeness is read on. All of it is configuration because all of
   # it is calibration — the boundaries move as the couple's fairness taps say
   # they should, and a Meld starts at the floor of the `meld` band.
@@ -108,7 +136,10 @@ config :thereish, :steward,
       model: "gemini-3.8-flash",
       effort: "low",
       max_tokens: 400,
-      requests: 1,
+      # Two at once, first good answer wins, as the Assayer does: a Gemini ask
+      # that thinks long instead takes 7-27 s or hits the cap, and two of them
+      # rarely both do. A capped ask is asked once more (`Thereish.Steward.Gate`).
+      requests: 2,
       retries: 1,
       timeout_ms: 8_000,
       deadline_ms: 8_000,
@@ -177,6 +208,14 @@ config :thereish, :steward,
           timeout_ms: 2_500,
           deadline_ms: 5_000
         ],
+        guidance: [
+          provider: Thereish.Steward.Gemini,
+          model: "gemini-3.8-flash",
+          effort: "low",
+          max_tokens: 400,
+          timeout_ms: 2_500,
+          deadline_ms: 5_000
+        ],
         title: [
           # Gemini 3.8 Flash at low effort, a one-field schema, a short timeout
           # and deadline in the naming job's class (spec: The Scribe titles the Track).
@@ -196,6 +235,9 @@ config :thereish, :steward,
       eleven_labs_api_key: nil,
       hume_api_key: nil,
       hume_secret_key: nil,
+      lyria_api_key: nil,
+      apiframe_api_key: nil,
+      mureka_api_key: nil,
       jobs: [
         effects: [
           provider: Thereish.Steward.ElevenLabs,
@@ -216,15 +258,17 @@ config :thereish, :steward,
           timeout_ms: 30_000,
           api_key: nil
         ],
+        # Lyria 3.5 won the Track bake-off once Mureka's quota ran out (ADR-0025);
+        # either alternative is one config line.
         music: [
-          provider: Thereish.Steward.Mureka,
-          model: "auto",
-          n: 1,
+          provider: Thereish.Steward.Lyria,
+          model: "lyria-3.5",
           deadline_ms: 180_000,
-          poll_interval_ms: 2_000,
-          timeout_ms: 30_000,
           api_key: nil
         ],
+        # Alternatives:
+        # music: [provider: Thereish.Steward.Apiframe, model: "V5_5", deadline_ms: 180_000, poll_interval_ms: 3_000, timeout_ms: 30_000, api_key: nil],
+        # music: [provider: Thereish.Steward.Mureka, model: "auto", n: 1, deadline_ms: 180_000, poll_interval_ms: 2_000, timeout_ms: 30_000, api_key: nil],
         ear: [
           provider: Thereish.Steward.Gemini,
           model: "gemini-3.8-flash",
@@ -283,6 +327,13 @@ config :thereish, :steward,
     "eleven_text_to_sound_v2" => 0.00010,
     # Mureka instrumental music ($0.04 / track; Mureka's model identifier is "auto")
     "auto" => {:track, 0.04},
+    # Lyria through the Gemini API, per song (pricing page 2026-10-26; ticket 277)
+    "lyria-3.5" => {:track, 0.08},
+    "lyria-3-pro-preview" => {:track, 0.08},
+    "lyria-3-clip-preview" => {:track, 0.04},
+    # Suno through APIFRAME: 11 credits (~$0.11) per generation of two tracks;
+    # the Track keeps the first (apiframe.ai pricing 2026-10-26; ticket 277)
+    "V5_5" => {:track, 0.11},
     "eleven_v3_conversational" => 0.00010,
     "octave-2" => 0.00015,
     # Limner image models (research 2026-09-09).
