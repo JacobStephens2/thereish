@@ -96,6 +96,15 @@ defmodule Thereish.Steward.DeadlineTest do
     assert_no_steward_work(ctx.steward_before)
   end
 
+  test "a missing Vamp job config raises instead of running unbounded" do
+    steward = Application.fetch_env!(:thereish, :steward)
+    broken = update_in(steward, [:roles, :foley, :jobs], &Keyword.delete(&1, :vamp))
+    Application.put_env(:thereish, :steward, broken)
+    fake(vamp_delay_ms: 3_000, vamp_mode: :ok)
+
+    assert_raise KeyError, fn -> Thereish.Steward.vamp(["canyon", "wind"]) end
+  end
+
   test "a call that raises inside its deadline still reaches its caller as its Room task reports it",
        ctx do
     fake(author_mode: :raise, author_delay_ms: 0)

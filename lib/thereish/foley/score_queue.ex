@@ -74,7 +74,8 @@ defmodule Thereish.Foley.ScoreQueue do
       stand_down_room(state.current_job)
     end
 
-    _ = prune_queue(state, fn _job -> false end)
+    # Queued jobs hold no task: only their Room monitors need standing down.
+    Enum.each(:queue.to_list(state.queue), &stand_down_room/1)
 
     {:reply, :ok, %{queue: :queue.new(), current_job: nil, in_flight: MapSet.new()}}
   end

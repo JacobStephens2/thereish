@@ -4,6 +4,7 @@ defmodule Thereish.Foley.ScoreQueueTest do
   @moduletag :capture_log
 
   import Thereish.RoomFixtures, only: [await_gone: 1, new_steward_pids: 2, steward_pids: 0]
+  import Thereish.StewardFixtures, only: [fake: 1]
 
   alias Thereish.Foley.ScoreQueue
 
@@ -162,30 +163,8 @@ defmodule Thereish.Foley.ScoreQueueTest do
     assert_receive {:scored, ^job3_ref, {:ok, _track}}, 500
   end
 
-  defp hold_scores(ms) do
-    fake_config = Application.get_env(:thereish, :steward, [])[:fake] || []
-
-    Application.put_env(
-      :thereish,
-      :steward,
-      Keyword.put(
-        Application.get_env(:thereish, :steward, []),
-        :fake,
-        Keyword.merge(fake_config, music_delay_ms: ms)
-      )
-    )
-
-    on_exit(fn ->
-      Application.put_env(
-        :thereish,
-        :steward,
-        Keyword.put(Application.get_env(:thereish, :steward, []), :fake, fake_config)
-      )
-    end)
-  end
-
   test "cancelling a queued Page drops its job and the job behind it still runs" do
-    hold_scores(150)
+    fake(music_delay_ms: 150)
 
     page_ref1 = make_ref()
     page_ref2 = make_ref()
@@ -203,7 +182,7 @@ defmodule Thereish.Foley.ScoreQueueTest do
   end
 
   test "cancelling the Page in progress kills its job, delivers nothing for it, and starts the next job" do
-    hold_scores(600)
+    fake(music_delay_ms: 600)
 
     page_ref1 = make_ref()
     page_ref2 = make_ref()
@@ -231,7 +210,7 @@ defmodule Thereish.Foley.ScoreQueueTest do
   end
 
   test "cancelling one Room's Page does not drop another Room's queued job" do
-    hold_scores(150)
+    fake(music_delay_ms: 150)
 
     test_pid = self()
 

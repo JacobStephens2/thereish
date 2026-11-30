@@ -67,6 +67,10 @@ defmodule Thereish.Rooms.ShutdownTest do
        ctx do
     author_escalation(still_writing: 25, deadline: 80)
     hold_all_work()
+    # The score lands after the Author deadline but long before the rest of
+    # the held work would, so its landing names the score itself as the
+    # Foley that kept going.
+    steward(music_delay_ms: 500)
 
     before = steward_pids()
     :ok = Rooms.give(ctx.slug, ctx.mara.id, "deep canyon")
@@ -90,6 +94,20 @@ defmodule Thereish.Rooms.ShutdownTest do
     # Page - its Foley and score - is still running.
     eventually(fn -> length(alive(page_work)) < MapSet.size(page_work) end)
     assert alive(page_work) != []
+
+    # The score itself kept going: this Page's Track lands while its Vamp,
+    # title and Mask work are still held.
+    landed =
+      eventually(
+        fn ->
+          view = Rooms.snapshot(ctx.slug, ctx.mara.id)
+          view.track != nil && view
+        end,
+        "the Page's score never landed after the Author deadline",
+        2_000
+      )
+
+    assert landed.track.path =~ "canyon"
 
     assert :ok = Rooms.reset_gives(ctx.slug, ctx.mara.id)
 

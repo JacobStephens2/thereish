@@ -519,11 +519,12 @@ defmodule Thereish.Steward do
 
   # The deadline is the whole act's budget, retries and all; a role's
   # `timeout_ms`, where it carries one, is one request's and stays the
-  # provider's business.
+  # provider's business. A job with no deadline in its settings is
+  # unbounded; a job missing from the configuration altogether raises, the
+  # way `role/2` does everywhere else, rather than silently losing its
+  # deadline.
   defp role_deadline(name, job) do
     deadline_ms(role(name, job))
-  rescue
-    _error -> nil
   end
 
   defp author_deadline(opts) do
@@ -532,15 +533,13 @@ defmodule Thereish.Steward do
 
   defp deadline_ms(settings), do: Map.get(settings, :deadline_ms)
 
+  # An Author job the configuration does not name falls back to the
+  # Author role's own settings; no Author role at all raises, like any
+  # other missing role.
   defp author_role(job) do
     role(:author, job)
   rescue
-    _error ->
-      try do
-        role(:author)
-      rescue
-        _error -> %{}
-      end
+    _error -> role(:author)
   end
 
   defp await_task(role, fun) do
