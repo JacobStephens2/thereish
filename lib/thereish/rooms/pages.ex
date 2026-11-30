@@ -76,6 +76,10 @@ defmodule Thereish.Rooms.Pages do
     %{pages | page_refs: [page_ref | pages.page_refs], assignment: assignment}
   end
 
+  @doc "Every Page ref asked for under the giving in play, newest first."
+  @spec page_refs(t()) :: [ref()]
+  def page_refs(%__MODULE__{page_refs: page_refs}), do: page_refs
+
   @doc "The Assignment of the Page in play, or nil before one is made."
   @spec assignment(t()) :: Thereish.Experiments.Assignment.t() | nil
   def assignment(%__MODULE__{assignment: assignment}), do: assignment

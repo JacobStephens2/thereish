@@ -79,6 +79,12 @@ defmodule Thereish.Rooms.Play do
       `{:look_up_track, ...}`, `{:cache_track, ...}`, `{:record_never, path}`
       and `{:log, page_ref, event, gives_landed_at}`, as Occupancy names them
     * `{:log, level, message}`, as Voice names it
+    * `{:shutdown_author, ref}`, `{:shutdown_page, page_ref}` and
+      `{:shutdown_giving, giving_ref}`: the Page those refs name was left, or
+      the Author deadline passed on it, so the Steward work started under
+      them is shut down rather than only having its answer ignored. A Page
+      ref's work is its Vamp, its title and its score job; a giving ref's is
+      its Masks
     * `{:write_chronicle, entry}` and `{:write_page, page_id, write}`
     * `{:record_overrule, overrule}` and `{:record_fairness_tap, data}`
   """
@@ -160,6 +166,9 @@ defmodule Thereish.Rooms.Play do
           | {:record_never, String.t()}
           | {:log, reference(), String.t() | {atom(), term()}, integer() | nil}
           | {:log, Logger.level(), String.t()}
+          | {:shutdown_author, reference()}
+          | {:shutdown_page, reference()}
+          | {:shutdown_giving, reference()}
           | {:write_chronicle, Entry.t()}
           | {:write_page, Ecto.UUID.t(), term()}
           | {:record_overrule, map()}
@@ -228,8 +237,16 @@ defmodule Thereish.Rooms.Play do
   def apply(%__MODULE__{} = play, {:start_page, seat_id}, now),
     do: move(play, {:start_page, %{seat_id: seat_id}}, now)
 
-  def apply(%__MODULE__{} = play, {:retry_author, seat_id}, now),
-    do: move(play, {:author_retried, %{seat_id: seat_id}}, now)
+  # Try again replaces the Author ask and the Page asked under it: the work
+  # the replaced Page was still waiting on is shut down, while the Masks of
+  # the same Gives, which the new Page still wears, are left running.
+  def apply(%__MODULE__{} = play, {:retry_author, seat_id}, now) do
+    left = left_work(play)
+
+    with {:ok, play, effects} <- move(play, {:author_retried, %{seat_id: seat_id}}, now) do
+      {:ok, play, effects ++ left}
+    end
+  end
 
   def apply(%__MODULE__{} = play, {:commit_bridge, seat_id, bridge}, now),
     do: move(play, {:bridge_committed, %{seat_id: seat_id, bridge: bridge}}, now)
@@ -259,6 +276,8 @@ defmodule Thereish.Rooms.Play do
   # still writing, or a late tap after the Page is written, must leave that
   # wait, that music and those times alone.
   def apply(%__MODULE__{} = play, {:reset_gives, seat_id}, now) do
+    left = left_work(play, giving: true)
+
     with {:ok, game, effects} <- Game.apply(play.game, {:gives_reset, %{seat_id: seat_id}}) do
       play = %{
         play
@@ -268,7 +287,7 @@ defmodule Thereish.Rooms.Play do
       }
 
       {play, effects} = advance(play, game, effects, now)
-      {:ok, play, effects}
+      {:ok, play, effects ++ left}
     end
   end
 
@@ -629,6 +648,23 @@ defmodule Thereish.Rooms.Play do
   defp closed?(play), do: Game.phase(play.game) == :closed
 
   # -- Pages --------------------------------------------------------------------
+
+  # The shutdowns for the work of the Page in play, read before anything
+  # forgets its refs: the Author ask, and every Page asked under this giving
+  # - an Author retry asked for one of its own. New Gives clears the giving
+  # itself, so its Mask draws go too; Try again keeps them.
+  defp left_work(play, opts \\ []) do
+    author =
+      case Pacing.author_ref(play.pacing) do
+        nil -> []
+        ref -> [{:shutdown_author, ref}]
+      end
+
+    pages = Enum.map(Pages.page_refs(play.pages), &{:shutdown_page, &1})
+    giving = if opts[:giving], do: [{:shutdown_giving, Pages.giving(play.pages)}], else: []
+
+    author ++ pages ++ giving
+  end
 
   defp write_page(play, ref, write) do
     {pages, writes} = Pages.write(play.pages, ref, write)

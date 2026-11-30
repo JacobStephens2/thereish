@@ -6,6 +6,11 @@ defmodule Thereish.Foley.ScoreQueue do
   this queue so that at most one score job runs at any time across all Rooms.
   A Page has at most one score in flight; duplicate enqueue requests for the same
   Page reference while in-flight or queued are ignored.
+
+  A Room that has left a Page drops its job through `cancel/1`, queued or in
+  progress: nothing is delivered for it, and the next job starts at once. A
+  Page reference names one Page in one Room, so a drop touches no other
+  Room's job.
   """
 
   use GenServer
@@ -26,6 +31,17 @@ defmodule Thereish.Foley.ScoreQueue do
   end
 
   @doc """
+  Drops the score job for `page_ref`, whether it is queued or in progress.
+
+  An in-progress job is killed and the next job starts. Nothing is delivered
+  for the dropped Page. A reference with no job is already dropped.
+  """
+  @spec cancel(term()) :: :ok
+  def cancel(page_ref) do
+    GenServer.call(__MODULE__, {:cancel, page_ref})
+  end
+
+  @doc """
   Resets the queue and current job (used in tests).
   """
   def reset do
@@ -35,6 +51,20 @@ defmodule Thereish.Foley.ScoreQueue do
   @impl true
   def init(_opts) do
     {:ok, %{queue: :queue.new(), current_job: nil, in_flight: MapSet.new()}}
+  end
+
+  @impl true
+  def handle_call({:cancel, page_ref}, _from, state) do
+    cond do
+      state.current_job != nil and state.current_job.page_ref == page_ref ->
+        {:reply, :ok, drop_current_job(state)}
+
+      MapSet.member?(state.in_flight, page_ref) ->
+        {:reply, :ok, drop_queued_job(state, page_ref)}
+
+      true ->
+        {:reply, :ok, state}
+    end
   end
 
   @impl true
@@ -112,6 +142,40 @@ defmodule Thereish.Foley.ScoreQueue do
   end
 
   def handle_info(_msg, state), do: {:noreply, state}
+
+  # The dropped job's monitors are stood down before it is killed, so neither
+  # its result nor its exit is ever taken for an answer; the next job then
+  # starts as it does after a finish, without the finish's delivery.
+  defp drop_current_job(state) do
+    job = state.current_job
+
+    if job[:task] do
+      Process.demonitor(job.task.ref, [:flush])
+      Process.exit(job.task.pid, :kill)
+    end
+
+    if job[:room_ref], do: Process.demonitor(job.room_ref, [:flush])
+
+    state = %{state | current_job: nil, in_flight: MapSet.delete(state.in_flight, job.page_ref)}
+    maybe_start_next_job(state)
+  end
+
+  defp drop_queued_job(state, page_ref) do
+    {remaining, dropped} =
+      state.queue
+      |> :queue.to_list()
+      |> Enum.split_with(fn job -> job.page_ref != page_ref end)
+
+    Enum.each(dropped, fn job ->
+      if job[:room_ref], do: Process.demonitor(job.room_ref, [:flush])
+    end)
+
+    %{
+      state
+      | queue: :queue.from_list(remaining),
+        in_flight: MapSet.delete(state.in_flight, page_ref)
+    }
+  end
 
   defp finish_current_job(state, result) do
     if state.current_job[:room_ref] do

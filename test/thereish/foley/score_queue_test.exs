@@ -159,4 +159,122 @@ defmodule Thereish.Foley.ScoreQueueTest do
     # Third job runs immediately after job 1 completes, because dead_room was pruned
     assert_receive {:scored, ^job3_ref, {:ok, _track}}, 500
   end
+
+  defp hold_scores(ms) do
+    fake_config = Application.get_env(:thereish, :steward, [])[:fake] || []
+
+    Application.put_env(
+      :thereish,
+      :steward,
+      Keyword.put(
+        Application.get_env(:thereish, :steward, []),
+        :fake,
+        Keyword.merge(fake_config, music_delay_ms: ms)
+      )
+    )
+
+    on_exit(fn ->
+      Application.put_env(
+        :thereish,
+        :steward,
+        Keyword.put(Application.get_env(:thereish, :steward, []), :fake, fake_config)
+      )
+    end)
+  end
+
+  test "cancelling a queued Page drops its job and the job behind it still runs" do
+    hold_scores(150)
+
+    page_ref1 = make_ref()
+    page_ref2 = make_ref()
+    page_ref3 = make_ref()
+
+    ScoreQueue.enqueue(self(), page_ref1, ["first", "score"])
+    ScoreQueue.enqueue(self(), page_ref2, ["dropped", "score"])
+    ScoreQueue.enqueue(self(), page_ref3, ["third", "score"])
+
+    assert :ok = ScoreQueue.cancel(page_ref2)
+
+    assert_receive {:scored, ^page_ref1, {:ok, _track}}, 1_000
+    assert_receive {:scored, ^page_ref3, {:ok, _track}}, 1_000
+    refute_receive {:scored, ^page_ref2, _}, 300
+  end
+
+  test "cancelling the Page in progress kills its job, delivers nothing for it, and starts the next job" do
+    hold_scores(600)
+
+    page_ref1 = make_ref()
+    page_ref2 = make_ref()
+
+    before = MapSet.new(Task.Supervisor.children(Thereish.Steward.Tasks))
+    ScoreQueue.enqueue(self(), page_ref1, ["held", "score"])
+
+    running =
+      Enum.reduce_while(1..200, MapSet.new(), fn _, _ ->
+        pids =
+          MapSet.difference(
+            MapSet.new(Task.Supervisor.children(Thereish.Steward.Tasks)),
+            before
+          )
+
+        if MapSet.size(pids) >= 1, do: {:halt, pids}, else: Process.sleep(5) && {:cont, pids}
+      end)
+
+    assert running != MapSet.new()
+    assert Enum.all?(running, &Process.alive?/1)
+
+    ScoreQueue.enqueue(self(), page_ref2, ["next", "score"])
+    assert :ok = ScoreQueue.cancel(page_ref1)
+
+    # The held job's work is not running any more.
+    Enum.each(running, fn pid ->
+      deadline = System.monotonic_time(:millisecond) + 1_000
+
+      wait_dead = fn wait_dead ->
+        cond do
+          not Process.alive?(pid) -> :ok
+          System.monotonic_time(:millisecond) > deadline -> flunk("cancelled job still running")
+          true -> Process.sleep(5) && wait_dead.(wait_dead)
+        end
+      end
+
+      wait_dead.(wait_dead)
+    end)
+
+    # Nothing is delivered for the dropped Page, and cancelling it again is fine.
+    assert :ok = ScoreQueue.cancel(page_ref1)
+    refute_receive {:scored, ^page_ref1, _}, 100
+
+    # The next job started at the cancel, so it lands one held score later -
+    # well before it would have landed behind the dropped job as well.
+    assert_receive {:scored, ^page_ref2, {:ok, _track}}, 900
+    refute_receive {:scored, ^page_ref1, _}, 100
+  end
+
+  test "cancelling one Room's Page does not drop another Room's queued job" do
+    hold_scores(150)
+
+    test_pid = self()
+
+    other_room =
+      spawn(fn ->
+        receive do
+          {:scored, ref, result} -> send(test_pid, {:other_scored, ref, result})
+        end
+      end)
+
+    page_ref1 = make_ref()
+    page_ref2 = make_ref()
+    other_ref = make_ref()
+
+    ScoreQueue.enqueue(self(), page_ref1, ["first", "score"])
+    ScoreQueue.enqueue(self(), page_ref2, ["dropped", "score"])
+    ScoreQueue.enqueue(other_room, other_ref, ["other", "score"])
+
+    assert :ok = ScoreQueue.cancel(page_ref2)
+
+    assert_receive {:scored, ^page_ref1, {:ok, _track}}, 1_000
+    assert_receive {:other_scored, ^other_ref, {:ok, _track}}, 1_000
+    refute_receive {:scored, ^page_ref2, _}, 300
+  end
 end
