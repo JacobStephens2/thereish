@@ -265,19 +265,35 @@ defmodule Thereish.Foley.ScoreQueueTest do
     assert_receive {:scored, ^page_ref, {:ok, %{path: "/media/tracks/fake-new-score.mp3"}}}, 1_000
   end
 
-  test "a score deadline stops the adapter and advances the queue with a timeout" do
+  test "a score deadline stops the adapter while the queue is suspended" do
     hold_adapter(250)
+    test_pid = self()
     held_ref = make_ref()
     next_ref = make_ref()
 
-    assert :ok = ScoreQueue.enqueue(self(), held_ref, ["held", "score"], test_pid: self())
-    assert_receive {:scoring, worker}, 1_000
-    on_exit(fn -> Process.exit(worker, :kill) end)
-    monitor = Process.monitor(worker)
+    assert :ok =
+             ScoreQueue.enqueue(self(), held_ref, ["held", "score"],
+               test_pid: self(),
+               on_start: fn ->
+                 send(test_pid, {:before_score, self()})
+                 receive do: (:start_score -> :ok)
+               end
+             )
 
+    assert_receive {:before_score, starter}, 1_000
     assert :ok = ScoreQueue.enqueue(self(), next_ref, ["next", "score"])
+    assert :ok = :sys.suspend(ScoreQueue)
 
-    assert_receive {:DOWN, ^monitor, :process, ^worker, :killed}, 1_000
+    try do
+      send(starter, :start_score)
+      assert_receive {:scoring, adapter}, 1_000
+      on_exit(fn -> Process.exit(adapter, :kill) end)
+      monitor = Process.monitor(adapter)
+      assert_receive {:DOWN, ^monitor, :process, ^adapter, :killed}, 1_000
+    after
+      :ok = :sys.resume(ScoreQueue)
+    end
+
     assert_receive {:scored, ^held_ref, {:error, :timeout}}, 1_000
     assert_receive {:scored, ^next_ref, {:ok, _track}}, 1_000
   end

@@ -13,7 +13,14 @@ defmodule Thereish.Steward.Work do
 
   @type scope :: term()
   @type key :: {scope(), term()}
-  @opaque t :: %__MODULE__{watcher: pid(), running: %{reference() => {key(), Task.t()}}}
+
+  @typep deadline :: {pos_integer(), reference()} | nil
+  @typep invocation :: %{key: key(), task: Task.t(), deadline: deadline()}
+  @opaque t :: %__MODULE__{watcher: pid(), running: %{reference() => invocation()}}
+
+  @pending 0
+  @expired 1
+  @returned 2
 
   @doc "Returns an empty work set for the calling process."
   @spec new() :: t()
@@ -33,12 +40,12 @@ defmodule Thereish.Steward.Work do
   Starts a new invocation, retiring any previous invocation with the same key.
 
   An optional `:on_start` callback runs before the call's `:deadline_ms` starts.
-  At the deadline the owner receives a message to stop the worker and report a timeout.
+  The deadline stops the worker and reports a timeout even if the owner is busy.
   """
   @spec start(t(), key(), (-> term()), (term() -> term()), keyword()) :: t()
   def start(%__MODULE__{watcher: watcher} = work, key, call, to_message, opts \\ []) do
     work = retire(work, &(&1 == key))
-    owner = self()
+    deadline = deadline(opts[:deadline_ms])
 
     task =
       Task.Supervisor.async_nolink(Thereish.Steward.Tasks, fn ->
@@ -47,41 +54,55 @@ defmodule Thereish.Steward.Work do
         result =
           answer(fn ->
             if on_start = opts[:on_start], do: on_start.()
-            within_deadline(owner, opts[:deadline_ms], call)
+            within_deadline(deadline, call)
           end)
 
+        if expired?(deadline), do: Process.exit(self(), :kill)
         to_message.(result)
       end)
 
-    %{work | running: Map.put(work.running, task.ref, {key, task})}
+    invocation = %{key: key, task: task, deadline: deadline}
+    %{work | running: Map.put(work.running, task.ref, invocation)}
   end
 
-  defp within_deadline(owner, deadline_ms, call)
-       when is_integer(deadline_ms) and deadline_ms > 0 do
-    worker = self()
+  defp deadline(ms) when is_integer(ms) and ms > 0, do: {ms, :atomics.new(1, [])}
+  defp deadline(_ms), do: nil
 
-    # Keep the adapter in the worker that cancel waits for. The deadline
-    # watcher exits when the call returns or the worker is killed.
-    deadline =
+  defp expired?({_ms, status}), do: :atomics.get(status, 1) == @expired
+  defp expired?(nil), do: false
+
+  defp within_deadline(nil, call), do: call.()
+
+  defp within_deadline({deadline_ms, status}, call) do
+    worker = self()
+    expires_at = System.monotonic_time(:millisecond) + deadline_ms
+
+    # The deadline watcher and the worker record which happened first before
+    # killing or replying. The owner reads that state if the worker goes down.
+    watcher =
       spawn(fn ->
         ref = Process.monitor(worker)
+        remaining_ms = max(expires_at - System.monotonic_time(:millisecond), 0)
 
         receive do
           :returned -> :ok
           {:DOWN, ^ref, :process, ^worker, _reason} -> :ok
         after
-          deadline_ms -> send(owner, {:steward_deadline, worker})
+          remaining_ms ->
+            if :atomics.compare_exchange(status, 1, @pending, @expired) == :ok do
+              Process.exit(worker, :kill)
+            end
         end
       end)
 
     try do
       call.()
     after
-      send(deadline, :returned)
+      result = if System.monotonic_time(:millisecond) < expires_at, do: @returned, else: @expired
+      :atomics.compare_exchange(status, 1, @pending, result)
+      send(watcher, :returned)
     end
   end
-
-  defp within_deadline(_owner, _deadline_ms, call), do: call.()
 
   # Wait for registration before calling the adapter. Once the watcher sees
   # the owner exit, it either already knows this worker or never lets it start.
@@ -120,9 +141,9 @@ defmodule Thereish.Steward.Work do
 
   defp retire(work, matches?) do
     {retired, running} =
-      Map.split_with(work.running, fn {_ref, {key, _task}} -> matches?.(key) end)
+      Map.split_with(work.running, fn {_ref, %{key: key}} -> matches?.(key) end)
 
-    Enum.each(retired, fn {_ref, {_key, task}} -> Task.shutdown(task, :brutal_kill) end)
+    Enum.each(retired, fn {_ref, %{task: task}} -> Task.shutdown(task, :brutal_kill) end)
     %{work | running: running}
   end
 
@@ -134,7 +155,7 @@ defmodule Thereish.Steward.Work do
       {nil, _running} ->
         {:ignored, work}
 
-      {{_key, _task}, running} ->
+      {_invocation, running} ->
         Process.demonitor(ref, [:flush])
         {:completed, command, %{work | running: running}}
     end
@@ -142,23 +163,12 @@ defmodule Thereish.Steward.Work do
 
   def handle_info(work, {:DOWN, ref, :process, _pid, reason}) do
     case Map.pop(work.running, ref) do
-      {nil, _running} -> {:ignored, work}
-      {{_key, _task}, running} -> {:failed, reason, %{work | running: running}}
-    end
-  end
-
-  def handle_info(work, {:steward_deadline, worker}) do
-    case Enum.find(work.running, fn {_ref, {_key, task}} -> task.pid == worker end) do
-      {ref, {_key, task}} ->
-        remaining = %{work | running: Map.delete(work.running, ref)}
-
-        case Task.shutdown(task, :brutal_kill) do
-          {:ok, command} -> {:completed, command, remaining}
-          _ -> {:failed, :timeout, remaining}
-        end
-
-      nil ->
+      {nil, _running} ->
         {:ignored, work}
+
+      {%{deadline: deadline}, running} ->
+        reason = if expired?(deadline), do: :timeout, else: reason
+        {:failed, reason, %{work | running: running}}
     end
   end
 
