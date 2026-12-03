@@ -14,16 +14,45 @@ defmodule Thereish.Rooms.ShutdownTest do
 
   alias Thereish.Foley.ScoreQueue
   alias Thereish.Rooms
+  alias Thereish.Rooms.Server
+
+  defmodule HeldSteward do
+    alias Thereish.Steward.Fake
+
+    def author(request, opts), do: hold(:author, fn -> Fake.author(request, opts) end)
+
+    def vamp(gives, opts) do
+      Process.flag(:trap_exit, true)
+      hold(:vamp, fn -> Fake.vamp(gives, opts) end)
+    end
+
+    def title_track(gives, opts), do: hold(:title, fn -> Fake.title_track(gives, opts) end)
+
+    def draw(give, colour, opts) do
+      Process.flag(:trap_exit, true)
+      hold(:mask, fn -> Fake.draw(give, colour, opts) end)
+    end
+
+    defdelegate score(gives, opts), to: Fake
+
+    defp hold(job, work) do
+      recipient = Application.fetch_env!(:thereish, :steward)[:held_recipient]
+      send(recipient, {:held, job, self()})
+
+      receive do
+        :finish -> work.()
+      end
+    end
+  end
 
   @held 3_000
 
-  setup do
+  setup tags do
     Thereish.Rooms.RateLimit.reset()
     ScoreQueue.reset()
 
-    slug = open_room()
-    {:ok, mara} = Rooms.join(slug, "Mara", device_token())
-    {:ok, jacob} = Rooms.join(slug, "Jacob", device_token())
+    if durations = tags[:author_escalation], do: author_escalation(durations)
+    room = open_two_seat_room()
 
     steward = Application.fetch_env!(:thereish, :steward)
     on_exit(fn -> Application.put_env(:thereish, :steward, steward) end)
@@ -39,7 +68,7 @@ defmodule Thereish.Rooms.ShutdownTest do
     |> update_in([:roles, :scribe, :jobs, :title], &Keyword.merge(&1, far))
     |> then(&Application.put_env(:thereish, :steward, &1))
 
-    %{slug: slug, mara: mara, jacob: jacob}
+    room
   end
 
   # Holds every kind of Steward work for a Page open, so what is still running
@@ -61,6 +90,165 @@ defmodule Thereish.Rooms.ShutdownTest do
       view = Rooms.snapshot(slug, seat_id)
       view.author_failure && view
     end)
+  end
+
+  for reason <- [:normal, :kill] do
+    @tag author_escalation: [still_writing: 10_000, deadline: 20_000]
+    test "Room exit (#{reason}) retires its work while another Room and the restart can finish",
+         first do
+      hold_steward_calls()
+
+      other = open_two_seat_room()
+      first_work = hold_page(first, "deep canyon", "echoing wind")
+      other_work = hold_page(other, "winter lake", "northern stars")
+
+      # Let the unheld score finish its cache write before killing the Room,
+      # so the crash does not also take down the test's shared connection.
+      eventually(fn -> Rooms.snapshot(first.slug, first.mara.id).track end)
+      room_pid = GenServer.whereis(Server.via(first.slug))
+
+      case unquote(reason) do
+        :normal -> GenServer.stop(room_pid, :normal)
+        :kill -> Process.exit(room_pid, :kill)
+      end
+
+      for {_job, pid, monitor} <- first_work do
+        assert_receive {:DOWN, ^monitor, :process, ^pid, _reason}, 1_000
+      end
+
+      assert Enum.all?(other_work, fn {_job, pid, _monitor} -> Process.alive?(pid) end)
+
+      eventually(fn ->
+        pid = GenServer.whereis(Server.via(first.slug))
+        is_pid(pid) and pid != room_pid
+      end)
+
+      fresh_work = hold_page(first, "harbour", "lantern")
+
+      for {room, work, title} <- [
+            {other, other_work, "Winter Lake · Northern Stars"},
+            {first, fresh_work, "Harbour · Lantern"}
+          ] do
+        for {_job, pid, monitor} <- work do
+          send(pid, :finish)
+          assert_receive {:DOWN, ^monitor, :process, ^pid, :normal}, 1_000
+        end
+
+        eventually(fn ->
+          view = Rooms.snapshot(room.slug, room.mara.id)
+
+          view.phase == :bridging and match?(%Thereish.Mask{}, view.your_mask) and
+            view.track != nil and view.track.title == title
+        end)
+      end
+    end
+  end
+
+  test "a Room crash retires a Mask worker that traps exits", ctx do
+    hold_steward_calls()
+
+    assert :ok = Rooms.give(ctx.slug, ctx.mara.id, "deep canyon")
+    assert_receive {:held, :mask, worker}, 1_000
+    on_exit(fn -> Process.exit(worker, :kill) end)
+
+    worker_ref = Process.monitor(worker)
+    room = GenServer.whereis(Server.via(ctx.slug))
+    room_ref = Process.monitor(room)
+    Process.exit(room, :kill)
+
+    assert_receive {:DOWN, ^room_ref, :process, ^room, :killed}, 1_000
+    assert_receive {:DOWN, ^worker_ref, :process, ^worker, :killed}, 1_000
+  end
+
+  @tag author_escalation: [still_writing: 10_000, deadline: 20_000]
+  test "New Gives waits for a Vamp worker that traps exits to stop", ctx do
+    steward(author_mode: :unavailable)
+    hold_steward_calls()
+    work = hold_page(ctx, "deep canyon", "echoing wind")
+    {:author, author, _monitor} = List.keyfind(work, :author, 0)
+    {:vamp, vamp, monitor} = List.keyfind(work, :vamp, 0)
+
+    send(author, :finish)
+    await_author_failure(ctx.slug, ctx.mara.id)
+    assert Process.alive?(vamp)
+
+    assert :ok = Rooms.reset_gives(ctx.slug, ctx.mara.id)
+    refute Process.alive?(vamp)
+    assert_receive {:DOWN, ^monitor, :process, ^vamp, :killed}, 1_000
+  end
+
+  test "a refused Mask task start leaves the Room live", ctx do
+    room = GenServer.whereis(Server.via(ctx.slug))
+    assert :ok = Supervisor.terminate_child(Thereish.Supervisor, Thereish.Steward.Tasks)
+    {:ok, limited} = Task.Supervisor.start_link(name: Thereish.Steward.Tasks, max_children: 0)
+
+    try do
+      assert :ok = Rooms.give(ctx.slug, ctx.mara.id, "deep canyon")
+      assert GenServer.whereis(Server.via(ctx.slug)) == room
+      assert Rooms.snapshot(ctx.slug, ctx.mara.id).phase == :giving
+    after
+      Supervisor.stop(limited)
+      assert {:ok, _} = Supervisor.restart_child(Thereish.Supervisor, Thereish.Steward.Tasks)
+    end
+  end
+
+  test "a Registry partition crash leaves one Room process for the Code", %{slug: slug} do
+    registry = Thereish.Rooms.Registry
+    {:ok, ^slug, original} = Rooms.ensure_started(slug)
+    [{_, partition, _, _}] = Supervisor.which_children(registry)
+    original_ref = Process.monitor(original)
+    partition_ref = Process.monitor(partition)
+
+    Process.exit(partition, :kill)
+
+    assert_receive {:DOWN, ^partition_ref, :process, ^partition, :killed}, 1_000
+
+    eventually(fn ->
+      case Supervisor.which_children(registry) do
+        [{_, pid, _, _}] when is_pid(pid) and pid != partition -> true
+        _ -> false
+      end
+    end)
+
+    assert_receive {:DOWN, ^original_ref, :process, ^original, :killed}, 1_000
+
+    replacement =
+      eventually(fn ->
+        pid = GenServer.whereis(Server.via(slug))
+        if is_pid(pid) and pid != original, do: pid
+      end)
+
+    assert {:ok, ^slug, ^replacement} = Rooms.ensure_started(slug)
+  end
+
+  defp hold_steward_calls do
+    config = Application.fetch_env!(:thereish, :steward)
+
+    Application.put_env(
+      :thereish,
+      :steward,
+      Keyword.merge(config, adapter: HeldSteward, held_recipient: self())
+    )
+
+    config
+  end
+
+  defp open_two_seat_room do
+    slug = open_room(seat_limit: 2)
+    {:ok, mara} = Rooms.join(slug, "Mara", device_token())
+    {:ok, jacob} = Rooms.join(slug, "Jacob", device_token())
+    %{slug: slug, mara: mara, jacob: jacob}
+  end
+
+  defp hold_page(room, first_give, second_give) do
+    assert :ok = Rooms.give(room.slug, room.mara.id, first_give)
+    assert :ok = Rooms.give(room.slug, room.jacob.id, second_give)
+
+    for job <- [:author, :vamp, :title, :mask, :mask] do
+      assert_receive {:held, ^job, pid}, 1_000
+      on_exit(fn -> Process.exit(pid, :kill) end)
+      {job, pid, Process.monitor(pid)}
+    end
   end
 
   test "at the Author deadline the Author work stops and that Page's score keeps running, then New Gives stops the rest",
@@ -121,21 +309,21 @@ defmodule Thereish.Rooms.ShutdownTest do
        ctx do
     hold_all_work()
     # The first Author ask fails at once, leaving its Page's Foley held.
-    # Mara's draw is held past every wait in this test, so its survival is
-    # the Room leaving it running, never the draw landing late.
-    steward(author_mode: :unavailable, author_delay_ms: 0, draw_delay_ms: 6_000)
+    steward(author_mode: :unavailable, author_delay_ms: 0)
 
-    before = steward_pids()
+    config = hold_steward_calls()
     :ok = Rooms.give(ctx.slug, ctx.mara.id, "deep canyon")
-    mask_work = new_steward_pids(before, 1)
+    assert_receive {:held, :mask, mask_worker}, 1_000
+    on_exit(fn -> Process.exit(mask_worker, :kill) end)
 
     # Only Mara's draw stays held, so the work captured for the Page itself
     # carries no second Mask draw for this same giving.
+    Application.put_env(:thereish, :steward, config)
     steward(draw_delay_ms: 0)
 
     before_page = steward_pids()
     :ok = Rooms.give(ctx.slug, ctx.jacob.id, "echoing wind")
-    old_page_work = new_steward_pids(before_page, 4)
+    old_page_work = new_steward_pids(before_page, 3)
 
     await_author_failure(ctx.slug, ctx.mara.id)
     # The old Page's Vamp, title and score are still held open.
@@ -155,7 +343,7 @@ defmodule Thereish.Rooms.ShutdownTest do
 
     # The replaced Page's Foley and score no longer run; its Mask draws, which
     # belong to the same Gives, still do.
-    assert alive(mask_work) != []
+    assert Process.alive?(mask_worker)
     await_gone(old_page_work)
     assert alive(new_page_work) != []
     assert Rooms.snapshot(ctx.slug, ctx.mara.id).phase == :writing

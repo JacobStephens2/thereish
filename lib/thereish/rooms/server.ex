@@ -28,11 +28,10 @@ defmodule Thereish.Rooms.Server do
   the asks that need Postgres with Play's follow-up commands, and it owns
   rescue-and-log, so a failed write never takes the Room down.
 
-  It keeps the task it started for the Author, a Page's Vamp and title, and
-  each Mask draw. When Play says a Page was left - Try again, New Gives, or the Author
-  deadline for the Author alone - those tasks are shut down and that Page's
-  score job dropped, rather than left running with only their answers
-  ignored. The Assayer and Voice are not kept: nothing here shuts them down.
+  The Steward manages the Author, each Page's Vamp and title, and each Mask
+  draw. Play names the scope to cancel at the Author deadline, on Try again,
+  or on New Gives. The Room still cancels a departed Page's score through
+  Foley's queue.
   """
   use GenServer, restart: :permanent
 
@@ -46,6 +45,7 @@ defmodule Thereish.Rooms.Server do
   alias Thereish.Rooms.Store
   alias Thereish.Scribe
   alias Thereish.Steward
+  alias Thereish.Steward.Work
 
   def start_link(opts) do
     slug = Keyword.fetch!(opts, :slug)
@@ -69,7 +69,7 @@ defmodule Thereish.Rooms.Server do
           %{members: members(room), durations: durations(), now: now()}
         )
 
-      {:ok, %{slug: slug, room: room, play: play, tasks: %{}, monitors: %{}}}
+      {:ok, %{slug: slug, room: room, play: play, work: Work.new()}}
     else
       nil -> {:stop, {:no_such_room, slug}}
     end
@@ -125,23 +125,8 @@ defmodule Thereish.Rooms.Server do
     heard(state, {:voice_spoken, request, {:error, Steward.voice_failure(reason)}})
   end
 
-  def handle_info({:author_completed, ref, {:error, reason}}, state) do
-    heard(state, {:author_completed, ref, {:error, Steward.author_failure(reason)}})
-  end
-
-  # A kept task ending is bookkeeping, not play: its answer, when it has one,
-  # arrives as its own message and is heard below.
-  def handle_info({:DOWN, monitor, :process, _pid, _reason}, state) do
-    case Map.pop(state.monitors, monitor) do
-      {nil, _monitors} ->
-        {:noreply, state}
-
-      {key, monitors} ->
-        {:noreply, %{state | tasks: Map.delete(state.tasks, key), monitors: monitors}}
-    end
-  end
-
-  # Every background result the Room hears is a command of play.
+  def handle_info({:steward_work, _ref, {:completed, command}}, state), do: heard(state, command)
+  def handle_info({:steward_work, _ref, {:failed, _reason}}, state), do: {:noreply, state}
   def handle_info(message, state), do: heard(state, message)
 
   defp heard(state, message) do
@@ -250,13 +235,18 @@ defmodule Thereish.Rooms.Server do
   defp perform({:ask_author, ref, request, arm}, state, _now) do
     chronicle = Chronicle.page_views(state.room.id, :asc)
 
-    started =
-      Steward.answer_later(
-        fn -> Steward.author(request, job: arm, chronicle: chronicle) end,
-        &{:author_completed, ref, &1}
-      )
+    Steward.start_author(
+      state.work,
+      {{:author, ref}, :author},
+      request,
+      [job: arm, chronicle: chronicle],
+      fn
+        {:error, reason} -> {:author_completed, ref, {:error, Steward.author_failure(reason)}}
+        result -> {:author_completed, ref, result}
+      end
+    )
 
-    keep(state, {:author, ref}, started)
+    state
   end
 
   defp perform({:ask_assayer, request_id, request}, state, _now) do
@@ -273,19 +263,20 @@ defmodule Thereish.Rooms.Server do
   # A Mask that could not be drawn is worn as the Seat's dot, so a draw that
   # crashed lands as one.
   defp perform({:draw_mask, seat_id, giving_ref, give, colour}, state, _now) do
-    started =
-      Steward.answer_later(
-        fn ->
-          Logger.metadata(seat_id: seat_id)
-          Mask.draw(give, colour)
-        end,
-        fn
-          {:error, _} -> {:mask_landed, seat_id, giving_ref, :dot}
-          mask -> {:mask_landed, seat_id, giving_ref, mask}
-        end
-      )
+    Work.start(
+      state.work,
+      {{:giving, giving_ref}, seat_id},
+      fn ->
+        Logger.metadata(seat_id: seat_id)
+        Mask.draw(give, colour)
+      end,
+      fn
+        {:error, _} -> {:mask_landed, seat_id, giving_ref, :dot}
+        mask -> {:mask_landed, seat_id, giving_ref, mask}
+      end
+    )
 
-    keep(state, {:mask, seat_id, giving_ref}, started)
+    state
   end
 
   defp perform({:speak, request, line}, state, _now) do
@@ -294,8 +285,8 @@ defmodule Thereish.Rooms.Server do
   end
 
   defp perform({:start_vamp, page_ref, gives}, state, _now) do
-    started = Steward.answer_later(fn -> Steward.vamp(gives) end, &{:vamped, page_ref, &1})
-    keep(state, {:vamp, page_ref}, started)
+    Steward.start_vamp(state.work, {{:page, page_ref}, :vamp}, gives, &{:vamped, page_ref, &1})
+    state
   end
 
   defp perform({:enqueue_track, page_ref, gives, gives_landed_at}, state, _now) do
@@ -311,27 +302,24 @@ defmodule Thereish.Rooms.Server do
   end
 
   defp perform({:start_title, page_ref, gives}, state, _now) do
-    started =
-      Steward.answer_later(fn -> Steward.title_track(gives) end, &{:titled, page_ref, &1})
-
-    keep(state, {:title, page_ref}, started)
+    Steward.start_title(state.work, {{:page, page_ref}, :title}, gives, &{:titled, page_ref, &1})
+    state
   end
 
-  defp perform({:shutdown_author, ref}, state, _now), do: shutdown(state, {:author, ref})
+  defp perform({:shutdown_author, ref}, state, _now) do
+    Work.cancel(state.work, {:author, ref})
+    state
+  end
 
   defp perform({:shutdown_page, page_ref}, state, _now) do
     Thereish.Foley.ScoreQueue.cancel(page_ref)
-
+    Work.cancel(state.work, {:page, page_ref})
     state
-    |> shutdown({:vamp, page_ref})
-    |> shutdown({:title, page_ref})
   end
 
   defp perform({:shutdown_giving, giving_ref}, state, _now) do
-    state.tasks
-    |> Map.keys()
-    |> Enum.filter(&match?({:mask, _seat_id, ^giving_ref}, &1))
-    |> Enum.reduce(state, &shutdown(&2, &1))
+    Work.cancel(state.work, {:giving, giving_ref})
+    state
   end
 
   defp perform({:look_up_track, page_ref, gives}, state, now),
@@ -408,37 +396,6 @@ defmodule Thereish.Rooms.Server do
     error ->
       Logger.error("the fairness tap could not be recorded: #{Exception.message(error)}")
       state
-  end
-
-  # Keeps one started task under `key`, replacing any task kept there before
-  # it: one piece of work is waited on under a ref at a time. A start that
-  # did not start keeps nothing.
-  defp keep(state, key, {:ok, pid}) when is_pid(pid) do
-    state = shutdown(state, key)
-    monitor = Process.monitor(pid)
-
-    %{
-      state
-      | tasks: Map.put(state.tasks, key, {pid, monitor}),
-        monitors: Map.put(state.monitors, monitor, key)
-    }
-  end
-
-  defp keep(state, _key, _started), do: state
-
-  # Shuts the kept task under `key` down, if there is one. Its answer is
-  # never sent, which needs no rule of its own: Play has already stopped
-  # waiting on the ref the answer would have carried.
-  defp shutdown(state, key) do
-    case Map.pop(state.tasks, key) do
-      {nil, _tasks} ->
-        state
-
-      {{pid, monitor}, tasks} ->
-        Process.demonitor(monitor, [:flush])
-        Process.exit(pid, :kill)
-        %{state | tasks: tasks, monitors: Map.delete(state.monitors, monitor)}
-    end
   end
 
   defp write_onto(page_id, {:mask, seat_id, mask}, _state),
