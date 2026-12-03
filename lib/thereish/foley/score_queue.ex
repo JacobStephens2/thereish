@@ -91,45 +91,38 @@ defmodule Thereish.Foley.ScoreQueue do
   end
 
   @impl true
-  def handle_info({:DOWN, ref, :process, room, _reason}, %{current_job: %{room_ref: ref}} = state) do
-    state =
-      state
-      |> prune_queue(&(&1.room != room))
-      |> retire_current_job()
-      |> maybe_start_next_job()
+  def handle_info({:DOWN, _ref, :process, room, _reason}, state) do
+    state = prune_queue(state, &(&1.room != room))
 
-    {:noreply, state}
-  end
-
-  def handle_info(message, state) do
-    case Work.handle_info(state.work, message) do
-      {:completed, result, work} ->
-        {:noreply, finish_current_job(%{state | work: work}, result)}
-
-      {:failed, reason, work} ->
-        {:noreply, finish_current_job(%{state | work: work}, {:error, reason})}
-
-      {:ignored, work} ->
-        {:noreply, prune_down_monitor(%{state | work: work}, message)}
-
-      :unhandled ->
-        {:noreply, state}
+    case state.current_job do
+      %{room: ^room} -> {:noreply, state |> retire_current_job() |> maybe_start_next_job()}
+      _ -> {:noreply, state}
     end
   end
+
+  def handle_info(
+        {:steward_work, ref, {:completed, result}},
+        %{current_job: %{invocation: ref}} = state
+      ) do
+    {:noreply, finish_current_job(state, result)}
+  end
+
+  def handle_info(
+        {:steward_work, ref, {:failed, reason}},
+        %{current_job: %{invocation: ref}} = state
+      ) do
+    {:noreply, finish_current_job(state, {:error, reason})}
+  end
+
+  def handle_info(_message, state), do: {:noreply, state}
 
   defp empty_queue(work) do
     %{work: work, queue: :queue.new(), current_job: nil, in_flight: MapSet.new()}
   end
 
-  defp prune_down_monitor(state, {:DOWN, ref, :process, _pid, _reason}) do
-    prune_queue(state, &(&1.room_ref != ref))
-  end
-
-  defp prune_down_monitor(state, _message), do: state
-
   defp retire_current_job(state) do
-    work = Work.cancel(state.work, {:page, state.current_job.page_ref})
-    clear_current_job(%{state | work: work})
+    Work.cancel(state.work, {:page, state.current_job.page_ref})
+    clear_current_job(state)
   end
 
   defp prune_queue(state, keep?) do
@@ -161,12 +154,10 @@ defmodule Thereish.Foley.ScoreQueue do
   end
 
   defp start_current_job(%{current_job: job} = state) do
-    work = Steward.start_score(state.work, {{:page, job.page_ref}, :score}, job.gives, job.opts)
-    %{state | work: work}
-  rescue
-    error -> finish_current_job(state, {:error, error})
-  catch
-    :exit, reason -> finish_current_job(state, {:error, reason})
+    case Steward.start_score(state.work, {{:page, job.page_ref}, :score}, job.gives, job.opts) do
+      {:ok, ref} -> %{state | current_job: Map.put(job, :invocation, ref)}
+      {:error, reason} -> finish_current_job(state, {:error, reason})
+    end
   end
 
   defp maybe_start_next_job(%{current_job: nil} = state) do

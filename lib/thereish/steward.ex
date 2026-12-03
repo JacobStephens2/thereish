@@ -205,11 +205,23 @@ defmodule Thereish.Steward do
   title is the one made from the Gives.
   """
   @spec title_track([String.t() | map()], keyword()) :: {:ok, map()} | {:error, term()}
-  def title_track(gives, opts \\ []) do
+  def title_track(gives, opts \\ []), do: title_track(gives, opts, &bounded/2)
+
+  @doc "Starts the Page's title in its cancellable Steward worker."
+  def start_title(work, key, gives, to_message) do
+    Work.start(work, key, fn bound -> title_track(gives, [], bound) end, to_message,
+      on_timeout: fn elapsed ->
+        gives = Enum.map(gives, &Thereish.Steward.Author.give_text/1)
+        to_message.({:ok, timed(fallback_title(gives, :timeout), elapsed)})
+      end
+    )
+  end
+
+  defp title_track(gives, opts, bound) do
     gives = Enum.map(gives, &Thereish.Steward.Author.give_text/1)
 
     measure_call(fn ->
-      case bounded(role_deadline(:scribe, :title), fn -> adapter().title_track(gives, opts) end) do
+      case bound.(role_deadline(:scribe, :title), fn -> adapter().title_track(gives, opts) end) do
         {:ok, answer} -> {:ok, answer}
         {:error, reason} -> {:ok, fallback_title(gives, reason)}
       end
@@ -238,25 +250,26 @@ defmodule Thereish.Steward do
   `{:error, :timeout}`.
   """
   @spec score([String.t() | map()], keyword()) :: {:ok, map()} | {:error, term()}
-  def score(gives, opts \\ []) do
-    call = score_call(gives, opts)
-    measure_call(fn -> bounded(role_deadline(:foley, :music), call) end)
-  end
+  def score(gives, opts \\ []), do: score(gives, opts, &bounded/2)
 
   @doc "Starts a score in its cancellable Steward worker with the Foley deadline."
-  @spec start_score(Work.t(), Work.key(), [String.t() | map()], keyword()) :: Work.t()
+  @spec start_score(Work.t(), Work.key(), [String.t() | map()], keyword()) ::
+          {:ok, reference()} | {:error, term()}
   def start_score(work, key, gives, opts) do
-    call = fn -> gives |> score_call(opts) |> measure_call() end
+    call = fn bound ->
+      if on_start = opts[:on_start], do: on_start.()
+      score(gives, opts, bound)
+    end
 
-    Work.start(work, key, call, &Function.identity/1,
-      on_start: opts[:on_start],
-      deadline_ms: role_deadline(:foley, :music)
-    )
+    Work.start(work, key, call, &Function.identity/1)
   end
 
-  defp score_call(gives, opts) do
+  defp score(gives, opts, bound) do
     gives = Enum.map(gives, &Thereish.Steward.Author.give_text/1)
-    fn -> adapter().score(gives, opts) end
+
+    measure_call(fn ->
+      bound.(role_deadline(:foley, :music), fn -> adapter().score(gives, opts) end)
+    end)
   end
 
   @doc """
@@ -267,11 +280,18 @@ defmodule Thereish.Steward do
   `{:error, :timeout}`.
   """
   @spec vamp([String.t() | map()], keyword()) :: {:ok, map()} | {:error, term()}
-  def vamp(gives, opts \\ []) do
+  def vamp(gives, opts \\ []), do: vamp(gives, opts, &bounded/2)
+
+  @doc "Starts the Page's Vamp in its cancellable Steward worker."
+  def start_vamp(work, key, gives, to_message) do
+    Work.start(work, key, fn bound -> vamp(gives, [], bound) end, to_message)
+  end
+
+  defp vamp(gives, opts, bound) do
     gives = Enum.map(gives, &Thereish.Steward.Author.give_text/1)
 
     measure_call(fn ->
-      bounded(role_deadline(:foley, :vamp), fn -> adapter().vamp(gives, opts) end)
+      bound.(role_deadline(:foley, :vamp), fn -> adapter().vamp(gives, opts) end)
     end)
   end
 
@@ -512,25 +532,15 @@ defmodule Thereish.Steward do
   # One adapter act - an Author writing (its Gate retry inside it), a Vamp, a
   # title or a score - still running at its role deadline is killed there, the
   # same way an assay's orderings are, and the act answers `{:error, :timeout}`
-  # to whoever is still waiting on it. The task is linked to its caller on
-  # purpose: a caller shut down sooner - a Room task for a Page that has been
-  # left - takes the act it was waiting on down with it, so no provider
-  # request is left running for work nobody is waiting on. Inside the
-  # deadline the act reaches its caller exactly as it always did, a raise
-  # included. No deadline in the role's settings is no bound at all. That
-  # link, and the reraise, are the named difference from `await_task/2` below,
-  # whose caller waits synchronously for an answer nobody else can cut short
-  # and so hears an exit as an error instead; a task this one loses to an
-  # outside exit answers `{:error, {:exit, reason}}`, as a grading does.
+  # to whoever is still waiting on it. Synchronous calls use the same worker
+  # lifetime rules as the scoped calls. A returned exception is reraised at
+  # the synchronous interface, and an unbounded call runs inline.
   defp bounded(deadline_ms, call) when is_integer(deadline_ms) and deadline_ms > 0 do
-    task = Task.Supervisor.async(Thereish.Steward.Tasks, fn -> capture(call) end)
-
-    case Task.yield(task, deadline_ms) || Task.shutdown(task, :brutal_kill) do
-      {:ok, {:value, result}} -> result
-      {:ok, {:raised, error, stacktrace}} -> reraise(error, stacktrace)
-      {:ok, {:caught, kind, reason}} -> :erlang.raise(kind, reason, [])
-      {:exit, reason} -> {:error, {:exit, reason}}
-      nil -> {:error, :timeout}
+    case Work.await(deadline_ms, fn -> capture(call) end) do
+      {:value, result} -> result
+      {:raised, error, stacktrace} -> reraise(error, stacktrace)
+      {:caught, kind, reason} -> :erlang.raise(kind, reason, [])
+      {:error, _reason} = error -> error
     end
   end
 
@@ -616,13 +626,20 @@ defmodule Thereish.Steward do
   `{:error, :timeout}`.
   """
   @spec author(map() | list(), keyword()) :: {:ok, map()} | {:error, term()}
-  def author(request, opts \\ []) do
+  def author(request, opts \\ []), do: author(request, opts, &bounded/2)
+
+  @doc "Starts the Author ask in its cancellable Steward worker."
+  def start_author(work, key, request, opts, to_message) do
+    Work.start(work, key, fn bound -> author(request, opts, bound) end, to_message)
+  end
+
+  defp author(request, opts, bound) do
     started = System.monotonic_time(:millisecond)
 
     {chronicle, opts} = Keyword.pop(opts, :chronicle, [])
     opts = Keyword.put(opts, :digest, Digest.author(chronicle))
 
-    case bounded(author_deadline(opts), fn -> adapter().author(request, opts) end) do
+    case bound.(author_deadline(opts), fn -> adapter().author(request, opts) end) do
       {:ok, result} -> {:ok, timed(result, System.monotonic_time(:millisecond) - started)}
       {:error, reason} -> {:error, reason}
     end

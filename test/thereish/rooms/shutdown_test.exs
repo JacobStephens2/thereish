@@ -20,7 +20,12 @@ defmodule Thereish.Rooms.ShutdownTest do
     alias Thereish.Steward.Fake
 
     def author(request, opts), do: hold(:author, fn -> Fake.author(request, opts) end)
-    def vamp(gives, opts), do: hold(:vamp, fn -> Fake.vamp(gives, opts) end)
+
+    def vamp(gives, opts) do
+      Process.flag(:trap_exit, true)
+      hold(:vamp, fn -> Fake.vamp(gives, opts) end)
+    end
+
     def title_track(gives, opts), do: hold(:title, fn -> Fake.title_track(gives, opts) end)
 
     def draw(give, colour, opts) do
@@ -30,9 +35,9 @@ defmodule Thereish.Rooms.ShutdownTest do
 
     defdelegate score(gives, opts), to: Fake
 
-    defp hold(role, work) do
+    defp hold(job, work) do
       recipient = Application.fetch_env!(:thereish, :steward)[:held_recipient]
-      send(recipient, {:held, role, self()})
+      send(recipient, {:held, job, self()})
 
       receive do
         :finish -> work.()
@@ -107,11 +112,11 @@ defmodule Thereish.Rooms.ShutdownTest do
         :kill -> Process.exit(room_pid, :kill)
       end
 
-      for {_role, pid, monitor} <- first_work do
+      for {_job, pid, monitor} <- first_work do
         assert_receive {:DOWN, ^monitor, :process, ^pid, _reason}, 1_000
       end
 
-      assert Enum.all?(other_work, fn {_role, pid, _monitor} -> Process.alive?(pid) end)
+      assert Enum.all?(other_work, fn {_job, pid, _monitor} -> Process.alive?(pid) end)
 
       eventually(fn ->
         pid = GenServer.whereis(Server.via(first.slug))
@@ -124,7 +129,7 @@ defmodule Thereish.Rooms.ShutdownTest do
             {other, other_work, "Winter Lake · Northern Stars"},
             {first, fresh_work, "Harbour · Lantern"}
           ] do
-        for {_role, pid, monitor} <- work do
+        for {_job, pid, monitor} <- work do
           send(pid, :finish)
           assert_receive {:DOWN, ^monitor, :process, ^pid, :normal}, 1_000
         end
@@ -153,6 +158,38 @@ defmodule Thereish.Rooms.ShutdownTest do
 
     assert_receive {:DOWN, ^room_ref, :process, ^room, :killed}, 1_000
     assert_receive {:DOWN, ^worker_ref, :process, ^worker, :killed}, 1_000
+  end
+
+  @tag author_escalation: [still_writing: 10_000, deadline: 20_000]
+  test "New Gives waits for a Vamp worker that traps exits to stop", ctx do
+    steward(author_mode: :unavailable)
+    hold_steward_calls()
+    work = hold_page(ctx, "deep canyon", "echoing wind")
+    {:author, author, _monitor} = List.keyfind(work, :author, 0)
+    {:vamp, vamp, monitor} = List.keyfind(work, :vamp, 0)
+
+    send(author, :finish)
+    await_author_failure(ctx.slug, ctx.mara.id)
+    assert Process.alive?(vamp)
+
+    assert :ok = Rooms.reset_gives(ctx.slug, ctx.mara.id)
+    refute Process.alive?(vamp)
+    assert_receive {:DOWN, ^monitor, :process, ^vamp, :killed}, 1_000
+  end
+
+  test "a refused Mask task start leaves the Room live", ctx do
+    room = GenServer.whereis(Server.via(ctx.slug))
+    assert :ok = Supervisor.terminate_child(Thereish.Supervisor, Thereish.Steward.Tasks)
+    {:ok, limited} = Task.Supervisor.start_link(name: Thereish.Steward.Tasks, max_children: 0)
+
+    try do
+      assert :ok = Rooms.give(ctx.slug, ctx.mara.id, "deep canyon")
+      assert GenServer.whereis(Server.via(ctx.slug)) == room
+      assert Rooms.snapshot(ctx.slug, ctx.mara.id).phase == :giving
+    after
+      Supervisor.stop(limited)
+      assert {:ok, _} = Supervisor.restart_child(Thereish.Supervisor, Thereish.Steward.Tasks)
+    end
   end
 
   test "a Registry partition crash leaves one Room process for the Code", %{slug: slug} do
@@ -207,10 +244,10 @@ defmodule Thereish.Rooms.ShutdownTest do
     assert :ok = Rooms.give(room.slug, room.mara.id, first_give)
     assert :ok = Rooms.give(room.slug, room.jacob.id, second_give)
 
-    for role <- [:author, :vamp, :title, :mask, :mask] do
-      assert_receive {:held, ^role, pid}, 1_000
+    for job <- [:author, :vamp, :title, :mask, :mask] do
+      assert_receive {:held, ^job, pid}, 1_000
       on_exit(fn -> Process.exit(pid, :kill) end)
-      {role, pid, Process.monitor(pid)}
+      {job, pid, Process.monitor(pid)}
     end
   end
 
@@ -286,7 +323,7 @@ defmodule Thereish.Rooms.ShutdownTest do
 
     before_page = steward_pids()
     :ok = Rooms.give(ctx.slug, ctx.jacob.id, "echoing wind")
-    old_page_work = new_steward_pids(before_page, 4)
+    old_page_work = new_steward_pids(before_page, 3)
 
     await_author_failure(ctx.slug, ctx.mara.id)
     # The old Page's Vamp, title and score are still held open.

@@ -125,14 +125,9 @@ defmodule Thereish.Rooms.Server do
     heard(state, {:voice_spoken, request, {:error, Steward.voice_failure(reason)}})
   end
 
-  def handle_info(message, state) do
-    case Work.handle_info(state.work, message) do
-      {:completed, command, work} -> heard(%{state | work: work}, command)
-      {:failed, _reason, work} -> {:noreply, %{state | work: work}}
-      {:ignored, work} -> {:noreply, %{state | work: work}}
-      :unhandled -> heard(state, message)
-    end
-  end
+  def handle_info({:steward_work, _ref, {:completed, command}}, state), do: heard(state, command)
+  def handle_info({:steward_work, _ref, {:failed, _reason}}, state), do: {:noreply, state}
+  def handle_info(message, state), do: heard(state, message)
 
   defp heard(state, message) do
     {:ok, state, nil} = run(state, message)
@@ -240,15 +235,18 @@ defmodule Thereish.Rooms.Server do
   defp perform({:ask_author, ref, request, arm}, state, _now) do
     chronicle = Chronicle.page_views(state.room.id, :asc)
 
-    start_work(
-      state,
+    Steward.start_author(
+      state.work,
       {{:author, ref}, :author},
-      fn -> Steward.author(request, job: arm, chronicle: chronicle) end,
+      request,
+      [job: arm, chronicle: chronicle],
       fn
         {:error, reason} -> {:author_completed, ref, {:error, Steward.author_failure(reason)}}
         result -> {:author_completed, ref, result}
       end
     )
+
+    state
   end
 
   defp perform({:ask_assayer, request_id, request}, state, _now) do
@@ -265,8 +263,8 @@ defmodule Thereish.Rooms.Server do
   # A Mask that could not be drawn is worn as the Seat's dot, so a draw that
   # crashed lands as one.
   defp perform({:draw_mask, seat_id, giving_ref, give, colour}, state, _now) do
-    start_work(
-      state,
+    Work.start(
+      state.work,
       {{:giving, giving_ref}, seat_id},
       fn ->
         Logger.metadata(seat_id: seat_id)
@@ -277,6 +275,8 @@ defmodule Thereish.Rooms.Server do
         mask -> {:mask_landed, seat_id, giving_ref, mask}
       end
     )
+
+    state
   end
 
   defp perform({:speak, request, line}, state, _now) do
@@ -285,12 +285,8 @@ defmodule Thereish.Rooms.Server do
   end
 
   defp perform({:start_vamp, page_ref, gives}, state, _now) do
-    start_work(
-      state,
-      {{:page, page_ref}, :vamp},
-      fn -> Steward.vamp(gives) end,
-      &{:vamped, page_ref, &1}
-    )
+    Steward.start_vamp(state.work, {{:page, page_ref}, :vamp}, gives, &{:vamped, page_ref, &1})
+    state
   end
 
   defp perform({:enqueue_track, page_ref, gives, gives_landed_at}, state, _now) do
@@ -306,23 +302,25 @@ defmodule Thereish.Rooms.Server do
   end
 
   defp perform({:start_title, page_ref, gives}, state, _now) do
-    start_work(
-      state,
-      {{:page, page_ref}, :title},
-      fn -> Steward.title_track(gives) end,
-      &{:titled, page_ref, &1}
-    )
+    Steward.start_title(state.work, {{:page, page_ref}, :title}, gives, &{:titled, page_ref, &1})
+    state
   end
 
-  defp perform({:shutdown_author, ref}, state, _now), do: cancel_work(state, {:author, ref})
+  defp perform({:shutdown_author, ref}, state, _now) do
+    Work.cancel(state.work, {:author, ref})
+    state
+  end
 
   defp perform({:shutdown_page, page_ref}, state, _now) do
     Thereish.Foley.ScoreQueue.cancel(page_ref)
-    cancel_work(state, {:page, page_ref})
+    Work.cancel(state.work, {:page, page_ref})
+    state
   end
 
-  defp perform({:shutdown_giving, giving_ref}, state, _now),
-    do: cancel_work(state, {:giving, giving_ref})
+  defp perform({:shutdown_giving, giving_ref}, state, _now) do
+    Work.cancel(state.work, {:giving, giving_ref})
+    state
+  end
 
   defp perform({:look_up_track, page_ref, gives}, state, now),
     do: follow_up(state, {:track_looked_up, page_ref, cached_track(gives)}, now)
@@ -399,11 +397,6 @@ defmodule Thereish.Rooms.Server do
       Logger.error("the fairness tap could not be recorded: #{Exception.message(error)}")
       state
   end
-
-  defp start_work(state, key, call, to_message),
-    do: %{state | work: Work.start(state.work, key, call, to_message)}
-
-  defp cancel_work(state, scope), do: %{state | work: Work.cancel(state.work, scope)}
 
   defp write_onto(page_id, {:mask, seat_id, mask}, _state),
     do: Chronicle.update_page_mask(page_id, seat_id, mask)

@@ -3,6 +3,7 @@ defmodule Thereish.Foley.ScoreQueueTest do
 
   @moduletag :capture_log
 
+  import Thereish.RoomFixtures, only: [eventually: 1]
   import Thereish.StewardFixtures, only: [fake: 1]
 
   alias Thereish.Foley.ScoreQueue
@@ -183,10 +184,7 @@ defmodule Thereish.Foley.ScoreQueueTest do
     waiting_ref = make_ref()
     live_ref = make_ref()
 
-    assert :ok = ScoreQueue.enqueue(room, active_ref, ["held", "score"], test_pid: test_pid)
-
-    assert_receive {:scoring, worker}, 1_000
-    on_exit(fn -> Process.exit(worker, :kill) end)
+    worker = enqueue_held_score(room, active_ref)
     worker_monitor = Process.monitor(worker)
 
     assert :ok =
@@ -255,14 +253,81 @@ defmodule Thereish.Foley.ScoreQueueTest do
     hold_adapter()
     page_ref = make_ref()
 
-    assert :ok = ScoreQueue.enqueue(self(), page_ref, ["held", "score"], test_pid: self())
-    assert_receive {:scoring, worker}, 1_000
-    on_exit(fn -> Process.exit(worker, :kill) end)
+    enqueue_held_score(self(), page_ref)
 
     assert :ok = ScoreQueue.cancel(page_ref)
     refute_received {:scored, ^page_ref, _}
     assert :ok = ScoreQueue.enqueue(self(), page_ref, ["new", "score"])
     assert_receive {:scored, ^page_ref, {:ok, %{path: "/media/tracks/fake-new-score.mp3"}}}, 1_000
+  end
+
+  test "a waiting Room's exit prunes all its scores in one queue scan" do
+    hold_adapter()
+    active_ref = make_ref()
+    enqueue_held_score(self(), active_ref)
+
+    room = spawn(fn -> Process.sleep(:infinity) end)
+    on_exit(fn -> Process.exit(room, :kill) end)
+
+    waiting = for _ <- 1..8, do: make_ref()
+    for ref <- waiting, do: assert(:ok = ScoreQueue.enqueue(room, ref, ["waiting"]))
+
+    pruning = {ScoreQueue, :prune_queue, 2}
+    assert :erlang.trace_pattern(pruning, true, [:call_count]) == 1
+
+    try do
+      Process.exit(room, :kill)
+      eventually(fn -> MapSet.size(:sys.get_state(ScoreQueue).in_flight) == 1 end)
+      assert :erlang.trace_info(pruning, :call_count) == {:call_count, 1}
+    after
+      :erlang.trace_pattern(pruning, false, [:call_count])
+    end
+  end
+
+  test "a completion queued behind cancellation cannot release the next score" do
+    test_pid = self()
+    page_ref = make_ref()
+    next_ref = make_ref()
+
+    assert :ok =
+             ScoreQueue.enqueue(self(), page_ref, ["cancelled", "score"],
+               on_start: fn ->
+                 send(test_pid, {:starting, self()})
+                 receive do: (:finish_score -> :ok)
+               end
+             )
+
+    assert_receive {:starting, worker}, 1_000
+    on_exit(fn -> Process.exit(worker, :kill) end)
+    monitor = Process.monitor(worker)
+
+    assert :ok = ScoreQueue.enqueue(self(), next_ref, ["next", "score"])
+    assert :ok = :sys.suspend(ScoreQueue)
+    cancel = Task.async(fn -> ScoreQueue.cancel(page_ref) end)
+
+    try do
+      eventually(fn ->
+        {:messages, messages} = Process.info(Process.whereis(ScoreQueue), :messages)
+        Enum.any?(messages, &match?({:"$gen_call", _, {:cancel, ^page_ref}}, &1))
+      end)
+
+      send(worker, :finish_score)
+      assert_receive {:DOWN, ^monitor, :process, ^worker, :normal}, 1_000
+
+      eventually(fn ->
+        {:messages, messages} = Process.info(Process.whereis(ScoreQueue), :messages)
+        Enum.any?(messages, &match?({:steward_work, _, {:completed, {:ok, _track}}}, &1))
+      end)
+    after
+      :ok = :sys.resume(ScoreQueue)
+    end
+
+    assert :ok = Task.await(cancel)
+
+    assert_receive {:scored, ^next_ref, {:ok, %{path: "/media/tracks/fake-next-score.mp3"}}},
+                   1_000
+
+    refute_received {:scored, ^page_ref, _}
   end
 
   test "a score deadline stops the adapter while the queue is suspended" do
@@ -322,9 +387,7 @@ defmodule Thereish.Foley.ScoreQueueTest do
     page_ref1 = make_ref()
     page_ref2 = make_ref()
 
-    assert :ok = ScoreQueue.enqueue(self(), page_ref1, ["held", "score"], test_pid: test_pid)
-    assert_receive {:scoring, worker}, 1_000
-    on_exit(fn -> Process.exit(worker, :kill) end)
+    worker = enqueue_held_score(self(), page_ref1)
     monitor = Process.monitor(worker)
 
     assert :ok =
@@ -378,6 +441,13 @@ defmodule Thereish.Foley.ScoreQueueTest do
       |> put_in([:roles, :foley, :jobs, :music, :deadline_ms], deadline_ms)
 
     Application.put_env(:thereish, :steward, config)
+  end
+
+  defp enqueue_held_score(room, page_ref) do
+    assert :ok = ScoreQueue.enqueue(room, page_ref, ["held", "score"], test_pid: self())
+    assert_receive {:scoring, worker}, 1_000
+    on_exit(fn -> Process.exit(worker, :kill) end)
+    worker
   end
 
   defp forward_room_scores(test_pid) do

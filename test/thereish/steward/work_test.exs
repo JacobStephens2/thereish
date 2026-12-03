@@ -3,52 +3,80 @@ defmodule Thereish.Steward.WorkTest do
 
   alias Thereish.Steward.Work
 
-  test "a queued result from replaced work cannot complete the new invocation under the same key" do
+  test "replacing a key waits for its previous worker and only the replacement answers" do
+    work = Work.new()
     key = {{:giving, make_ref()}, "seat"}
-    to_message = &{:landed, &1}
+    {old_ref, old_worker, old_monitor} = hold(work, key)
 
-    work = Work.start(Work.new(), key, fn -> :old end, to_message)
-    assert_receive {old_ref, {:landed, :old}} = old_completion when is_reference(old_ref)
-
-    work = Work.start(work, key, fn -> :new end, to_message)
-    assert {:ignored, work} = Work.handle_info(work, old_completion)
-
-    assert_receive {new_ref, {:landed, :new}} = new_completion when is_reference(new_ref)
-    assert new_ref != old_ref
-    assert {:completed, {:landed, :new}, work} = Work.handle_info(work, new_completion)
-    assert {:ignored, _work} = Work.handle_info(work, new_completion)
+    assert {:ok, new_ref} = Work.start(work, key, fn -> :new end, &{:landed, &1})
+    refute Process.alive?(old_worker)
+    assert_receive {:DOWN, ^old_monitor, :process, ^old_worker, :killed}
+    assert_receive {:steward_work, ^new_ref, {:completed, {:landed, :new}}}
+    refute_received {:steward_work, ^old_ref, _}
   end
 
-  test "canceling a scope discards an already queued completion and kills held work in that scope" do
-    owner = self()
+  test "canceling a scope retires each held item and allows the scope to be reused" do
+    work = Work.new()
     scope = {:page, make_ref()}
-    to_message = &{:landed, &1}
+    title = hold(work, {scope, :title})
+    vamp = hold(work, {scope, :vamp})
 
-    work = Work.start(Work.new(), {scope, :title}, fn -> :title end, to_message)
-    assert_receive {ref, {:landed, :title}} = completion when is_reference(ref)
+    assert :ok = Work.cancel(work, scope)
+    assert :ok = Work.cancel(work, scope)
 
-    work =
-      Work.start(
-        work,
-        {scope, :vamp},
-        fn ->
-          send(owner, {:held, self()})
-          Process.sleep(:infinity)
-        end,
-        to_message
-      )
+    for {ref, worker, monitor} <- [title, vamp] do
+      refute Process.alive?(worker)
+      assert_receive {:DOWN, ^monitor, :process, ^worker, :killed}
+      refute_received {:steward_work, ^ref, _}
+    end
 
-    assert_receive {:held, pid}
-    monitor = Process.monitor(pid)
+    assert {:ok, ref} = Work.start(work, {scope, :title}, fn -> :replacement end, &{:landed, &1})
+    assert_receive {:steward_work, ^ref, {:completed, {:landed, :replacement}}}
+  end
 
-    work = Work.cancel(work, scope)
+  test "the Work process linked to the owner monitors and retires its workers" do
+    recipient = self()
 
-    assert_receive {:DOWN, ^monitor, :process, ^pid, :killed}
+    owner =
+      spawn(fn ->
+        work = Work.new()
+        {_ref, worker, _monitor} = hold(work, {:page, :score})
+        send(recipient, {:started, work, worker})
+        Process.sleep(:infinity)
+      end)
 
-    work = Work.start(work, {scope, :title}, fn -> :replacement end, to_message)
-    assert {:ignored, work} = Work.handle_info(work, completion)
+    on_exit(fn -> Process.exit(owner, :kill) end)
+    assert_receive {:started, work, worker}
+    on_exit(fn -> Process.exit(worker, :kill) end)
+    monitor = Process.monitor(worker)
+    work_monitor = Process.monitor(work)
 
-    assert_receive {new_ref, {:landed, :replacement}} = new_completion when is_reference(new_ref)
-    assert {:completed, {:landed, :replacement}, _work} = Work.handle_info(work, new_completion)
+    assert {:links, links} = Process.info(owner, :links)
+    assert work in links
+    assert {:monitored_by, monitors} = Process.info(worker, :monitored_by)
+    assert work in monitors
+
+    Process.exit(owner, :kill)
+    assert_receive {:DOWN, ^monitor, :process, ^worker, :killed}
+    assert_receive {:DOWN, ^work_monitor, :process, ^work, _reason}
+  end
+
+  defp hold(work, key) do
+    recipient = self()
+
+    assert {:ok, ref} =
+             Work.start(
+               work,
+               key,
+               fn ->
+                 Process.flag(:trap_exit, true)
+                 send(recipient, {:held, self()})
+                 Process.sleep(:infinity)
+               end,
+               &{:landed, &1}
+             )
+
+    assert_receive {:held, worker}
+    {ref, worker, Process.monitor(worker)}
   end
 end

@@ -1,85 +1,191 @@
 defmodule Thereish.Steward.Work do
   @moduledoc """
-  Owns asynchronous Steward work grouped by the scope that can cancel it.
-
-  The owner keeps one work set and passes task messages to `handle_info/2`
-  before applying any completed command. A separate watcher monitors the
-  owner and kills its outstanding workers on any exit, including a normal
-  stop or a crash that bypasses termination callbacks.
+  Owns the Steward workers for one Room or score queue. A scope groups work
+  that must be retired together. Each admitted invocation answers its owner
+  with `{:steward_work, ref, {:completed, command} | {:failed, reason}}`.
   """
 
-  @enforce_keys [:watcher]
-  defstruct [:watcher, running: %{}]
+  use GenServer
 
+  @type t :: pid()
   @type scope :: term()
   @type key :: {scope(), term()}
-
-  @typep deadline :: {pos_integer(), reference()} | nil
-  @typep invocation :: %{key: key(), task: Task.t(), deadline: deadline()}
-  @opaque t :: %__MODULE__{watcher: pid(), running: %{reference() => invocation()}}
+  @typep bound :: (term(), (-> term()) -> term())
 
   @pending 0
   @expired 1
   @returned 2
 
-  @doc "Returns an empty work set for the calling process."
+  @doc "Starts a work process linked to and monitoring the caller."
   @spec new() :: t()
   def new do
-    owner = self()
+    {:ok, work} = GenServer.start(__MODULE__, {self(), Process.get(:"$callers", [])})
+    work
+  end
 
-    watcher =
-      spawn(fn ->
-        Process.flag(:trap_exit, true)
-        watch_owner(Process.monitor(owner))
-      end)
-
-    %__MODULE__{watcher: watcher}
+  @impl true
+  def init({owner, callers}) do
+    Process.flag(:trap_exit, true)
+    Process.put(:"$callers", [owner | callers])
+    # The monitor owns cleanup for every owner exit, including a normal stop.
+    Process.link(owner)
+    {:ok, %{owner: owner, owner_ref: Process.monitor(owner), running: %{}}}
   end
 
   @doc """
-  Starts a new invocation, retiring any previous invocation with the same key.
+  Starts a worker, retiring any previous invocation with the same key.
 
-  An optional `:on_start` callback runs before the call's `:deadline_ms` starts.
-  The deadline stops the worker and reports a timeout even if the owner is busy.
+  A call that takes one argument receives a function to run its adapter with
+  a deadline. If the deadline kills the worker, `to_message` receives
+  `{:error, :timeout}`. An optional `:on_timeout` prepares a different command
+  from the elapsed time.
   """
-  @spec start(t(), key(), (-> term()), (term() -> term()), keyword()) :: t()
-  def start(%__MODULE__{watcher: watcher} = work, key, call, to_message, opts \\ []) do
-    work = retire(work, &(&1 == key))
-    deadline = deadline(opts[:deadline_ms])
+  @spec start(t(), key(), (-> term()) | (bound() -> term()), (term() -> term()), keyword()) ::
+          {:ok, reference()} | {:error, term()}
+  def start(work, key, call, to_message, opts \\ [])
 
-    task =
-      Task.Supervisor.async_nolink(Thereish.Steward.Tasks, fn ->
-        register_with_watcher(watcher)
-
-        result =
-          answer(fn ->
-            if on_start = opts[:on_start], do: on_start.()
-            within_deadline(deadline, call)
-          end)
-
-        if expired?(deadline), do: Process.exit(self(), :kill)
-        to_message.(result)
-      end)
-
-    invocation = %{key: key, task: task, deadline: deadline}
-    %{work | running: Map.put(work.running, task.ref, invocation)}
+  def start(work, key, call, to_message, opts) when is_function(call, 0) do
+    start(work, key, fn _bound -> call.() end, to_message, opts)
   end
 
-  defp deadline(ms) when is_integer(ms) and ms > 0, do: {ms, :atomics.new(1, [])}
-  defp deadline(_ms), do: nil
+  def start(work, key, call, to_message, opts) do
+    GenServer.call(work, {:start, key, call, to_message, opts[:on_timeout]}, :infinity)
+  end
 
-  defp expired?({_ms, status}), do: :atomics.get(status, 1) == @expired
-  defp expired?(nil), do: false
+  @doc "Retires all workers in the scope and waits for them to exit."
+  @spec cancel(t(), scope()) :: :ok
+  def cancel(work, scope), do: GenServer.call(work, {:cancel, scope}, :infinity)
 
-  defp within_deadline(nil, call), do: call.()
+  @doc false
+  def await(deadline_ms, call) do
+    work = new()
 
-  defp within_deadline({deadline_ms, status}, call) do
+    try do
+      case start(
+             work,
+             {:call, :call},
+             fn bound -> bound.(deadline_ms, call) end,
+             &Function.identity/1
+           ) do
+        {:ok, ref} ->
+          receive do
+            {:steward_work, ^ref, {:completed, answer}} -> answer
+            {:steward_work, ^ref, {:failed, reason}} -> {:error, {:exit, reason}}
+          end
+
+        {:error, error} when is_exception(error) ->
+          raise error
+
+        {:error, reason} ->
+          exit(reason)
+      end
+    after
+      GenServer.stop(work)
+    end
+  end
+
+  @impl true
+  def handle_call({:start, key, call, to_message, on_timeout}, _from, state) do
+    state = retire(state, &(&1 == key))
+    status = :atomics.new(1, [])
+    started_at = System.monotonic_time(:millisecond)
+
+    case start_task(fn ->
+           bound = fn deadline_ms, adapter_call ->
+             within_deadline(deadline_ms, status, adapter_call)
+           end
+
+           to_message.(answer(fn -> call.(bound) end))
+         end) do
+      {:ok, task} ->
+        invocation = %{
+          key: key,
+          task: task,
+          status: status,
+          result: nil,
+          on_timeout: on_timeout || fn _elapsed -> to_message.({:error, :timeout}) end,
+          started_at: started_at
+        }
+
+        {:reply, {:ok, task.ref}, put_in(state.running[task.ref], invocation)}
+
+      {:error, _reason} = error ->
+        {:reply, error, state}
+    end
+  end
+
+  def handle_call({:cancel, scope}, _from, state) do
+    {:reply, :ok, retire(state, fn {group, _item} -> group == scope end)}
+  end
+
+  defp start_task(call) do
+    {:ok, Task.Supervisor.async(Thereish.Steward.Tasks, call)}
+  rescue
+    error -> {:error, error}
+  catch
+    :exit, reason -> {:error, reason}
+  end
+
+  @impl true
+  def handle_info({:DOWN, ref, :process, _pid, _reason}, %{owner_ref: ref} = state) do
+    {:stop, :normal, state}
+  end
+
+  def handle_info({ref, command}, state) when is_map_key(state.running, ref) do
+    # A completed call releases its scope only once its worker has exited.
+    {:noreply, put_in(state.running[ref].result, {:completed, command})}
+  end
+
+  def handle_info({:DOWN, ref, :process, _pid, reason}, state) do
+    case Map.pop(state.running, ref) do
+      {nil, _running} ->
+        {:noreply, state}
+
+      {invocation, running} ->
+        send(state.owner, {:steward_work, ref, completion(invocation, reason)})
+        {:noreply, %{state | running: running}}
+    end
+  end
+
+  def handle_info(_message, state), do: {:noreply, state}
+
+  defp completion(invocation, reason) do
+    cond do
+      :atomics.get(invocation.status, 1) == @expired ->
+        elapsed = System.monotonic_time(:millisecond) - invocation.started_at
+        {:completed, invocation.on_timeout.(elapsed)}
+
+      invocation.result ->
+        invocation.result
+
+      true ->
+        {:failed, reason}
+    end
+  rescue
+    error -> {:failed, error}
+  catch
+    kind, reason -> {:failed, {kind, reason}}
+  end
+
+  @impl true
+  def terminate(_reason, state), do: retire(state, fn _key -> true end)
+
+  defp retire(state, matches?) do
+    {retired, running} =
+      Map.split_with(state.running, fn {_ref, %{key: key}} -> matches?.(key) end)
+
+    Enum.each(retired, fn {_ref, %{task: task}} -> Task.shutdown(task, :brutal_kill) end)
+    %{state | running: running}
+  end
+
+  defp within_deadline(deadline_ms, status, call)
+       when is_integer(deadline_ms) and deadline_ms > 0 do
     worker = self()
     expires_at = System.monotonic_time(:millisecond) + deadline_ms
 
-    # The deadline watcher and the worker record which happened first before
-    # killing or replying. The owner reads that state if the worker goes down.
-    watcher =
+    # The worker and its deadline watcher agree which happened first before
+    # either can kill or return. The Work process reads that state on exit.
+    deadline_watcher =
       spawn(fn ->
         ref = Process.monitor(worker)
         remaining_ms = max(expires_at - System.monotonic_time(:millisecond), 0)
@@ -100,79 +206,12 @@ defmodule Thereish.Steward.Work do
     after
       result = if System.monotonic_time(:millisecond) < expires_at, do: @returned, else: @expired
       :atomics.compare_exchange(status, 1, @pending, result)
-      send(watcher, :returned)
+      send(deadline_watcher, :returned)
+      if :atomics.get(status, 1) == @expired, do: Process.exit(self(), :kill)
     end
   end
 
-  # Wait for registration before calling the adapter. Once the watcher sees
-  # the owner exit, it either already knows this worker or never lets it start.
-  defp register_with_watcher(watcher) do
-    ref = Process.monitor(watcher)
-    send(watcher, {:watch, self(), ref})
-
-    receive do
-      {:watched, ^ref} -> Process.demonitor(ref, [:flush])
-      {:DOWN, ^ref, :process, ^watcher, _reason} -> exit(:shutdown)
-    end
-  end
-
-  defp watch_owner(owner_ref) do
-    receive do
-      {:DOWN, ^owner_ref, :process, _owner, _reason} ->
-        # The watcher links only to registered workers. The links remove
-        # finished workers automatically. Kill also reaches a worker that
-        # traps exits while calling an adapter.
-        {:links, workers} = Process.info(self(), :links)
-        Enum.each(workers, &Process.exit(&1, :kill))
-
-      {:watch, worker, ref} ->
-        Process.link(worker)
-        send(worker, {:watched, ref})
-        watch_owner(owner_ref)
-
-      {:EXIT, _worker, _reason} ->
-        watch_owner(owner_ref)
-    end
-  end
-
-  @doc "Waits for the scope's workers to stop and discards any queued results."
-  @spec cancel(t(), scope()) :: t()
-  def cancel(work, scope), do: retire(work, fn {group, _name} -> group == scope end)
-
-  defp retire(work, matches?) do
-    {retired, running} =
-      Map.split_with(work.running, fn {_ref, %{key: key}} -> matches?.(key) end)
-
-    Enum.each(retired, fn {_ref, %{task: task}} -> Task.shutdown(task, :brutal_kill) end)
-    %{work | running: running}
-  end
-
-  @doc "Accepts a command or reports an exit only for a still-current invocation, once."
-  @spec handle_info(t(), term()) ::
-          {:completed, term(), t()} | {:failed, term(), t()} | {:ignored, t()} | :unhandled
-  def handle_info(work, {ref, command}) when is_reference(ref) do
-    case Map.pop(work.running, ref) do
-      {nil, _running} ->
-        {:ignored, work}
-
-      {_invocation, running} ->
-        Process.demonitor(ref, [:flush])
-        {:completed, command, %{work | running: running}}
-    end
-  end
-
-  def handle_info(work, {:DOWN, ref, :process, _pid, reason}) do
-    case Map.pop(work.running, ref) do
-      {nil, _running} ->
-        {:ignored, work}
-
-      {%{deadline: deadline}, running} ->
-        reason = if expired?(deadline), do: :timeout, else: reason
-        {:failed, reason, %{work | running: running}}
-    end
-  end
-
-  def handle_info(_work, _message), do: :unhandled
+  defp within_deadline(_deadline_ms, _status, call), do: call.()
 
   @doc false
   def answer_later(call, to_message) do
