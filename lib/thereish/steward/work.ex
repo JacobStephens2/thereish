@@ -29,19 +29,59 @@ defmodule Thereish.Steward.Work do
     %__MODULE__{watcher: watcher}
   end
 
-  @doc "Starts a new invocation, retiring any previous invocation with the same key."
-  @spec start(t(), key(), (-> term()), (term() -> term())) :: t()
-  def start(%__MODULE__{watcher: watcher} = work, key, call, to_message) do
+  @doc """
+  Starts a new invocation, retiring any previous invocation with the same key.
+
+  An optional `:on_start` callback runs before the call's `:deadline_ms` starts.
+  At the deadline the owner receives a message to stop the worker and report a timeout.
+  """
+  @spec start(t(), key(), (-> term()), (term() -> term()), keyword()) :: t()
+  def start(%__MODULE__{watcher: watcher} = work, key, call, to_message, opts \\ []) do
     work = retire(work, &(&1 == key))
+    owner = self()
 
     task =
       Task.Supervisor.async_nolink(Thereish.Steward.Tasks, fn ->
         register_with_watcher(watcher)
-        to_message.(answer(call))
+
+        result =
+          answer(fn ->
+            if on_start = opts[:on_start], do: on_start.()
+            within_deadline(owner, opts[:deadline_ms], call)
+          end)
+
+        to_message.(result)
       end)
 
     %{work | running: Map.put(work.running, task.ref, {key, task})}
   end
+
+  defp within_deadline(owner, deadline_ms, call)
+       when is_integer(deadline_ms) and deadline_ms > 0 do
+    worker = self()
+
+    # Keep the adapter in the worker that cancel waits for. The deadline
+    # watcher exits when the call returns or the worker is killed.
+    deadline =
+      spawn(fn ->
+        ref = Process.monitor(worker)
+
+        receive do
+          :returned -> :ok
+          {:DOWN, ^ref, :process, ^worker, _reason} -> :ok
+        after
+          deadline_ms -> send(owner, {:steward_deadline, worker})
+        end
+      end)
+
+    try do
+      call.()
+    after
+      send(deadline, :returned)
+    end
+  end
+
+  defp within_deadline(_owner, _deadline_ms, call), do: call.()
 
   # Wait for registration before calling the adapter. Once the watcher sees
   # the owner exit, it either already knows this worker or never lets it start.
@@ -104,6 +144,21 @@ defmodule Thereish.Steward.Work do
     case Map.pop(work.running, ref) do
       {nil, _running} -> {:ignored, work}
       {{_key, _task}, running} -> {:failed, reason, %{work | running: running}}
+    end
+  end
+
+  def handle_info(work, {:steward_deadline, worker}) do
+    case Enum.find(work.running, fn {_ref, {_key, task}} -> task.pid == worker end) do
+      {ref, {_key, task}} ->
+        remaining = %{work | running: Map.delete(work.running, ref)}
+
+        case Task.shutdown(task, :brutal_kill) do
+          {:ok, command} -> {:completed, command, remaining}
+          _ -> {:failed, :timeout, remaining}
+        end
+
+      nil ->
+        {:ignored, work}
     end
   end
 

@@ -63,6 +63,7 @@ defmodule Thereish.Steward do
   alias Thereish.Steward.Digest
   alias Thereish.Steward.Precedent
   alias Thereish.Steward.Title
+  alias Thereish.Steward.Work
 
   @typedoc """
   The Bookends, and every Bridge written between them, in roster order.
@@ -238,11 +239,24 @@ defmodule Thereish.Steward do
   """
   @spec score([String.t() | map()], keyword()) :: {:ok, map()} | {:error, term()}
   def score(gives, opts \\ []) do
-    gives = Enum.map(gives, &Thereish.Steward.Author.give_text/1)
+    call = score_call(gives, opts)
+    measure_call(fn -> bounded(role_deadline(:foley, :music), call) end)
+  end
 
-    measure_call(fn ->
-      bounded(role_deadline(:foley, :music), fn -> adapter().score(gives, opts) end)
-    end)
+  @doc "Starts a score in its cancellable Steward worker with the Foley deadline."
+  @spec start_score(Work.t(), Work.key(), [String.t() | map()], keyword()) :: Work.t()
+  def start_score(work, key, gives, opts) do
+    call = fn -> gives |> score_call(opts) |> measure_call() end
+
+    Work.start(work, key, call, &Function.identity/1,
+      on_start: opts[:on_start],
+      deadline_ms: role_deadline(:foley, :music)
+    )
+  end
+
+  defp score_call(gives, opts) do
+    gives = Enum.map(gives, &Thereish.Steward.Author.give_text/1)
+    fn -> adapter().score(gives, opts) end
   end
 
   @doc """

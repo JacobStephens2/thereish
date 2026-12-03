@@ -161,15 +161,7 @@ defmodule Thereish.Foley.ScoreQueue do
   end
 
   defp start_current_job(%{current_job: job} = state) do
-    call = fn ->
-      if on_start = Keyword.get(job.opts, :on_start) do
-        on_start.()
-      end
-
-      Steward.score(job.gives, job.opts)
-    end
-
-    work = Work.start(state.work, {{:page, job.page_ref}, :score}, call, &Function.identity/1)
+    work = Steward.start_score(state.work, {{:page, job.page_ref}, :score}, job.gives, job.opts)
     %{state | work: work}
   rescue
     error -> finish_current_job(state, {:error, error})
