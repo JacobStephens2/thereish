@@ -493,21 +493,7 @@ defmodule Thereish.Steward do
   must answer a message for every answer.
   """
   @spec answer_later((-> term()), (term() -> term())) :: DynamicSupervisor.on_start_child()
-  def answer_later(call, to_message) do
-    caller = self()
-
-    Task.Supervisor.start_child(Thereish.Steward.Tasks, fn ->
-      send(caller, to_message.(answer(call)))
-    end)
-  end
-
-  defp answer(call) do
-    call.()
-  rescue
-    error -> {:error, error}
-  catch
-    kind, reason -> {:error, {kind, reason}}
-  end
+  defdelegate answer_later(call, to_message), to: Thereish.Steward.Work
 
   # One adapter act - an Author writing (its Gate retry inside it), a Vamp, a
   # title or a score - still running at its role deadline is killed there, the

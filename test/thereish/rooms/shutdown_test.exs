@@ -14,6 +14,26 @@ defmodule Thereish.Rooms.ShutdownTest do
 
   alias Thereish.Foley.ScoreQueue
   alias Thereish.Rooms
+  alias Thereish.Rooms.Server
+
+  defmodule HeldSteward do
+    alias Thereish.Steward.Fake
+
+    def author(request, opts), do: hold(:author, fn -> Fake.author(request, opts) end)
+    def vamp(gives, opts), do: hold(:vamp, fn -> Fake.vamp(gives, opts) end)
+    def title_track(gives, opts), do: hold(:title, fn -> Fake.title_track(gives, opts) end)
+    def draw(give, colour, opts), do: hold(:mask, fn -> Fake.draw(give, colour, opts) end)
+    defdelegate score(gives, opts), to: Fake
+
+    defp hold(role, work) do
+      recipient = Application.fetch_env!(:thereish, :steward)[:held_recipient]
+      send(recipient, {:held, role, self()})
+
+      receive do
+        :finish -> work.()
+      end
+    end
+  end
 
   @held 3_000
 
@@ -61,6 +81,79 @@ defmodule Thereish.Rooms.ShutdownTest do
       view = Rooms.snapshot(slug, seat_id)
       view.author_failure && view
     end)
+  end
+
+  for reason <- [:normal, :kill] do
+    test "Room exit (#{reason}) retires its work while another Room and the restart can finish" do
+      author_escalation(still_writing: 10_000, deadline: 20_000)
+
+      config = Application.fetch_env!(:thereish, :steward)
+
+      Application.put_env(
+        :thereish,
+        :steward,
+        Keyword.merge(config, adapter: HeldSteward, held_recipient: self())
+      )
+
+      first = open_two_seat_room()
+      other = open_two_seat_room()
+      first_work = hold_page(first, "deep canyon", "echoing wind")
+      other_work = hold_page(other, "winter lake", "northern stars")
+      room_pid = GenServer.whereis(Server.via(first.slug))
+
+      case unquote(reason) do
+        :normal -> GenServer.stop(room_pid, :normal)
+        :kill -> Process.exit(room_pid, :kill)
+      end
+
+      for {_role, pid, monitor} <- first_work do
+        assert_receive {:DOWN, ^monitor, :process, ^pid, _reason}, 1_000
+      end
+
+      assert Enum.all?(other_work, fn {_role, pid, _monitor} -> Process.alive?(pid) end)
+
+      eventually(fn ->
+        pid = GenServer.whereis(Server.via(first.slug))
+        is_pid(pid) and pid != room_pid
+      end)
+
+      fresh_work = hold_page(first, "harbour", "lantern")
+
+      for {room, work, title} <- [
+            {other, other_work, "Winter Lake · Northern Stars"},
+            {first, fresh_work, "Harbour · Lantern"}
+          ] do
+        for {_role, pid, monitor} <- work do
+          send(pid, :finish)
+          assert_receive {:DOWN, ^monitor, :process, ^pid, :normal}, 1_000
+        end
+
+        eventually(fn ->
+          view = Rooms.snapshot(room.slug, room.mara.id)
+
+          view.phase == :bridging and match?(%Thereish.Mask{}, view.your_mask) and
+            view.track != nil and view.track.title == title
+        end)
+      end
+    end
+  end
+
+  defp open_two_seat_room do
+    slug = open_room(seat_limit: 2)
+    {:ok, mara} = Rooms.join(slug, "Mara", device_token())
+    {:ok, jacob} = Rooms.join(slug, "Jacob", device_token())
+    %{slug: slug, mara: mara, jacob: jacob}
+  end
+
+  defp hold_page(room, first_give, second_give) do
+    assert :ok = Rooms.give(room.slug, room.mara.id, first_give)
+    assert :ok = Rooms.give(room.slug, room.jacob.id, second_give)
+
+    for role <- [:author, :vamp, :title, :mask, :mask] do
+      assert_receive {:held, ^role, pid}, 1_000
+      on_exit(fn -> Process.exit(pid, :kill) end)
+      {role, pid, Process.monitor(pid)}
+    end
   end
 
   test "at the Author deadline the Author work stops and that Page's score keeps running, then New Gives stops the rest",
