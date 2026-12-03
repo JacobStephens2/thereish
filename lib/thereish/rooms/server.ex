@@ -63,8 +63,6 @@ defmodule Thereish.Rooms.Server do
     # so a process asked to start for a Code no Room has is a bug upstream, not
     # a Room to bring into being.
     with %{} = room <- Store.get_room(slug) do
-      Process.flag(:trap_exit, true)
-
       play =
         Play.new(
           %{room: room, seats: Store.list_seats(room.id)},
@@ -134,9 +132,6 @@ defmodule Thereish.Rooms.Server do
       :unhandled -> heard(state, message)
     end
   end
-
-  @impl true
-  def terminate(_reason, state), do: Work.close(state.work)
 
   defp heard(state, message) do
     {:ok, state, nil} = run(state, message)

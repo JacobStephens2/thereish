@@ -4,7 +4,6 @@ defmodule Thereish.Steward.WorkTest do
   alias Thereish.Steward.Work
 
   test "a queued result from replaced work cannot complete the new invocation under the same key" do
-    Process.flag(:trap_exit, true)
     key = {{:giving, make_ref()}, "seat"}
     to_message = &{:landed, &1}
 
@@ -21,7 +20,6 @@ defmodule Thereish.Steward.WorkTest do
   end
 
   test "canceling a scope discards an already queued completion and kills held work in that scope" do
-    Process.flag(:trap_exit, true)
     owner = self()
     scope = {:page, make_ref()}
     to_message = &{:landed, &1}

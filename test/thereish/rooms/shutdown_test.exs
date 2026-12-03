@@ -22,7 +22,12 @@ defmodule Thereish.Rooms.ShutdownTest do
     def author(request, opts), do: hold(:author, fn -> Fake.author(request, opts) end)
     def vamp(gives, opts), do: hold(:vamp, fn -> Fake.vamp(gives, opts) end)
     def title_track(gives, opts), do: hold(:title, fn -> Fake.title_track(gives, opts) end)
-    def draw(give, colour, opts), do: hold(:mask, fn -> Fake.draw(give, colour, opts) end)
+
+    def draw(give, colour, opts) do
+      Process.flag(:trap_exit, true)
+      hold(:mask, fn -> Fake.draw(give, colour, opts) end)
+    end
+
     defdelegate score(gives, opts), to: Fake
 
     defp hold(role, work) do
@@ -37,13 +42,12 @@ defmodule Thereish.Rooms.ShutdownTest do
 
   @held 3_000
 
-  setup do
+  setup tags do
     Thereish.Rooms.RateLimit.reset()
     ScoreQueue.reset()
 
-    slug = open_room()
-    {:ok, mara} = Rooms.join(slug, "Mara", device_token())
-    {:ok, jacob} = Rooms.join(slug, "Jacob", device_token())
+    if durations = tags[:author_escalation], do: author_escalation(durations)
+    room = open_two_seat_room()
 
     steward = Application.fetch_env!(:thereish, :steward)
     on_exit(fn -> Application.put_env(:thereish, :steward, steward) end)
@@ -59,7 +63,7 @@ defmodule Thereish.Rooms.ShutdownTest do
     |> update_in([:roles, :scribe, :jobs, :title], &Keyword.merge(&1, far))
     |> then(&Application.put_env(:thereish, :steward, &1))
 
-    %{slug: slug, mara: mara, jacob: jacob}
+    room
   end
 
   # Holds every kind of Steward work for a Page open, so what is still running
@@ -84,21 +88,18 @@ defmodule Thereish.Rooms.ShutdownTest do
   end
 
   for reason <- [:normal, :kill] do
-    test "Room exit (#{reason}) retires its work while another Room and the restart can finish" do
-      author_escalation(still_writing: 10_000, deadline: 20_000)
+    @tag author_escalation: [still_writing: 10_000, deadline: 20_000]
+    test "Room exit (#{reason}) retires its work while another Room and the restart can finish",
+         first do
+      hold_steward_calls()
 
-      config = Application.fetch_env!(:thereish, :steward)
-
-      Application.put_env(
-        :thereish,
-        :steward,
-        Keyword.merge(config, adapter: HeldSteward, held_recipient: self())
-      )
-
-      first = open_two_seat_room()
       other = open_two_seat_room()
       first_work = hold_page(first, "deep canyon", "echoing wind")
       other_work = hold_page(other, "winter lake", "northern stars")
+
+      # Let the unheld score finish its cache write before killing the Room,
+      # so the crash does not also take down the test's shared connection.
+      eventually(fn -> Rooms.snapshot(first.slug, first.mara.id).track end)
       room_pid = GenServer.whereis(Server.via(first.slug))
 
       case unquote(reason) do
@@ -136,6 +137,63 @@ defmodule Thereish.Rooms.ShutdownTest do
         end)
       end
     end
+  end
+
+  test "a Room crash retires a Mask worker that traps exits", ctx do
+    hold_steward_calls()
+
+    assert :ok = Rooms.give(ctx.slug, ctx.mara.id, "deep canyon")
+    assert_receive {:held, :mask, worker}, 1_000
+    on_exit(fn -> Process.exit(worker, :kill) end)
+
+    worker_ref = Process.monitor(worker)
+    room = GenServer.whereis(Server.via(ctx.slug))
+    room_ref = Process.monitor(room)
+    Process.exit(room, :kill)
+
+    assert_receive {:DOWN, ^room_ref, :process, ^room, :killed}, 1_000
+    assert_receive {:DOWN, ^worker_ref, :process, ^worker, :killed}, 1_000
+  end
+
+  test "a Registry partition crash leaves one Room process for the Code", %{slug: slug} do
+    registry = Thereish.Rooms.Registry
+    {:ok, ^slug, original} = Rooms.ensure_started(slug)
+    [{_, partition, _, _}] = Supervisor.which_children(registry)
+    original_ref = Process.monitor(original)
+    partition_ref = Process.monitor(partition)
+
+    Process.exit(partition, :kill)
+
+    assert_receive {:DOWN, ^partition_ref, :process, ^partition, :killed}, 1_000
+
+    eventually(fn ->
+      case Supervisor.which_children(registry) do
+        [{_, pid, _, _}] when is_pid(pid) and pid != partition -> true
+        _ -> false
+      end
+    end)
+
+    assert_receive {:DOWN, ^original_ref, :process, ^original, :killed}, 1_000
+
+    replacement =
+      eventually(fn ->
+        pid = GenServer.whereis(Server.via(slug))
+        if is_pid(pid) and pid != original, do: pid
+      end)
+
+    assert {:ok, ^slug, ^replacement} = Rooms.ensure_started(slug)
+  end
+
+  defp hold_steward_calls do
+    config = Application.fetch_env!(:thereish, :steward)
+
+    Application.put_env(
+      :thereish,
+      :steward,
+      Keyword.merge(config, adapter: HeldSteward, held_recipient: self())
+    )
+
+    config
   end
 
   defp open_two_seat_room do
@@ -214,16 +272,16 @@ defmodule Thereish.Rooms.ShutdownTest do
        ctx do
     hold_all_work()
     # The first Author ask fails at once, leaving its Page's Foley held.
-    # Mara's draw is held past every wait in this test, so its survival is
-    # the Room leaving it running, never the draw landing late.
-    steward(author_mode: :unavailable, author_delay_ms: 0, draw_delay_ms: 6_000)
+    steward(author_mode: :unavailable, author_delay_ms: 0)
 
-    before = steward_pids()
+    config = hold_steward_calls()
     :ok = Rooms.give(ctx.slug, ctx.mara.id, "deep canyon")
-    mask_work = new_steward_pids(before, 1)
+    assert_receive {:held, :mask, mask_worker}, 1_000
+    on_exit(fn -> Process.exit(mask_worker, :kill) end)
 
     # Only Mara's draw stays held, so the work captured for the Page itself
     # carries no second Mask draw for this same giving.
+    Application.put_env(:thereish, :steward, config)
     steward(draw_delay_ms: 0)
 
     before_page = steward_pids()
@@ -248,7 +306,7 @@ defmodule Thereish.Rooms.ShutdownTest do
 
     # The replaced Page's Foley and score no longer run; its Mask draws, which
     # belong to the same Gives, still do.
-    assert alive(mask_work) != []
+    assert Process.alive?(mask_worker)
     await_gone(old_page_work)
     assert alive(new_page_work) != []
     assert Rooms.snapshot(ctx.slug, ctx.mara.id).phase == :writing

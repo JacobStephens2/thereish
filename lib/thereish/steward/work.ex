@@ -2,37 +2,81 @@ defmodule Thereish.Steward.Work do
   @moduledoc """
   Owns asynchronous Steward work grouped by the scope that can cancel it.
 
-  The owner keeps one work set, traps exits, and passes task messages to
-  `handle_info/2` before applying any completed command. Workers are linked so
-  a crash takes them down with the owner. The owner calls `close/1` on orderly
-  termination, since links alone ignore a normal exit.
+  The owner keeps one work set and passes task messages to `handle_info/2`
+  before applying any completed command. A separate watcher monitors the
+  owner and kills its outstanding workers on any exit, including a normal
+  stop or a crash that bypasses termination callbacks.
   """
 
-  defstruct running: %{}
+  @enforce_keys [:watcher]
+  defstruct [:watcher, running: %{}]
 
   @type scope :: term()
   @type key :: {scope(), term()}
-  @opaque t :: %__MODULE__{running: %{reference() => {key(), Task.t()}}}
+  @opaque t :: %__MODULE__{watcher: pid(), running: %{reference() => {key(), Task.t()}}}
 
   @doc "Returns an empty work set for the calling process."
   @spec new() :: t()
-  def new, do: %__MODULE__{}
+  def new do
+    owner = self()
+
+    watcher =
+      spawn(fn ->
+        Process.flag(:trap_exit, true)
+        watch_owner(Process.monitor(owner))
+      end)
+
+    %__MODULE__{watcher: watcher}
+  end
 
   @doc "Starts a new invocation, retiring any previous invocation with the same key."
   @spec start(t(), key(), (-> term()), (term() -> term())) :: t()
-  def start(work, key, call, to_message) do
+  def start(%__MODULE__{watcher: watcher} = work, key, call, to_message) do
     work = retire(work, &(&1 == key))
-    task = Task.Supervisor.async(Thereish.Steward.Tasks, fn -> to_message.(answer(call)) end)
+
+    task =
+      Task.Supervisor.async_nolink(Thereish.Steward.Tasks, fn ->
+        register_with_watcher(watcher)
+        to_message.(answer(call))
+      end)
+
     %{work | running: Map.put(work.running, task.ref, {key, task})}
+  end
+
+  # Wait for registration before calling the adapter. Once the watcher sees
+  # the owner exit, it either already knows this worker or never lets it start.
+  defp register_with_watcher(watcher) do
+    ref = Process.monitor(watcher)
+    send(watcher, {:watch, self(), ref})
+
+    receive do
+      {:watched, ^ref} -> Process.demonitor(ref, [:flush])
+      {:DOWN, ^ref, :process, ^watcher, _reason} -> exit(:shutdown)
+    end
+  end
+
+  defp watch_owner(owner_ref) do
+    receive do
+      {:DOWN, ^owner_ref, :process, _owner, _reason} ->
+        # The watcher links only to registered workers. The links remove
+        # finished workers automatically. Kill also reaches a worker that
+        # traps exits while calling an adapter.
+        {:links, workers} = Process.info(self(), :links)
+        Enum.each(workers, &Process.exit(&1, :kill))
+
+      {:watch, worker, ref} ->
+        Process.link(worker)
+        send(worker, {:watched, ref})
+        watch_owner(owner_ref)
+
+      {:EXIT, _worker, _reason} ->
+        watch_owner(owner_ref)
+    end
   end
 
   @doc "Retires every invocation in the given scope, discarding any queued results."
   @spec cancel(t(), scope()) :: t()
   def cancel(work, scope), do: retire(work, fn {group, _name} -> group == scope end)
-
-  @doc "Retires all work when its owner terminates."
-  @spec close(t()) :: t()
-  def close(work), do: retire(work, fn _key -> true end)
 
   defp retire(work, matches?) do
     {retired, running} =
@@ -59,8 +103,6 @@ defmodule Thereish.Steward.Work do
     {:ignored, %{work | running: Map.delete(work.running, ref)}}
   end
 
-  # A linked exit is also covered by the task's monitor.
-  def handle_info(work, {:EXIT, _pid, _reason}), do: {:ignored, work}
   def handle_info(_work, _message), do: :unhandled
 
   @doc false
