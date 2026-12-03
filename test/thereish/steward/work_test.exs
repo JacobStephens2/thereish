@@ -44,6 +44,11 @@ defmodule Thereish.Steward.WorkTest do
     work = Work.cancel(work, scope)
 
     assert_receive {:DOWN, ^monitor, :process, ^pid, :killed}
-    assert {:ignored, _work} = Work.handle_info(work, completion)
+
+    work = Work.start(work, {scope, :title}, fn -> :replacement end, to_message)
+    assert {:ignored, work} = Work.handle_info(work, completion)
+
+    assert_receive {new_ref, {:landed, :replacement}} = new_completion when is_reference(new_ref)
+    assert {:completed, {:landed, :replacement}, _work} = Work.handle_info(work, new_completion)
   end
 end
