@@ -128,6 +128,7 @@ defmodule Thereish.Rooms.Server do
   def handle_info(message, state) do
     case Work.handle_info(state.work, message) do
       {:completed, command, work} -> heard(%{state | work: work}, command)
+      {:failed, _reason, work} -> {:noreply, %{state | work: work}}
       {:ignored, work} -> {:noreply, %{state | work: work}}
       :unhandled -> heard(state, message)
     end

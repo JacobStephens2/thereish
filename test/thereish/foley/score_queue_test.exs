@@ -10,6 +10,7 @@ defmodule Thereish.Foley.ScoreQueueTest do
 
   setup do
     ScoreQueue.reset()
+    on_exit(fn -> ScoreQueue.reset() end)
     :ok
   end
 
@@ -161,6 +162,128 @@ defmodule Thereish.Foley.ScoreQueueTest do
 
     # Third job runs immediately after job 1 completes, because dead_room was pruned
     assert_receive {:scored, ^job3_ref, {:ok, _track}}, 500
+  end
+
+  test "a Room exit stops its active score before the next Room starts and drops its waiting scores" do
+    test_pid = self()
+    {room, room_monitor} = spawn_monitor(fn -> forward_room_scores(test_pid) end)
+    on_exit(fn -> Process.exit(room, :kill) end)
+
+    active_ref = make_ref()
+    waiting_ref = make_ref()
+    live_ref = make_ref()
+
+    assert :ok =
+             ScoreQueue.enqueue(room, active_ref, ["held", "score"],
+               on_start: fn ->
+                 send(test_pid, {:active, self()})
+                 Process.sleep(:infinity)
+               end
+             )
+
+    assert_receive {:active, worker}, 1_000
+    worker_monitor = Process.monitor(worker)
+
+    assert :ok =
+             ScoreQueue.enqueue(room, waiting_ref, ["dropped", "score"],
+               on_start: fn -> send(test_pid, :waiting_started) end
+             )
+
+    assert :ok =
+             ScoreQueue.enqueue(self(), live_ref, ["next", "score"],
+               on_start: fn -> send(test_pid, {:next_started, Process.alive?(worker)}) end
+             )
+
+    Process.exit(room, :kill)
+    assert_receive {:DOWN, ^room_monitor, :process, ^room, :killed}
+    assert_receive {:DOWN, ^worker_monitor, :process, ^worker, :killed}, 1_000
+    assert_receive {:next_started, false}, 1_000
+    assert_receive {:scored, ^live_ref, {:ok, _track}}, 1_000
+
+    # The dead Room's waiting Page ref is no longer in flight.
+    assert :ok = ScoreQueue.enqueue(self(), waiting_ref, ["new", "score"])
+    assert_receive {:scored, ^waiting_ref, {:ok, _track}}, 1_000
+    refute_received :waiting_started
+    refute_received {:room_score, _page_ref, _result}
+  end
+
+  defp forward_room_scores(test_pid) do
+    receive do
+      {:scored, page_ref, result} ->
+        send(test_pid, {:room_score, page_ref, result})
+        forward_room_scores(test_pid)
+    end
+  end
+
+  test "an unexpected score worker exit reports failure and starts the next score" do
+    test_pid = self()
+    failed_ref = make_ref()
+    next_ref = make_ref()
+
+    assert :ok =
+             ScoreQueue.enqueue(self(), failed_ref, ["failed", "score"],
+               on_start: fn ->
+                 send(test_pid, {:scoring, self()})
+                 Process.sleep(:infinity)
+               end
+             )
+
+    assert_receive {:scoring, worker}, 1_000
+    assert :ok = ScoreQueue.enqueue(self(), next_ref, ["next", "score"])
+    Process.exit(worker, :kill)
+
+    assert_receive {:scored, ^failed_ref, {:error, :killed}}, 1_000
+    assert_receive {:scored, ^next_ref, {:ok, _track}}, 1_000
+  end
+
+  test "a score that cannot start reports failure and releases its Page ref" do
+    queue = Process.whereis(ScoreQueue)
+    page_ref = make_ref()
+
+    assert :ok = Supervisor.terminate_child(Thereish.Supervisor, Thereish.Steward.Tasks)
+
+    try do
+      assert :ok = ScoreQueue.enqueue(self(), page_ref, ["failed", "start"])
+      assert_receive {:scored, ^page_ref, {:error, {:noproc, _call}}}, 1_000
+    after
+      assert {:ok, _} = Supervisor.restart_child(Thereish.Supervisor, Thereish.Steward.Tasks)
+    end
+
+    assert Process.whereis(ScoreQueue) == queue
+    assert :ok = ScoreQueue.enqueue(self(), page_ref, ["new", "score"])
+    assert_receive {:scored, ^page_ref, {:ok, _track}}, 1_000
+  end
+
+  test "a stale completion cannot finish a new score for the same Page ref" do
+    test_pid = self()
+    queue = Process.whereis(ScoreQueue)
+    page_ref = make_ref()
+
+    on_start = fn ->
+      send(test_pid, {:scoring, self()})
+      receive do: (:finish -> :ok)
+    end
+
+    assert :ok = ScoreQueue.enqueue(self(), page_ref, ["old", "score"], on_start: on_start)
+    assert_receive {:scoring, old_worker}, 1_000
+    :erlang.trace(old_worker, true, [:send])
+    send(old_worker, :finish)
+
+    assert_receive {:trace, ^old_worker, :send, {ref, {:ok, _}} = completion, _recipient}
+                   when is_reference(ref),
+                   1_000
+
+    assert_receive {:scored, ^page_ref, {:ok, _track}}, 1_000
+
+    assert :ok = ScoreQueue.enqueue(self(), page_ref, ["new", "score"], on_start: on_start)
+    assert_receive {:scoring, new_worker}, 1_000
+
+    send(queue, completion)
+    assert :ok = ScoreQueue.cancel(make_ref())
+    refute_received {:scored, ^page_ref, _}
+
+    send(new_worker, :finish)
+    assert_receive {:scored, ^page_ref, {:ok, %{path: "/media/tracks/fake-new-score.mp3"}}}, 1_000
   end
 
   test "cancelling a queued Page drops its job and the job behind it still runs" do

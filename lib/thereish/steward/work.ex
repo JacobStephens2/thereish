@@ -74,7 +74,7 @@ defmodule Thereish.Steward.Work do
     end
   end
 
-  @doc "Retires every invocation in the given scope, discarding any queued results."
+  @doc "Waits for the scope's workers to stop and discards any queued results."
   @spec cancel(t(), scope()) :: t()
   def cancel(work, scope), do: retire(work, fn {group, _name} -> group == scope end)
 
@@ -86,8 +86,9 @@ defmodule Thereish.Steward.Work do
     %{work | running: running}
   end
 
-  @doc "Accepts a command only from a still-current invocation, once."
-  @spec handle_info(t(), term()) :: {:completed, term(), t()} | {:ignored, t()} | :unhandled
+  @doc "Accepts a command or reports an exit only for a still-current invocation, once."
+  @spec handle_info(t(), term()) ::
+          {:completed, term(), t()} | {:failed, term(), t()} | {:ignored, t()} | :unhandled
   def handle_info(work, {ref, command}) when is_reference(ref) do
     case Map.pop(work.running, ref) do
       {nil, _running} ->
@@ -99,8 +100,11 @@ defmodule Thereish.Steward.Work do
     end
   end
 
-  def handle_info(work, {:DOWN, ref, :process, _pid, _reason}) do
-    {:ignored, %{work | running: Map.delete(work.running, ref)}}
+  def handle_info(work, {:DOWN, ref, :process, _pid, reason}) do
+    case Map.pop(work.running, ref) do
+      {nil, _running} -> {:ignored, work}
+      {{_key, _task}, running} -> {:failed, reason, %{work | running: running}}
+    end
   end
 
   def handle_info(_work, _message), do: :unhandled

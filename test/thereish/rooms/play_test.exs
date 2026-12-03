@@ -340,6 +340,22 @@ defmodule Thereish.Rooms.PlayTest do
       assert {:write_page, "page-1", {:music, _meta}} = find(late, :write_page)
     end
 
+    test "a score after a normal Page turn writes to its Chronicle Page and leaves the current Track playing" do
+      {play, old_ref, _giving} = written(new())
+      {play, _effects} = meld(play, written: "page-1")
+      {play, _effects} = run(play, {:next_page, "mara", @members})
+      {play, new_ref, _giving} = written(play)
+
+      current_track = %{@track | path: "/media/second-track.mp3"}
+      {play, _effects} = run(play, {:scored, new_ref, {:ok, current_track}})
+      {play, late} = run(play, {:scored, old_ref, {:ok, @track}})
+
+      assert {:write_page, "page-1", {:music, %{path: "/media/track.mp3"}}} =
+               find(late, :write_page)
+
+      assert %{kind: "track", path: "/media/second-track.mp3"} = view(play).playing
+    end
+
     test "a refused command answers the Game's reason" do
       assert Play.apply(new(), {:commit_bridge, "mara", "cairn"}, @now) ==
                {:error, :not_bridging}
