@@ -1714,27 +1714,39 @@ defmodule Thereish.Game do
 
   defp nudges_enabled?(state), do: nudge_budget(state) > 0
 
-  # A band and a Reaction arrive from a phone as a string. Each is matched
+  # A band and a Reaction arrive as a binary or an atom. Each is matched
   # against its closed list rather than turned into an atom, so no tap can mint
-  # one the rules have never heard of.
+  # one the rules have never heard of. Any other term is refused: `to_string/1`
+  # is not a parser.
   defp callable_band(band), do: one_of(callable_bands(), band)
 
   defp reaction_word(reaction), do: one_of(@reactions, reaction)
 
-  defp one_of(vocabulary, word) do
-    wanted = word |> to_string() |> String.trim() |> String.downcase()
+  defp one_of(vocabulary, word) when is_binary(word) do
+    wanted = word |> String.trim() |> String.downcase()
 
     Enum.find(vocabulary, &(Atom.to_string(&1) == wanted))
   end
+
+  defp one_of(vocabulary, word) when is_atom(word) and not is_nil(word) do
+    one_of(vocabulary, Atom.to_string(word))
+  end
+
+  defp one_of(_vocabulary, _word), do: nil
 
   defp find_seat(state, seat_id), do: Enum.find(state.seats, &(&1.id == seat_id))
 
   defp full?(state), do: length(state.seats) >= state.seat_limit
 
-  defp normalize_label(other) when is_binary(other),
-    do: other |> String.trim() |> String.downcase()
+  # A Bookends label is a binary or an atom. Anything else is not a label:
+  # `to_string/1` is not a parser, and an empty string matches none of the three.
+  defp normalize_label(label) when is_binary(label),
+    do: label |> String.trim() |> String.downcase()
 
-  defp normalize_label(other), do: to_string(other)
+  defp normalize_label(label) when is_atom(label) and not is_nil(label),
+    do: label |> Atom.to_string() |> normalize_label()
+
+  defp normalize_label(_other), do: ""
 
   defp seat(%{id: id, name: name}) do
     %{id: id, name: name}

@@ -67,7 +67,13 @@ defmodule Thereish.Steward.Legality do
   def bridge_text(b) when is_binary(b), do: b
   def bridge_text(_), do: ""
 
-  @doc "Trims, collapses internal whitespace, and downcases a bridge or phrase."
+  @doc """
+  Trims, collapses internal whitespace, and downcases a bridge or phrase.
+
+  A binary is normalized. Nil stays empty. An atom is the binary of its name,
+  normalized the same way. Any other term is empty: it is not text, and
+  `to_string/1` is not a parser.
+  """
   @spec normalize_bridge(term()) :: String.t()
   def normalize_bridge(bridge) when is_binary(bridge) do
     bridge
@@ -77,7 +83,12 @@ defmodule Thereish.Steward.Legality do
   end
 
   def normalize_bridge(nil), do: ""
-  def normalize_bridge(other), do: other |> to_string() |> normalize_bridge()
+
+  def normalize_bridge(bridge) when is_atom(bridge) do
+    bridge |> Atom.to_string() |> normalize_bridge()
+  end
+
+  def normalize_bridge(_other), do: ""
 
   @doc """
   Validates raw player input, returning normalized text or a display reason.

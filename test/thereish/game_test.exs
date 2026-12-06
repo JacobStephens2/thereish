@@ -946,6 +946,16 @@ defmodule Thereish.GameTest do
       assert {:error, :bridge_required} = commit(bridging(), "Mara", "")
     end
 
+    test "a Bridge is a binary or an atom, and nil is empty" do
+      assert {:error, :bridge_required} = commit(bridging(), "Mara", nil)
+      assert {:error, :bridge_required} = commit(bridging(), "Mara", 123)
+      assert {:error, :bridge_required} = commit(bridging(), "Mara", ~c"cairn")
+      assert {:error, :bridge_required} = commit(bridging(), "Mara", %{"bridge" => "cairn"})
+
+      {:ok, state, []} = commit(bridging(), "Mara", :Cairn)
+      assert Game.view(state, "seat-Mara").your_bridge == "cairn"
+    end
+
     test "surrounding whitespace and shouting are not part of a Bridge" do
       {:ok, state, []} = commit(bridging(), "Mara", "  Cairn \n")
 
@@ -1869,6 +1879,36 @@ defmodule Thereish.GameTest do
                )
     end
 
+    test "a Bookends tap is a binary or an atom, and nothing else", ctx do
+      assert {:error, :invalid_label} =
+               Game.apply(
+                 ctx.closed,
+                 {:bookends_tapped, %{seat_id: "seat-Mara", label: ~c"great"}}
+               )
+
+      assert {:error, :invalid_label} =
+               Game.apply(
+                 ctx.closed,
+                 {:bookends_tapped, %{seat_id: "seat-Mara", label: %{"label" => "great"}}}
+               )
+
+      assert {:ok, tapped, _} =
+               Game.apply(
+                 ctx.closed,
+                 {:bookends_tapped, %{seat_id: "seat-Mara", label: :great}}
+               )
+
+      assert Game.view(tapped, "seat-Mara").your_bookends_tap == "great"
+
+      assert {:ok, tapped, _} =
+               Game.apply(
+                 ctx.closed,
+                 {:bookends_tapped, %{seat_id: "seat-Jacob", label: "  FINE "}}
+               )
+
+      assert Game.view(tapped, "seat-Jacob").your_bookends_tap == "fine"
+    end
+
     test "rejects unknown seat", ctx do
       assert {:error, :no_such_seat} =
                Game.apply(
@@ -2720,6 +2760,18 @@ defmodule Thereish.GameTest do
       end
     end
 
+    test "a Nudge is a binary or an atom, and anything else spends nothing" do
+      state = bridging()
+
+      assert {:error, :nudge_required} = nudge(state, "Mara", 123)
+      assert {:error, :nudge_required} = nudge(state, "Mara", ~c"rope")
+      assert {:error, :nudge_required} = nudge(state, "Mara", %{"word" => "rope"})
+      assert nudges(Game.view(state, nil)) == []
+
+      {:ok, nudged, []} = nudge(state, "Mara", :Rope)
+      assert nudges(Game.view(nudged, nil)) == [{"Mara", "rope", 1}]
+    end
+
     test "rejected input commits nothing and spends no Nudge; accepted text is normalized" do
       {:ok, state, []} = nudge(bridging(), "Jacob", " ROPE ")
 
@@ -2899,6 +2951,21 @@ defmodule Thereish.GameTest do
       assert {:error, :invalid_band} = call(state, "Mara", "")
     end
 
+    test "a Call is a binary or an atom from the closed list" do
+      {state, _effects} = assaying()
+
+      assert {:error, :invalid_band} = call(state, "Mara", ~c"close")
+      assert {:error, :invalid_band} = call(state, "Mara", 1)
+      assert {:error, :invalid_band} = call(state, "Mara", %{"band" => "close"})
+      assert calls(Game.view(state, nil)) == []
+
+      {:ok, called, []} = call(state, "Mara", " CLOSE ")
+      assert calls(Game.view(called, nil)) == [{"Mara", :close}]
+
+      {:ok, called, []} = call(state, "Jacob", :miss)
+      assert calls(Game.view(called, nil)) == [{"Jacob", :miss}]
+    end
+
     test "a Call after the number has arrived is refused" do
       {state, effects} = assaying()
       state = grade(state, effects, 83)
@@ -2989,6 +3056,20 @@ defmodule Thereish.GameTest do
 
       assert {:error, :invalid_reaction} = react(state, "Mara", :applause)
       assert {:error, :invalid_reaction} = react(state, "Mara", "LOL")
+    end
+
+    test "a Reaction is a binary or an atom from the four words" do
+      state = revealed([{"Mara", "cairn"}, {"Jacob", "wharf"}], 83)
+
+      assert {:error, :invalid_reaction} = react(state, "Mara", ~c"ooh")
+      assert {:error, :invalid_reaction} = react(state, "Mara", %{"reaction" => "ooh"})
+      assert reactions(Game.view(state, nil)) == []
+
+      {:ok, reacted, []} = react(state, "Mara", " OOH ")
+      assert reactions(Game.view(reacted, nil)) == [{"Mara", :ooh}]
+
+      {:ok, reacted, []} = react(state, "Jacob", :yes)
+      assert reactions(Game.view(reacted, nil)) == [{"Jacob", :yes}]
     end
 
     test "the next Attempt starts with no Reaction on it" do

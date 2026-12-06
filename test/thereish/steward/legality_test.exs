@@ -304,6 +304,22 @@ defmodule Thereish.Steward.LegalityTest do
     end
   end
 
+  describe "normalize_bridge/1" do
+    test "a binary is trimmed and downcased, nil stays empty, and an atom is its name" do
+      assert Legality.normalize_bridge("  Gold\tRUSH ") == "gold rush"
+      assert Legality.normalize_bridge(nil) == ""
+      assert Legality.normalize_bridge(:Cairn) == "cairn"
+      assert {:ok, "cairn"} = Legality.validate_bridge(:Cairn, [])
+    end
+
+    test "a term that is neither a binary nor an atom is not a bridge" do
+      for term <- [123, ~c"cairn", ["cairn"], %{"bridge" => "cairn"}] do
+        assert Legality.normalize_bridge(term) == ""
+        assert {:required, "Write a word first."} = Legality.validate_bridge(term, [])
+      end
+    end
+  end
+
   describe "check_author_bridge/2" do
     test "bare validation preserves display casing and only the Author requires dictionary and clean words" do
       assert {:illegal, ~s|Letters, digits, spaces, hyphens and apostrophes only ("ABC!").|} =
