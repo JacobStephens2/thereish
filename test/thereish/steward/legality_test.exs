@@ -97,6 +97,11 @@ defmodule Thereish.Steward.LegalityTest do
                Legality.check_bridge("'", ["lantern", "harbour"])
     end
 
+    test "check_bridge refuses a non-text term instead of parsing it with to_string" do
+      assert {:illegal, "Write a word first."} =
+               Legality.check_bridge(%{"bridge" => "cairn"}, [])
+    end
+
     test "rejects characters outside letters, digits, spaces, hyphens, and apostrophes" do
       assert {:illegal, "Letters, digits, spaces, hyphens and apostrophes only (\"hello!\")."} =
                Legality.check_bridge("hello!", ["lantern", "harbour"])

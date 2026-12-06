@@ -129,12 +129,20 @@ defmodule Thereish.Steward.Legality do
   @spec check_bridge(term(), [term()]) :: :ok | {:illegal, String.t()}
   def check_bridge(bridge, barred_words \\ []) do
     clean = normalize_bridge(bridge)
-    candidate = bridge |> to_string() |> String.trim()
 
-    with :ok <- check_shape(clean, candidate) do
+    with :ok <- check_shape(clean, bridge_candidate(bridge, clean)) do
       check_against_barred(clean, barred_words)
     end
   end
+
+  # The text quoted in a shape error. A binary or an atom has that text.
+  # Anything else does not, and `to_string/1` is not a parser.
+  defp bridge_candidate(bridge, _clean) when is_binary(bridge), do: String.trim(bridge)
+
+  defp bridge_candidate(bridge, _clean) when is_atom(bridge) and not is_nil(bridge),
+    do: bridge |> Atom.to_string() |> String.trim()
+
+  defp bridge_candidate(_bridge, clean), do: clean
 
   defp check_shape(clean, candidate) do
     cond do
