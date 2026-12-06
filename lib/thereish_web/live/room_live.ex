@@ -80,16 +80,22 @@ defmodule ThereishWeb.RoomLive do
   end
 
   def handle_event("commit_bridge", %{"bridge" => bridge}, socket) do
-    case Rooms.commit_bridge(socket.assigns.slug, socket.assigns.seat.id, bridge) do
-      :ok ->
-        {:noreply,
-         socket
-         |> assign(:bridge_error, nil)
-         |> ThereishWeb.Foley.push_own_commit()
-         |> resync()}
+    case binary_text(bridge) do
+      {:ok, bridge} ->
+        case Rooms.commit_bridge(socket.assigns.slug, socket.assigns.seat.id, bridge) do
+          :ok ->
+            {:noreply,
+             socket
+             |> assign(:bridge_error, nil)
+             |> ThereishWeb.Foley.push_own_commit()
+             |> resync()}
 
-      {:error, reason} ->
-        {:noreply, assign(socket, :bridge_error, message(reason))}
+          {:error, reason} ->
+            {:noreply, assign(socket, :bridge_error, message(reason))}
+        end
+
+      :error ->
+        {:noreply, assign(socket, :bridge_error, message(:bridge_required))}
     end
   end
 
@@ -108,12 +114,18 @@ defmodule ThereishWeb.RoomLive do
   end
 
   def handle_event("send_nudge", %{"nudge" => word}, socket) do
-    case Rooms.nudge(socket.assigns.slug, socket.assigns.seat.id, word) do
-      :ok ->
-        {:noreply, socket |> assign(:nudge_error, nil) |> resync()}
+    case binary_text(word) do
+      {:ok, word} ->
+        case Rooms.nudge(socket.assigns.slug, socket.assigns.seat.id, word) do
+          :ok ->
+            {:noreply, socket |> assign(:nudge_error, nil) |> resync()}
 
-      {:error, reason} ->
-        {:noreply, assign(socket, :nudge_error, message(reason))}
+          {:error, reason} ->
+            {:noreply, assign(socket, :nudge_error, message(reason))}
+        end
+
+      :error ->
+        {:noreply, assign(socket, :nudge_error, message(:nudge_required))}
     end
   end
 
@@ -121,7 +133,9 @@ defmodule ThereishWeb.RoomLive do
   # lands after it is the window closing rather than a mistake anybody made, so
   # it is answered with the state the Room is actually in and no red sentence.
   def handle_event("call", %{"band" => band}, socket) do
-    Rooms.call(socket.assigns.slug, socket.assigns.seat.id, band)
+    with {:ok, band} <- binary_text(band) do
+      Rooms.call(socket.assigns.slug, socket.assigns.seat.id, band)
+    end
 
     {:noreply, resync(socket)}
   end
@@ -129,7 +143,9 @@ defmodule ThereishWeb.RoomLive do
   # One of four words, and nothing rides on it: a word that does not land is a
   # shout nobody heard, which is the right answer for a shout.
   def handle_event("react", %{"reaction" => reaction}, socket) do
-    Rooms.react(socket.assigns.slug, socket.assigns.seat.id, reaction)
+    with {:ok, reaction} <- binary_text(reaction) do
+      Rooms.react(socket.assigns.slug, socket.assigns.seat.id, reaction)
+    end
 
     {:noreply, resync(socket)}
   end
@@ -196,8 +212,10 @@ defmodule ThereishWeb.RoomLive do
   end
 
   def handle_event("bookends_tap", %{"label" => label}, socket) do
-    if socket.assigns.seat do
-      Rooms.tap_bookends(socket.assigns.slug, socket.assigns.seat.id, label)
+    with {:ok, label} <- binary_text(label) do
+      if socket.assigns.seat do
+        Rooms.tap_bookends(socket.assigns.slug, socket.assigns.seat.id, label)
+      end
     end
 
     {:noreply, resync(socket)}
@@ -366,6 +384,11 @@ defmodule ThereishWeb.RoomLive do
   defp preview_error({:ok, _text}), do: nil
   defp preview_error({:required, _reason}), do: nil
   defp preview_error({:illegal, reason}), do: reason
+
+  # The phone's Bridge, Nudge, Call, Reaction and Bookends tap are text.
+  # Anything else stays on the phone: the Room is not asked to read it.
+  defp binary_text(text) when is_binary(text), do: {:ok, text}
+  defp binary_text(_other), do: :error
 
   defp message(:give_required), do: "Type a Give first."
   defp message(:name_required), do: "Type a name first."

@@ -67,7 +67,13 @@ defmodule Thereish.Steward.Legality do
   def bridge_text(b) when is_binary(b), do: b
   def bridge_text(_), do: ""
 
-  @doc "Trims, collapses internal whitespace, and downcases a bridge or phrase."
+  @doc """
+  Trims, collapses internal whitespace, and downcases a bridge or phrase.
+
+  A binary is normalized. Nil stays empty. An atom is the binary of its name,
+  normalized the same way. Any other term is empty: it is not text, and
+  `to_string/1` is not a parser.
+  """
   @spec normalize_bridge(term()) :: String.t()
   def normalize_bridge(bridge) when is_binary(bridge) do
     bridge
@@ -77,7 +83,12 @@ defmodule Thereish.Steward.Legality do
   end
 
   def normalize_bridge(nil), do: ""
-  def normalize_bridge(other), do: other |> to_string() |> normalize_bridge()
+
+  def normalize_bridge(bridge) when is_atom(bridge) do
+    bridge |> Atom.to_string() |> normalize_bridge()
+  end
+
+  def normalize_bridge(_other), do: ""
 
   @doc """
   Validates raw player input, returning normalized text or a display reason.
@@ -118,12 +129,20 @@ defmodule Thereish.Steward.Legality do
   @spec check_bridge(term(), [term()]) :: :ok | {:illegal, String.t()}
   def check_bridge(bridge, barred_words \\ []) do
     clean = normalize_bridge(bridge)
-    candidate = bridge |> to_string() |> String.trim()
 
-    with :ok <- check_shape(clean, candidate) do
+    with :ok <- check_shape(clean, bridge_candidate(bridge, clean)) do
       check_against_barred(clean, barred_words)
     end
   end
+
+  # The text quoted in a shape error. A binary or an atom has that text.
+  # Anything else does not, and `to_string/1` is not a parser.
+  defp bridge_candidate(bridge, _clean) when is_binary(bridge), do: String.trim(bridge)
+
+  defp bridge_candidate(bridge, _clean) when is_atom(bridge) and not is_nil(bridge),
+    do: bridge |> Atom.to_string() |> String.trim()
+
+  defp bridge_candidate(_bridge, clean), do: clean
 
   defp check_shape(clean, candidate) do
     cond do

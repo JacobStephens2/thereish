@@ -5082,6 +5082,69 @@ defmodule ThereishWeb.RoomLiveTest do
     end
   end
 
+  describe "the phone's text is a binary before the Room hears it (#310)" do
+    setup do
+      slug = open_room()
+      {:ok, mara, _} = live(phone(slug))
+      {:ok, jacob, _} = live(phone(slug))
+
+      join(mara, "Mara")
+      join(jacob, "Jacob")
+      play_to_bridging(mara, jacob, slug)
+
+      %{slug: slug, mara: mara, jacob: jacob}
+    end
+
+    test "a Bridge, Nudge, Call, Reaction, or Bookends tap that is not a binary never reaches the Room",
+         ctx do
+      # An atom is a word the rules would accept. A form submit cannot carry
+      # one — the wire does — so the event is pushed the way a crafted client
+      # pushes it, not typed into the box.
+      render_hook(ctx.mara, "commit_bridge", %{"bridge" => :cairn})
+      render_hook(ctx.mara, "commit_bridge", %{"bridge" => true})
+      render_hook(ctx.mara, "commit_bridge", %{"bridge" => ~c"cairn"})
+      render_hook(ctx.mara, "commit_bridge", %{"bridge" => %{"text" => "cairn"}})
+
+      assert has_element?(ctx.mara, "[data-role=bridge-form]")
+      assert has_element?(ctx.mara, "[data-role=bridge-error]", "Write a word first.")
+
+      render_hook(ctx.mara, "send_nudge", %{"nudge" => :rope})
+      render_hook(ctx.mara, "send_nudge", %{"nudge" => ~c"rope"})
+
+      refute has_element?(ctx.mara, "[data-role=nudge-chip]", "rope")
+      assert has_element?(ctx.mara, "[data-role=nudge-error]", "Write one word first.")
+      assert has_element?(ctx.mara, "[data-role=nudge-form]")
+
+      commit(ctx.mara, "cairn")
+      refute has_element?(ctx.mara, "[data-role=bridge-form]")
+
+      render_click(ctx.mara, "call", %{"band" => :close})
+      render_click(ctx.mara, "call", %{"band" => ~c"close"})
+      refute has_element?(ctx.mara, "[data-role=call-band][data-band=close][data-called=true]")
+
+      render_click(ctx.mara, "call", %{"band" => "close"})
+      assert has_element?(ctx.mara, "[data-role=call-band][data-band=close][data-called=true]")
+
+      commit(ctx.jacob, "cairn")
+      await_reveal_on(ctx.mara)
+      await_phase(ctx.slug, :closed)
+
+      render_click(ctx.mara, "react", %{"reaction" => :ooh})
+      render_click(ctx.mara, "react", %{"reaction" => ~c"ooh"})
+      refute has_element?(ctx.mara, "[data-role=reaction][data-reaction=ooh][data-chosen=true]")
+
+      render_click(ctx.mara, "react", %{"reaction" => "ooh"})
+      assert has_element?(ctx.mara, "[data-role=reaction][data-reaction=ooh][data-chosen=true]")
+
+      render_click(ctx.mara, "bookends_tap", %{"label" => :great})
+      render_click(ctx.mara, "bookends_tap", %{"label" => ~c"great"})
+      refute has_element?(ctx.mara, "[data-role=seat-bookends-tap]", "great")
+
+      render_click(ctx.mara, "bookends_tap", %{"label" => "great"})
+      assert has_element?(ctx.mara, "[data-role=seat-bookends-tap]", "great")
+    end
+  end
+
   describe "the Split reading on the phone (T6)" do
     # The Fake's third dial: the reverse ordering grades forty higher, so the
     # Steward reconciles a Verdict the Assayer plainly disagrees with itself

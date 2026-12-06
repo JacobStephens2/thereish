@@ -97,6 +97,11 @@ defmodule Thereish.Steward.LegalityTest do
                Legality.check_bridge("'", ["lantern", "harbour"])
     end
 
+    test "check_bridge refuses a non-text term instead of parsing it with to_string" do
+      assert {:illegal, "Write a word first."} =
+               Legality.check_bridge(%{"bridge" => "cairn"}, [])
+    end
+
     test "rejects characters outside letters, digits, spaces, hyphens, and apostrophes" do
       assert {:illegal, "Letters, digits, spaces, hyphens and apostrophes only (\"hello!\")."} =
                Legality.check_bridge("hello!", ["lantern", "harbour"])
@@ -301,6 +306,22 @@ defmodule Thereish.Steward.LegalityTest do
       assert Legality.shared_root?("runner", "run")
       assert Legality.shared_root?("lanterns", "lantern")
       assert Legality.shared_root?("harbour", "harbour")
+    end
+  end
+
+  describe "normalize_bridge/1" do
+    test "a binary is trimmed and downcased, nil stays empty, and an atom is its name" do
+      assert Legality.normalize_bridge("  Gold\tRUSH ") == "gold rush"
+      assert Legality.normalize_bridge(nil) == ""
+      assert Legality.normalize_bridge(:Cairn) == "cairn"
+      assert {:ok, "cairn"} = Legality.validate_bridge(:Cairn, [])
+    end
+
+    test "a term that is neither a binary nor an atom is not a bridge" do
+      for term <- [123, ~c"cairn", ["cairn"], %{"bridge" => "cairn"}] do
+        assert Legality.normalize_bridge(term) == ""
+        assert {:required, "Write a word first."} = Legality.validate_bridge(term, [])
+      end
     end
   end
 
