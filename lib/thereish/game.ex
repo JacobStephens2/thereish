@@ -77,6 +77,7 @@ defmodule Thereish.Game do
     gives: %{},
     last_gives: %{},
     author_failure: nil,
+    author_full_table: nil,
     author_retries_used: 0,
     author_retry_allowance: 1,
     played: [],
@@ -121,6 +122,9 @@ defmodule Thereish.Game do
   `attempt` is the Attempt being played and `played` the ones this Page already
   played, kept whole so the Chronicle can have them.
 
+  `full_table` is the current Room fact. `author_full_table` holds the rule of
+  the current Author ask until its Bookends become the Page's Document.
+
   `nudges` are the words this Page's Seats have spent, in the order they
   landed, each with the Attempt it landed on. They belong to the Page rather
   than to an Attempt: a Nudge is burned for the rest of the Page.
@@ -133,6 +137,7 @@ defmodule Thereish.Game do
           gives: %{String.t() => String.t()},
           last_gives: %{String.t() => String.t()},
           author_failure: term(),
+          author_full_table: boolean() | nil,
           author_retries_used: non_neg_integer(),
           author_retry_allowance: non_neg_integer(),
           played: [Attempt.t()],
@@ -162,12 +167,12 @@ defmodule Thereish.Game do
                required(:mask) => Mask.t() | :dot
              }}
           | {:start_page, %{required(:seat_id) => String.t()}}
+          | {:page_written, [String.t()], map() | nil}
           | {:page_written,
              %{
                required(:bookends) => [String.t()],
                optional(:from) => [String.t()],
-               optional(:meta) => map(),
-               optional(:full_table) => boolean()
+               optional(:meta) => map()
              }}
           | {:author_failed, %{required(:reason) => term()}}
           | {:author_retried, %{required(:seat_id) => String.t()}}
@@ -296,8 +301,8 @@ defmodule Thereish.Game do
   end
 
   @doc """
-  Sets the Room's Full table rule. A Page already written keeps the rule it
-  was written under; the next Page is written under this one.
+  Sets the Room's Full table rule for the next Author ask, including Try again.
+  A Page keeps the rule of the ask whose Bookends it plays.
   """
   @spec set_full_table(t(), boolean()) :: t()
   def set_full_table(%__MODULE__{} = state, enabled) when is_boolean(enabled) do
@@ -460,7 +465,7 @@ defmodule Thereish.Game do
           origins: origins_from(state, attrs[:from], bookends),
           gives: state.gives,
           meta: meta,
-          full_table: Map.get(attrs, :full_table, state.full_table) != false
+          full_table: state.author_full_table
         }
 
         {:ok, reset_page(state, page), []}
@@ -495,6 +500,7 @@ defmodule Thereish.Game do
          | gives: %{},
            masks: %{},
            author_failure: nil,
+           author_full_table: nil,
            page_seat_ids: nil,
            author_retries_used: 0,
            nudges: []
@@ -659,8 +665,8 @@ defmodule Thereish.Game do
 
   # What every Page starts over, whether it is being written or the last one
   # is being put away: its Attempts, its Nudges, its Bookends taps, the
-  # Author's failure and how much of the Try again allowance its Gives
-  # spent. A Nudge is spent for a Page, so a Page is where it ends.
+  # Author's pending rule and failure, and how much of the Try again
+  # allowance its Gives spent.
   defp reset_page(state, page) do
     %{
       state
@@ -670,6 +676,7 @@ defmodule Thereish.Game do
         nudges: [],
         bookends_taps: %{},
         author_failure: nil,
+        author_full_table: nil,
         author_retries_used: 0
     }
   end
@@ -839,7 +846,7 @@ defmodule Thereish.Game do
   # the Seats it was built with.
   defp ask_author(state) do
     page_seat_ids = for seat <- state.seats, Map.has_key?(state.gives, seat.id), do: seat.id
-    state = %{state | page_seat_ids: page_seat_ids}
+    state = %{state | page_seat_ids: page_seat_ids, author_full_table: state.full_table}
     {:ok, state, [{:author, author_request(state)}]}
   end
 
@@ -851,10 +858,10 @@ defmodule Thereish.Game do
         %{seat_id: s.id, name: s.name, text: state.gives[s.id], give: state.gives[s.id]}
       end)
 
-    %{gives: gives, count: bookend_count(state, participating)}
+    %{gives: gives, count: bookend_count(state.author_full_table, participating)}
   end
 
-  defp bookend_count(%{full_table: false}, _seats), do: 2
+  defp bookend_count(false, _seats), do: 2
 
   # A Full table's width is Bookends per Give, not one Bookend each. At two
   # Seats "one per Give" and "the two that landed furthest apart" name the same
@@ -865,7 +872,7 @@ defmodule Thereish.Game do
   # drowned in words, and the floor outranks it, because a Full table says every
   # Seat sees a word of its own whatever `max_bookends` says: at eight Seats the
   # count is eight, not six.
-  defp bookend_count(_state, seats) do
+  defp bookend_count(true, seats) do
     seats
     |> length()
     |> then(&(&1 * bookends_per_give()))
