@@ -8,7 +8,8 @@ defmodule Thereish.GameTest do
   the rules emitted rather than assembling them itself — the Room has nothing
   else either.
   """
-  use ExUnit.Case, async: true
+  # The Bookends per Give test changes application configuration used by Room play.
+  use ExUnit.Case, async: false
 
   alias Thereish.Chronicle.Document
   alias Thereish.Chronicle.Entry
@@ -637,8 +638,6 @@ defmodule Thereish.GameTest do
       assert asked(~w(Mara Bram Esme Cole Sid Rafe), full_table: false).count == 2
     end
 
-    # The one place a test moves the knob. Safe inside this module, because tests
-    # of one module run one at a time and no other async module asks the Author.
     test "one Bookend per Give is today's game, exactly" do
       per_give = Application.fetch_env!(:thereish, :bookends_per_give)
       on_exit(fn -> Application.put_env(:thereish, :bookends_per_give, per_give) end)
@@ -2377,47 +2376,30 @@ defmodule Thereish.GameTest do
   end
 
   describe "Full table is the Page's rule (ticket 02, #119)" do
-    defp written(state, bookends, full_table \\ :omit) do
-      attrs =
-        case full_table do
-          :omit -> %{bookends: bookends}
-          value -> %{bookends: bookends, full_table: value}
-        end
-
-      {:ok, state, []} = Game.apply(state, {:page_written, attrs})
-      state
-    end
-
-    defp giving do
-      state = Game.init(seat_limit: 2, seats: [seat("Mara"), seat("Jacob")])
-
-      {:ok, state, _} =
-        Game.apply(state, {:give_committed, %{seat_id: "seat-Mara", give: "lighthouse"}})
-
-      {:ok, state, _} =
-        Game.apply(state, {:give_committed, %{seat_id: "seat-Jacob", give: "candle"}})
-
+    defp written(state, bookends) do
+      {:ok, state, []} = Game.apply(state, {:page_written, %{bookends: bookends}})
       state
     end
 
     test "the Game copies the Room's rule onto the Page and exposes it" do
-      state = written(giving(), ["cliff", "wax"], false)
+      state = written(writing(full_table: false), ["cliff", "wax"])
 
       assert Game.view(state, "seat-Mara").full_table == false
       assert Game.view(state, "seat-Jacob").full_table == false
       assert Game.view(state, nil).full_table == false
     end
 
-    test "a Page written with no rule is a Full table, the default" do
-      state = written(giving(), ["cliff", "wax"])
+    test "the positional Author completion uses the default Full table rule" do
+      {:ok, state, []} = Game.apply(writing([]), {:page_written, ["cliff", "wax"], %{}})
 
       assert Game.view(state, nil).full_table == true
     end
 
     test "a Page written under one rule keeps it after the Room flips, and the next Page takes the new one" do
-      state = written(giving(), ["cliff", "wax"], true)
+      state = written(writing([]), ["cliff", "wax"])
       assert Game.view(state, nil).full_table == true
 
+      state = Game.set_full_table(state, false)
       {state, effects} = commit_all(state, [{"Mara", "cairn"}, {"Jacob", "cairo"}])
       state = grade(state, effects, 91)
       assert Game.view(state, nil).phase == :closed
@@ -2428,10 +2410,10 @@ defmodule Thereish.GameTest do
       {:ok, state, _} =
         Game.apply(state, {:give_committed, %{seat_id: "seat-Mara", give: "ocean"}})
 
-      {:ok, state, _} =
+      {:ok, state, [{:author, %{count: 2}}]} =
         Game.apply(state, {:give_committed, %{seat_id: "seat-Jacob", give: "lantern"}})
 
-      state = written(state, ["tide", "wick"], false)
+      state = written(state, ["tide", "wick"])
       assert Game.view(state, nil).full_table == false
     end
   end
@@ -2548,8 +2530,7 @@ defmodule Thereish.GameTest do
           {:page_written,
            %{
              bookends: ["cliff", "wax"],
-             from: ["Mara", "Jacob"],
-             full_table: true
+             from: ["Mara", "Jacob"]
            }}
         )
 
@@ -2590,8 +2571,7 @@ defmodule Thereish.GameTest do
       {:ok, state, []} =
         Game.apply(
           state,
-          {:page_written,
-           %{bookends: ["cliff", "wax"], from: ["Mara", "Jacob"], full_table: true}}
+          {:page_written, %{bookends: ["cliff", "wax"], from: ["Mara", "Jacob"]}}
         )
 
       assert Enum.all?(Game.view(state, nil).bookend_chips, &is_nil(&1.mask))

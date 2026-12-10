@@ -24,6 +24,7 @@ defmodule Thereish.Rooms.PlayTest do
     %{name: "Dawn", title: "Dawn", path: "/loops/dawn.mp3"}
   ]
   @seats [%{id: "mara", name: "Mara"}, %{id: "jacob", name: "Jacob"}]
+  @three_seats @seats ++ [%{id: "ada", name: "Ada"}]
   @speaker "speaker-token"
   @track %{path: "/media/track.mp3", meta: %{provider: "fake"}}
   @assignment %Assignment{id: "assignment-1", experiment_id: "author_model", arm: :astra}
@@ -104,6 +105,11 @@ defmodule Thereish.Rooms.PlayTest do
   defp bridges(play, a, b, opts \\ []) do
     {play, _} = run(play, {:commit_bridge, "mara", a}, opts)
     run(play, {:commit_bridge, "jacob", b}, opts)
+  end
+
+  defp three_bridges(play, [mara, jacob, ada]) do
+    {play, _} = bridges(play, mara, jacob)
+    run(play, {:commit_bridge, "ada", ada})
   end
 
   defp verdict(closeness, quip \\ "a quip") do
@@ -205,8 +211,7 @@ defmodule Thereish.Rooms.PlayTest do
     end
 
     test "Full table reaches the Game: the next Page opens on two Bookends" do
-      seats = @seats ++ [%{id: "ada", name: "Ada"}]
-      play = new(seats: seats)
+      play = new(seats: @three_seats)
 
       {play, effects} = run(play, {:room_fact, {:set, :full_table, false}})
       assert [{:persist_room, %{full_table: false}}, :broadcast] = effects
@@ -227,6 +232,46 @@ defmodule Thereish.Rooms.PlayTest do
       assert view(play).full_table == false
       assert view(play).phase == :bridging
       assert view(play).bookends == bookends
+    end
+
+    for {full_table, bookends, carried} <- [
+          {true, ~w(lantern harbour summit ember grove spire), ~w(cairn beacon cairo)},
+          {false, ~w(lantern harbour), ~w(cairn cairo)}
+        ] do
+      test "an ask with Full table #{full_table} sets the opening, carry and Entry after a flip" do
+        full_table = unquote(full_table)
+        bookends = unquote(bookends)
+        carried = unquote(carried)
+        play = new(seats: @three_seats, room: %{full_table: full_table})
+
+        {play, _} = run(play, {:give, "mara", "deep canyon"})
+        {play, _} = run(play, {:give, "jacob", "echoing wind"})
+        {play, opened} = run(play, {:give, "ada", "quiet harbour"})
+        assert {:ask_author, ref, %{count: count}, _arm} = find(opened, :ask_author)
+        assert count == length(bookends)
+
+        {play, flipped} = run(play, {:room_fact, {:toggle, :full_table}})
+        assert [{:persist_room, %{full_table: enabled}}, :broadcast] = flipped
+        assert enabled == not full_table
+        assert view(play).full_table == enabled
+
+        {play, _} =
+          run(play, {:author_completed, ref, {:ok, %{bookends: bookends, meta: %{}}}})
+
+        assert view(play).bookends == bookends
+
+        {play, bridged} = three_bridges(play, ~w(cairn beacon cairo))
+        {play, _} = assayed(play, bridged, 10, [])
+        {play, _} = run(play, {:next_attempt, "mara"})
+        assert view(play).bookends == carried
+        assert view(play).full_table == enabled
+
+        {play, bridged} = three_bridges(play, ~w(candle candle candle))
+        {_play, closed} = assayed(play, bridged, 95, written: "page-1")
+
+        assert {:write_chronicle, %{page: %{bookends: ^bookends, full_table: ^full_table}}} =
+                 find(closed, :write_chronicle)
+      end
     end
   end
 
@@ -807,20 +852,63 @@ defmodule Thereish.Rooms.PlayTest do
       assert view(play).vamp.path == "/media/vamp.mp3"
     end
 
-    test "new Gives keep the Page's Assignment, so the Room is asked for none" do
+    test "New Gives keep the Page's Assignment and ask under the latest Full table fact" do
       {play, _} = run(new(), {:give, "mara", "deep canyon"})
       {play, opened} = run(play, {:give, "jacob", "echoing wind"})
-      {:ask_author, ref, _request, _arm} = find(opened, :ask_author)
+      assert {:ask_author, ref, %{count: 4}, _arm} = find(opened, :ask_author)
       {play, _} = run(play, {:author_completed, ref, {:error, "timed out"}})
+      {play, _} = run(play, {:room_fact, {:set, :full_table, false}})
       {play, _} = run(play, {:reset_gives, "mara"})
       {play, _} = run(play, {:give, "mara", "harbour"})
       {_play, opened} = run(play, {:give, "jacob", "lantern"})
 
-      assert {:open_page, _request, @assignment} = find(opened, :open_page)
+      assert {:open_page, %{count: 2}, @assignment} = find(opened, :open_page)
     end
   end
 
   describe "Try again for one set of Gives" do
+    test "Try again takes the Room fact afresh and only its own answer writes the Page" do
+      play = new(seats: @three_seats, room: %{seat_limit: 4})
+      {play, _} = run(play, {:give, "mara", "deep canyon"})
+      {play, _} = run(play, {:give, "jacob", "echoing wind"})
+      {play, _} = run(play, {:give, "ada", "quiet harbour"})
+      {play, started} = run(play, {:start_page, "mara"})
+      assert {:ask_author, ref, %{count: 6, gives: gives}, _arm} = find(started, :ask_author)
+
+      {play, _} = run(play, {:seat_joined, "wren", "Wren"})
+      {play, _} = run(play, {:author_completed, ref, {:error, "timed out"}})
+      {play, _} = run(play, {:room_fact, {:set, :full_table, false}})
+      {play, retried} = run(play, {:retry_author, "mara"})
+
+      assert {:ask_author, retry_ref, %{count: 2, gives: ^gives}, _arm} =
+               find(retried, :ask_author)
+
+      refute retry_ref == ref
+
+      {play, _} = run(play, {:room_fact, {:set, :full_table, true}})
+
+      stale =
+        {:author_completed, ref,
+         {:ok, %{bookends: ~w(lantern harbour summit ember grove spire), meta: %{}}}}
+
+      assert {:ok, ^play, []} = Play.apply(play, stale, @now)
+      assert phase(play) == :writing
+
+      bookends = ~w(cliff wax)
+      meta = %{model: "retry-author"}
+      answer = %{bookends: bookends, from: ["Mara", "Jacob"], meta: meta}
+      {play, _} = run(play, {:author_completed, retry_ref, {:ok, answer}})
+      assert view(play).bookends == bookends
+      assert view(play).full_table
+      assert view(play, "wren").late?
+
+      {play, bridged} = three_bridges(play, ~w(candle candle candle))
+      {_play, closed} = assayed(play, bridged, 95, written: "page-1")
+      assert {:write_chronicle, %{page: page}} = find(closed, :write_chronicle)
+      assert %{bookends: ^bookends, full_table: false, meta: ^meta} = page
+      assert Enum.map(page.origins, & &1.seat_id) == ["mara", "jacob"]
+    end
+
     test "the first ask is shared, a later failure refuses another, and New Gives restores it" do
       play = failed_write(new())
       assert view(play, "mara").may.retry_author

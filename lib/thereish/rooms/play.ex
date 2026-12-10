@@ -354,8 +354,7 @@ defmodule Thereish.Rooms.Play do
   def apply(%__MODULE__{} = play, {:author_completed, ref, result}, now) do
     case Pacing.author_answered(play.pacing, ref) do
       {:current, pacing} ->
-        {play, effects} =
-          apply_events(%{play | pacing: pacing}, [author_event(play, result)], now)
+        {play, effects} = apply_events(%{play | pacing: pacing}, [author_event(result)], now)
 
         {:ok, play, effects}
 
@@ -569,17 +568,16 @@ defmodule Thereish.Rooms.Play do
     end
   end
 
-  defp author_event(play, {:ok, result}) do
+  defp author_event({:ok, result}) do
     {:page_written,
      %{
        bookends: result.bookends,
        from: result[:from],
-       meta: result.meta,
-       full_table: play.facts.full_table
+       meta: result.meta
      }}
   end
 
-  defp author_event(_play, {:error, reason}), do: {:author_failed, %{reason: reason}}
+  defp author_event({:error, reason}), do: {:author_failed, %{reason: reason}}
 
   # -- Pacing -----------------------------------------------------------------
 
