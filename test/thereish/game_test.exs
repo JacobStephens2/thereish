@@ -2381,20 +2381,8 @@ defmodule Thereish.GameTest do
       state
     end
 
-    defp giving(opts \\ []) do
-      state = Game.init([seat_limit: 2, seats: [seat("Mara"), seat("Jacob")]] ++ opts)
-
-      {:ok, state, _} =
-        Game.apply(state, {:give_committed, %{seat_id: "seat-Mara", give: "lighthouse"}})
-
-      {:ok, state, _} =
-        Game.apply(state, {:give_committed, %{seat_id: "seat-Jacob", give: "candle"}})
-
-      state
-    end
-
     test "the Game copies the Room's rule onto the Page and exposes it" do
-      state = written(giving(full_table: false), ["cliff", "wax"])
+      state = written(writing(full_table: false), ["cliff", "wax"])
 
       assert Game.view(state, "seat-Mara").full_table == false
       assert Game.view(state, "seat-Jacob").full_table == false
@@ -2402,13 +2390,13 @@ defmodule Thereish.GameTest do
     end
 
     test "the positional Author completion uses the default Full table rule" do
-      {:ok, state, []} = Game.apply(giving(), {:page_written, ["cliff", "wax"], %{}})
+      {:ok, state, []} = Game.apply(writing([]), {:page_written, ["cliff", "wax"], %{}})
 
       assert Game.view(state, nil).full_table == true
     end
 
     test "a Page written under one rule keeps it after the Room flips, and the next Page takes the new one" do
-      state = written(giving(), ["cliff", "wax"])
+      state = written(writing([]), ["cliff", "wax"])
       assert Game.view(state, nil).full_table == true
 
       state = Game.set_full_table(state, false)

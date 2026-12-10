@@ -121,7 +121,7 @@ The words — or two-word phrases — an Attempt shows, two or more; each player
 _Avoid_: anchors (the earlier name), clues, prompt (collides with the model-prompt sense), pair, cue
 
 **Full table**:
-The Room's rule, on unless a Room turns it off, that an Attempt has a word per Seat at the least: the count is the Room's Bookends per Give, floored at one per Seat and capped so a large table is not drowned, the Author draws from every Give, and after a miss every Seat's Bridge carries forward. Two Seats therefore open on four words. Off, an Attempt has two Bookends and a miss carries the two Bridges that landed furthest apart. Any device can flip this Room fact, even while the Author is writing. Each Page keeps the value in force when the Author was asked for the Bookends it plays. Try again makes a fresh ask under the current Room fact.
+The Room's rule, on by default, that the Author draws from every Give and a miss carries every Seat's Bridge forward. The opening count is the number of Seats times Bookends per Give, capped for large tables and then raised to at least one Bookend per Seat (ADR-0022). At the shipped settings, two Seats open on four words. With Full table off, the Page opens on two Bookends and a miss carries the two Bridges that landed furthest apart. Any device can flip this Room fact, even while the Author is writing. Each Page keeps the value in force for the ask whose Bookends it plays. Try again makes a fresh ask under the current Room fact.
 _Avoid_: settings page, difficulty, mode, N-bookend rule, "all bridges"
 
 **Bridge**:
@@ -141,7 +141,7 @@ A converged Bridge — the players' Bridges assayed close enough to count as one
 _Avoid_: match, hit, win
 
 **Verdict**:
-What the Assayer says about one Attempt's Bridges, read together: a Closeness, the reasoning behind it, and which two Bridges landed furthest apart (named on every Attempt, and the carry-forward only when the Room is not a Full table). An Attempt the Assayer could not grade has no Verdict, which is a thing the game says out loud rather than a zero it invents.
+What the Assayer says about one Attempt's Bridges, read together. It gives a Closeness, the reasoning behind it, and the two Bridges that landed furthest apart. On a Page played with Full table off, a miss carries that pair forward. An Attempt the Assayer could not grade has no Verdict, which is a thing the game says out loud rather than a zero it invents.
 _Avoid_: result, judgement, ruling (the players rule; the Assayer only grades)
 
 **Split reading**:

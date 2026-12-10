@@ -123,7 +123,8 @@ defmodule Thereish.Game do
   played, kept whole so the Chronicle can have them.
 
   `full_table` is the current Room fact. `author_full_table` holds the rule of
-  the current Author ask until its Bookends become the Page's Document.
+  the current Author ask until its Bookends become the Page's Document or the
+  Gives are reset.
 
   `nudges` are the words this Page's Seats have spent, in the order they
   landed, each with the Attempt it landed on. They belong to the Page rather
@@ -494,17 +495,8 @@ defmodule Thereish.Game do
 
   def apply(%__MODULE__{} = state, {:gives_reset, %{seat_id: seat_id}}) do
     with :ok <- may_reset_gives(state, seat_id) do
-      {:ok,
-       %{
-         state
-         | gives: %{},
-           masks: %{},
-           author_failure: nil,
-           author_full_table: nil,
-           page_seat_ids: nil,
-           author_retries_used: 0,
-           nudges: []
-       }, []}
+      state = reset_page(state, nil)
+      {:ok, %{state | gives: %{}, masks: %{}, page_seat_ids: nil}, []}
     end
   end
 
@@ -663,10 +655,8 @@ defmodule Thereish.Game do
     end
   end
 
-  # What every Page starts over, whether it is being written or the last one
-  # is being put away: its Attempts, its Nudges, its Bookends taps, the
-  # Author's pending rule and failure, and how much of the Try again
-  # allowance its Gives spent.
+  # Reset the Attempts, Nudges, Bookends taps and Author wait when Bookends
+  # land, New Gives clears the ask, or the Page turns.
   defp reset_page(state, page) do
     %{
       state
