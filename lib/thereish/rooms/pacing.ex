@@ -224,10 +224,10 @@ defmodule Thereish.Rooms.Pacing do
       |> record_times(old_game, new_game, {old_phase, new_phase}, now)
 
     cond do
-      old_phase == :assaying and revealed?(new_phase) ->
+      old_phase == :assaying and Game.reveal_phase?(new_phase) ->
         hold(pacing, new_game, now)
 
-      revealed?(old_phase) and not revealed?(new_phase) ->
+      Game.reveal_phase?(old_phase) and not Game.reveal_phase?(new_phase) ->
         {%{pacing | hold: nil, reveal_sequence: nil}, []}
 
       true ->
@@ -433,15 +433,13 @@ defmodule Thereish.Rooms.Pacing do
     %{
       assayer_step: assayer_step(pacing.assay),
       author_step: pacing.author && pacing.author.step,
-      can_advance?: revealed?(Game.phase(game)) and may_advance(pacing, now) == :ok,
+      can_advance?: Game.reveal_phase?(Game.phase(game)) and may_advance(pacing, now) == :ok,
       reveal_sequence: sequence_view(pacing.reveal_sequence, now)
     }
   end
 
   defp assayer_step(%{progress: {:awaiting, %{step: step}}}), do: step
   defp assayer_step(_assay), do: nil
-
-  defp revealed?(phase), do: phase in [:reveal, :closed]
 
   defp sequence_view(nil, _now), do: nil
 

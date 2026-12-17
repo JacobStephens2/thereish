@@ -5228,15 +5228,27 @@ defmodule ThereishWeb.RoomLiveTest do
       end
     end
 
-    test "a shortcut without its reveal token resyncs without proposing", ctx do
+    test "a shortcut refuses missing tokens and resyncs a phone still showing a hidden reading",
+         ctx do
       html = render_click(ctx.mara, "propose_split_overrule", %{})
 
       refute html =~ ~s(data-role="overrule-banner")
       assert html =~ ~s(data-role="propose-split-overrule")
       assert %{overrule: nil, reveal: %{closeness: 20}} = Rooms.snapshot(ctx.slug, nil)
 
-      ctx.mara |> element("[data-role=propose-split-overrule]") |> render_click()
-      assert has_element?(ctx.bram, "[data-role=overrule-pending]", "to 40")
+      # The Room changes before the update reaches this phone.
+      :sys.replace_state(ctx.mara.pid, fn state ->
+        :ok = Phoenix.PubSub.unsubscribe(Thereish.PubSub, Rooms.topic(ctx.slug))
+        state
+      end)
+
+      :ok = Rooms.set_split_readings(ctx.slug, false)
+      assert has_element?(ctx.mara, "[data-role=split-reading]")
+      html = ctx.mara |> element("[data-role=propose-split-overrule]") |> render_click()
+
+      refute html =~ ~s(data-role="split-reading")
+      refute html =~ ~s(data-role="propose-split-overrule")
+      assert %{overrule: nil, reveal: %{closeness: 20}} = Rooms.snapshot(ctx.slug, nil)
     end
 
     test "a Room that turned Split readings off is shown none of it", ctx do

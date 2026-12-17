@@ -758,7 +758,7 @@ defmodule Thereish.Game do
       author_failure: state.author_failure,
       your_bridge: Map.get(bridges(state), viewer),
       attempt: %{number: attempt_number(state), of: attempt_cap()},
-      reveal: reveal(state, phase, viewer),
+      reveal: if(reveal_phase?(phase), do: reveal(state)),
       # What the next attempt will hang between, so the tap that starts it can
       # say so. The carry-forward is the point of a miss; a button that named
       # neither word would hide it.
@@ -1022,6 +1022,10 @@ defmodule Thereish.Game do
     end
   end
 
+  @doc "Whether the current Attempt's reveal is on screen in this phase."
+  @spec reveal_phase?(atom()) :: boolean()
+  def reveal_phase?(phase), do: phase in [:reveal, :closed]
+
   # Both ways a Page ends. A Meld ends it the moment it lands, so that landing it
   # is the last thing that happens rather than one more rung; spending the last
   # attempt ends it too, and that is an ending rather than a failure.
@@ -1042,7 +1046,7 @@ defmodule Thereish.Game do
   # and the two words that landed furthest apart, named inside the same Verdict
   # (ADR-0010). Reasoning is kept in the Chronicle and kept off the screen —
   # except in a Split reading, the one carve-out (ADR-0024).
-  defp reveal(state, phase, _viewer) when phase in [:reveal, :closed] do
+  defp reveal(state) do
     gives = gives_view(state)
     graded = verdict(state) |> verdict_view() |> Map.delete(:reasoning)
 
@@ -1055,8 +1059,6 @@ defmodule Thereish.Game do
       split: split(verdict(state))
     })
   end
-
-  defp reveal(_state, _phase, _viewer), do: nil
 
   defp gives_view(state) do
     Enum.map(page_seats(state), fn seat ->
@@ -1544,7 +1546,7 @@ defmodule Thereish.Game do
   end
 
   defp may_react(state, seat_id) do
-    if phase(state) in [:reveal, :closed] do
+    if reveal_phase?(phase(state)) do
       with :ok <- taken_by_a_seat(state, seat_id), do: playing_page_seat(state, seat_id)
     else
       {:error, :not_revealed}
@@ -1674,10 +1676,10 @@ defmodule Thereish.Game do
 
   # Whether this Page's first reveal has happened: the reveal is on screen now,
   # or an earlier Attempt of this Page already had one.
-  defp first_revealed?(state), do: phase(state) in [:reveal, :closed] or state.played != []
+  defp first_revealed?(state), do: reveal_phase?(phase(state)) or state.played != []
 
   defp verdict_revealed(state) do
-    if phase(state) in [:reveal, :closed] and verdict(state) != nil,
+    if reveal_phase?(phase(state)) and verdict(state) != nil,
       do: :ok,
       else: {:error, :not_revealed}
   end

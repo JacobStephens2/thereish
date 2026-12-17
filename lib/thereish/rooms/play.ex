@@ -501,7 +501,7 @@ defmodule Thereish.Rooms.Play do
   # Attempt numbers start over on every Page. The giving ref distinguishes
   # those Pages and Room restarts without exposing the ref to a screen.
   defp reveal_token(play) do
-    if Game.phase(play.game) in [:reveal, :closed] do
+    if play.game |> Game.phase() |> Game.reveal_phase?() do
       identity =
         :erlang.term_to_binary({Pages.giving(play.pages), Game.attempt_number(play.game)})
 
