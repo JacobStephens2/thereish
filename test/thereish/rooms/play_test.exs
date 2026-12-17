@@ -88,6 +88,10 @@ defmodule Thereish.Rooms.PlayTest do
   defp written(play, opts \\ []) do
     {play, given} = run(play, {:give, "mara", "deep canyon"}, opts)
     {play, opened} = run(play, {:give, "jacob", "echoing wind"}, opts)
+
+    {play, opened} =
+      if opts[:start_page], do: run(play, {:start_page, "mara"}, opts), else: {play, opened}
+
     {:draw_mask, "mara", giving, "deep canyon", _colour} = find(given, :draw_mask)
     {:ask_author, ref, _request, _arm} = find(opened, :ask_author)
     {:start_vamp, page_ref, _gives} = find(opened, :start_vamp)
@@ -126,10 +130,20 @@ defmodule Thereish.Rooms.PlayTest do
 
   # The Verdict lands during the Beat and is applied when the Beat ends.
   defp assayed(play, bridged, closeness, opts) do
+    assay_during_beat(play, bridged, verdict(closeness), opts)
+  end
+
+  defp assay_during_beat(play, bridged, result, opts) do
     {:timer, :beat, token, _ms} = find(bridged, :timer)
-    {play, heard} = run(play, assay_reply(bridged, verdict(closeness)), opts)
+    {play, heard} = run(play, assay_reply(bridged, result), opts)
     {play, beat} = run(play, {:pacing, :beat, token}, opts)
     {play, heard ++ beat}
+  end
+
+  defp split_assayed(play, bridged, forward \\ 78) do
+    {:ok, grade} = verdict(round((forward + 31) / 2))
+    meta = %{forward: forward, reverse: 31, spread: forward - 31, reasoning_reverse: "Apart."}
+    assay_during_beat(play, bridged, {:ok, %{grade | meta: meta}}, [])
   end
 
   # Both Gives in, the Author asked, and that ask failed.
@@ -1228,20 +1242,121 @@ defmodule Thereish.Rooms.PlayTest do
     end
   end
 
+  describe "the Split reading shortcut" do
+    test "the Room projects the reading for all screens and offers the token to playing Seats" do
+      {play, _page_ref, _giving} = written(new(room: %{seat_limit: 3}), start_page: true)
+      {play, _} = run(play, {:seat_joined, "ada", "Ada"})
+      {play, bridged} = bridges(play, "cairn", "cairo")
+      {play, _} = split_assayed(play, bridged)
+
+      assert %{
+               split_readings: true,
+               reveal: %{split: split, split_overrule_token: token},
+               may: %{propose_split_overrule: true}
+             } = view(play, "mara", "phone")
+
+      assert %{forward: 78, reverse: 31, reasoning: "r", reasoning_reverse: "Apart."} = split
+      assert token =~ ~r/^[A-Za-z0-9_-]+$/
+      assert view(play, "jacob", "quiet-phone").reveal.split_overrule_token == token
+
+      for viewer <- [nil, "ada"] do
+        assert %{
+                 reveal: %{split: ^split, split_overrule_token: nil},
+                 may: %{propose_split_overrule: false}
+               } = view(play, viewer)
+      end
+
+      {hidden, _} = run(play, {:room_fact, {:set, :split_readings, false}})
+
+      assert %{
+               split_readings: false,
+               reveal: %{split: nil, split_overrule_token: nil, closeness: 55},
+               may: %{propose_split_overrule: false, propose_overrule: true}
+             } = view(hidden, "mara")
+
+      assert {:error, :split_readings_disabled} =
+               Play.apply(hidden, {:propose_split_overrule, "mara", token}, @now)
+
+      {shown, _} = run(hidden, {:room_fact, {:set, :split_readings, true}})
+      assert view(shown, "mara").reveal.split_overrule_token == token
+    end
+
+    test "only the token for this Page and Attempt can start an Overrule" do
+      {play, _page_ref, _giving} = written(new())
+      {play, bridged} = bridges(play, "cairn", "cairo")
+      {play, _} = split_assayed(play, bridged)
+      first_token = view(play, "mara").reveal.split_overrule_token
+
+      for token <- [nil, "invalid", %{"value" => first_token}] do
+        assert {:error, :stale_reveal_token} =
+                 Play.apply(play, {:propose_split_overrule, "mara", token}, @now)
+      end
+
+      {play, _} = run(play, {:next_attempt, "mara"})
+      {play, bridged} = bridges(play, "harbour", "lantern")
+      {play, _} = split_assayed(play, bridged, 95)
+
+      assert {:error, :stale_reveal_token} =
+               Play.apply(play, {:propose_split_overrule, "mara", first_token}, @now)
+
+      assert %{reveal: %{closeness: 63, split_overrule_token: second_token}, overrule: nil} =
+               view(play, "mara")
+
+      {play, effects} = run(play, {:propose_split_overrule, "mara", second_token})
+      assert effects == [:broadcast]
+      assert %{reveal: %{closeness: 63}, overrule: %{closeness: 95}} = view(play, "mara")
+      refute view(play, "jacob").may.propose_split_overrule
+      assert view(play, "jacob").reveal.split_overrule_token == nil
+
+      {play, _} = run(play, {:room_fact, {:set, :split_readings, false}})
+      {play, effects} = run(play, {:agree_overrule, "jacob"}, written: "page-1")
+
+      assert {:record_overrule, %{machine_closeness: 63, couple_closeness: 95}} =
+               find(effects, :record_overrule)
+
+      assert {:write_chronicle, %{attempts: [_, %{number: 2, closeness: 95}]}} =
+               find(effects, :write_chronicle)
+
+      {play, _} = run(play, {:next_page, "mara", @members})
+      {play, _} = run(play, {:room_fact, {:set, :split_readings, true}})
+      {play, _page_ref, _giving} = written(play)
+      {play, bridged} = bridges(play, "cairn", "cairo")
+      {play, _} = split_assayed(play, bridged)
+
+      assert {:error, :stale_reveal_token} =
+               Play.apply(play, {:propose_split_overrule, "mara", first_token}, @now)
+
+      assert %{attempt: %{number: 1}, reveal: %{closeness: 55}, overrule: nil} =
+               view(play, "mara")
+
+      assert view(play, "mara").may.propose_split_overrule
+    end
+  end
+
   describe "the reveal hold" do
     test "every device and a reconnect see the same retained performance" do
       durations =
         Map.put(%{@durations | hold: 1}, :sequence, stagger: 260, cap: 1_400, settle: 900)
 
-      {play, _page_ref, _giving} = written(new(durations: durations))
+      {play, _page_ref, _giving} =
+        written(new(durations: durations, room: %{split_readings: false}))
+
       {play, bridged} = bridges(play, "cairn", "cairo")
-      {play, effects} = assayed(play, bridged, 83, [])
-      assert {:timer, :hold, token, 1_420} = find(effects, :timer)
+      {play, effects} = split_assayed(play, bridged)
+      assert {:timer, :hold, token, 1_840} = find(effects, :timer)
       sequence = view(play, "mara", "phone").reveal_sequence
+      assert view(play, "mara", "phone").reveal.split == nil
+
+      assert for(step <- sequence.steps, step.role in [:split_mark, :split_text], do: step.role) ==
+               [:split_mark, :split_mark, :split_text]
+
       assert view(play, nil, "stage").reveal_sequence == sequence
       assert view(play, "jacob", "quiet-phone").reveal_sequence == sequence
 
       {play, _} = run(play, {:react, "mara", :ooh})
+      {play, _} = run(play, {:room_fact, {:set, :split_readings, true}})
+      assert view(play, "mara").reveal.split
+      assert view(play).reveal_sequence == sequence
       {play, _} = run(play, {:room_fact, {:set, :split_readings, false}})
       assert view(play).reveal_sequence == sequence
 
@@ -1251,11 +1366,11 @@ defmodule Thereish.Rooms.PlayTest do
       assert resumed.reveal_sequence == %{sequence | elapsed: 750}
 
       assert {:error, :reveal_held} =
-               Play.apply(play, {:next_attempt, "mara"}, %{@now | ms: 1_419})
+               Play.apply(play, {:next_attempt, "mara"}, %{@now | ms: 1_839})
 
-      {:ok, play, [:broadcast]} = Play.apply(play, {:pacing, :hold, token}, %{@now | ms: 1_420})
+      {:ok, play, [:broadcast]} = Play.apply(play, {:pacing, :hold, token}, %{@now | ms: 1_840})
       assert view(play).reveal_sequence.id == sequence.id
-      assert {:ok, play, _} = Play.apply(play, {:next_attempt, "mara"}, %{@now | ms: 1_420})
+      assert {:ok, play, _} = Play.apply(play, {:next_attempt, "mara"}, %{@now | ms: 1_840})
       assert view(play).reveal_sequence == nil
     end
 

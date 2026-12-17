@@ -178,14 +178,9 @@ defmodule ThereishWeb.RoomLive do
     {:noreply, resync(socket)}
   end
 
-  # The one tap a Split reading earns: the same proposal, at the kinder of the
-  # two numbers the table has just been shown. The vote is unchanged — everyone
-  # still has to agree — only the number no longer has to be typed.
-  def handle_event("propose_split_overrule", _params, socket) do
-    if split = split_shown(socket.assigns.room) do
-      Rooms.propose_overrule(socket.assigns.slug, socket.assigns.seat.id,
-        closeness: split.generous
-      )
+  def handle_event("propose_split_overrule", params, socket) do
+    if seat = socket.assigns.seat do
+      Rooms.propose_split_overrule(socket.assigns.slug, seat.id, params["reveal-token"])
     end
 
     {:noreply, resync(socket)}
@@ -643,12 +638,13 @@ defmodule ThereishWeb.RoomLive do
           Overrule the Assayer
         </.button>
         <.button
-          :if={may?(@room, :propose_split_overrule) && split_shown(@room)}
+          :if={may?(@room, :propose_split_overrule)}
           phx-click="propose_split_overrule"
+          phx-value-reveal-token={@room.reveal.split_overrule_token}
           data-role="propose-split-overrule"
           variant="primary"
         >
-          Believe the generous reading ({split_shown(@room).generous})
+          Believe the generous reading ({@room.reveal.split.generous})
         </.button>
       </div>
 

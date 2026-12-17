@@ -13,8 +13,9 @@ defmodule Thereish.Rooms.Play do
 
   Refusals answer `{:error, reason}` and change nothing: the Game's reasons,
   `:reveal_held` from Pacing, `:refused` from Occupancy and
-  `:bad_music_setting` from Facts. A result that arrives late or stale is not
-  a refusal: it answers `{:ok, play, []}`.
+  `:bad_music_setting` from Facts. The Split reading shortcut may also be
+  refused with `:split_readings_disabled` or `:stale_reveal_token`. Results
+  that arrive late or stale answer `{:ok, play, []}`.
 
   ## The orderings
 
@@ -136,6 +137,7 @@ defmodule Thereish.Rooms.Play do
           | {:next_attempt, seat_id()}
           | {:next_page, seat_id(), [Repertoire.member()]}
           | {:propose_overrule, seat_id(), keyword() | map()}
+          | {:propose_split_overrule, seat_id(), term()}
           | {:agree_overrule, seat_id()}
           | {:decline_overrule, seat_id()}
           | {:record_fairness_tap, seat_id(), String.t()}
@@ -269,6 +271,17 @@ defmodule Thereish.Rooms.Play do
 
   def apply(%__MODULE__{} = play, {:propose_overrule, seat_id, opts}, now),
     do: move(play, {:overrule_proposed, opts |> Map.new() |> Map.put(:seat_id, seat_id)}, now)
+
+  def apply(%__MODULE__{facts: %{split_readings: false}}, {:propose_split_overrule, _, _}, _now),
+    do: {:error, :split_readings_disabled}
+
+  def apply(%__MODULE__{} = play, {:propose_split_overrule, seat_id, token}, now) do
+    if is_binary(token) and token == reveal_token(play) do
+      move(play, {:split_overrule_proposed, %{seat_id: seat_id}}, now)
+    else
+      {:error, :stale_reveal_token}
+    end
+  end
 
   def apply(%__MODULE__{} = play, {:agree_overrule, seat_id}, now),
     do: move(play, {:overrule_agreed, %{seat_id: seat_id}}, now)
@@ -468,6 +481,32 @@ defmodule Thereish.Rooms.Play do
     |> Map.merge(Facts.view(play.facts, device_token))
     |> Map.merge(Occupancy.view(play.occupancy, table(play)))
     |> Map.put(:has_chronicle?, chronicle?)
+    |> project_split(play)
+  end
+
+  defp project_split(%{reveal: nil} = view, _play), do: view
+
+  defp project_split(%{reveal: reveal, may: may} = view, play) do
+    split = if play.facts.split_readings, do: reveal.split
+    offered? = split != nil and may.propose_split_overrule
+    token = if offered?, do: reveal_token(play)
+
+    %{
+      view
+      | reveal: Map.merge(reveal, %{split: split, split_overrule_token: token}),
+        may: %{may | propose_split_overrule: offered?}
+    }
+  end
+
+  # Attempt numbers start over on every Page. The giving ref distinguishes
+  # those Pages and Room restarts without exposing the ref to a screen.
+  defp reveal_token(play) do
+    if play.game |> Game.phase() |> Game.reveal_phase?() do
+      identity =
+        :erlang.term_to_binary({Pages.giving(play.pages), Game.attempt_number(play.game)})
+
+      :crypto.hash(:sha256, identity) |> Base.url_encode64(padding: false)
+    end
   end
 
   @doc "Voice's clip of `kind` for `attempt`, which must be the Attempt in play."

@@ -198,6 +198,7 @@ defmodule Thereish.Game do
                required(:seat_id) => String.t(),
                optional(:closeness) => integer()
              }}
+          | {:split_overrule_proposed, %{seat_id: String.t()}}
           | {:overrule_agreed, %{seat_id: String.t()}}
           | {:overrule_declined, %{seat_id: String.t()}}
           | {:fairness_tapped,
@@ -581,6 +582,12 @@ defmodule Thereish.Game do
     end
   end
 
+  def apply(%__MODULE__{} = state, {:split_overrule_proposed, %{seat_id: seat_id}}) do
+    with {:ok, split} <- split_for_overrule(state, seat_id) do
+      resolve_overrule(state, Overrule.propose(seat_id, split.generous))
+    end
+  end
+
   def apply(%__MODULE__{} = state, {:overrule_agreed, %{seat_id: seat_id}}) do
     with :ok <- may_vote_overrule(state, seat_id) do
       resolve_overrule(state, Overrule.agree(overrule(state), seat_id))
@@ -751,7 +758,7 @@ defmodule Thereish.Game do
       author_failure: state.author_failure,
       your_bridge: Map.get(bridges(state), viewer),
       attempt: %{number: attempt_number(state), of: attempt_cap()},
-      reveal: reveal(state, phase, viewer),
+      reveal: if(reveal_phase?(phase), do: reveal(state)),
       # What the next attempt will hang between, so the tap that starts it can
       # say so. The carry-forward is the point of a miss; a button that named
       # neither word would hide it.
@@ -1015,6 +1022,10 @@ defmodule Thereish.Game do
     end
   end
 
+  @doc "Whether the current Attempt's reveal is on screen in this phase."
+  @spec reveal_phase?(atom()) :: boolean()
+  def reveal_phase?(phase), do: phase in [:reveal, :closed]
+
   # Both ways a Page ends. A Meld ends it the moment it lands, so that landing it
   # is the last thing that happens rather than one more rung; spending the last
   # attempt ends it too, and that is an ending rather than a failure.
@@ -1035,7 +1046,7 @@ defmodule Thereish.Game do
   # and the two words that landed furthest apart, named inside the same Verdict
   # (ADR-0010). Reasoning is kept in the Chronicle and kept off the screen —
   # except in a Split reading, the one carve-out (ADR-0024).
-  defp reveal(state, phase, _viewer) when phase in [:reveal, :closed] do
+  defp reveal(state) do
     gives = gives_view(state)
     graded = verdict(state) |> verdict_view() |> Map.delete(:reasoning)
 
@@ -1048,8 +1059,6 @@ defmodule Thereish.Game do
       split: split(verdict(state))
     })
   end
-
-  defp reveal(_state, _phase, _viewer), do: nil
 
   defp gives_view(state) do
     Enum.map(page_seats(state), fn seat ->
@@ -1468,7 +1477,7 @@ defmodule Thereish.Game do
       call: may_call(state, viewer) == :ok,
       react: may_react(state, viewer) == :ok,
       propose_overrule: may_propose_overrule(state, viewer) == :ok,
-      propose_split_overrule: may_propose_split_overrule(state, viewer) == :ok,
+      propose_split_overrule: match?({:ok, _}, split_for_overrule(state, viewer)),
       vote_overrule: may_vote_overrule(state, viewer) == :ok,
       tap_fairness: may_tap_fairness(state, viewer) == :ok,
       advance: may_advance(state, viewer) == :ok,
@@ -1537,7 +1546,7 @@ defmodule Thereish.Game do
   end
 
   defp may_react(state, seat_id) do
-    if phase(state) in [:reveal, :closed] do
+    if reveal_phase?(phase(state)) do
       with :ok <- taken_by_a_seat(state, seat_id), do: playing_page_seat(state, seat_id)
     else
       {:error, :not_revealed}
@@ -1556,13 +1565,12 @@ defmodule Thereish.Game do
     end
   end
 
-  # The one-tap Overrule a Split reading makes reachable: the same proposal as
-  # any other, at a number the table has already been shown. No new event and no
-  # weaker vote — only a reason to reach for the authority the players have had
-  # all along, which until now meant typing a number nobody had been given.
-  defp may_propose_split_overrule(state, seat_id) do
+  defp split_for_overrule(state, seat_id) do
     with :ok <- may_propose_overrule(state, seat_id) do
-      if split(verdict(state)), do: :ok, else: {:error, :no_split_reading}
+      case split(verdict(state)) do
+        nil -> {:error, :no_split_reading}
+        reading -> {:ok, reading}
+      end
     end
   end
 
@@ -1668,10 +1676,10 @@ defmodule Thereish.Game do
 
   # Whether this Page's first reveal has happened: the reveal is on screen now,
   # or an earlier Attempt of this Page already had one.
-  defp first_revealed?(state), do: phase(state) in [:reveal, :closed] or state.played != []
+  defp first_revealed?(state), do: reveal_phase?(phase(state)) or state.played != []
 
   defp verdict_revealed(state) do
-    if phase(state) in [:reveal, :closed] and verdict(state) != nil,
+    if reveal_phase?(phase(state)) and verdict(state) != nil,
       do: :ok,
       else: {:error, :not_revealed}
   end

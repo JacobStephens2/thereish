@@ -3176,10 +3176,9 @@ defmodule Thereish.GameTest do
 
     test "believing the generous reading proposes that number, and the vote is unchanged" do
       split = split_revealed(@split)
-      generous = Game.view(split, "seat-Mara").reveal.split.generous
 
-      {:ok, proposed, []} =
-        Game.apply(split, {:overrule_proposed, %{seat_id: "seat-Mara", closeness: generous}})
+      assert {:ok, proposed, []} =
+               Game.apply(split, {:split_overrule_proposed, %{seat_id: "seat-Mara"}})
 
       assert Game.view(proposed, "seat-Mara").overrule.closeness == 78
       # One Seat's tap is still not the table's ruling.
@@ -3288,6 +3287,12 @@ defmodule Thereish.GameTest do
       {:ok, assaying, effects} = commit(one_bridge, "Jacob", "harbour")
       reveal = grade(assaying, effects, 41)
 
+      {:ok, split, _} =
+        Game.apply(assaying, {
+          :verdict_received,
+          %{closeness: 55, reasoning: "Two lights.", furthest: ["coast", "harbour"], meta: @split}
+        })
+
       {:ok, ungraded, _} = Game.apply(assaying, {:verdict_unavailable, %{}})
 
       {:ok, proposed, []} =
@@ -3316,6 +3321,7 @@ defmodule Thereish.GameTest do
         one_bridge: one_bridge,
         assaying: assaying,
         reveal: reveal,
+        split: split,
         ungraded: ungraded,
         proposed: proposed,
         overruled: overruled,
@@ -3350,12 +3356,8 @@ defmodule Thereish.GameTest do
     defp valid_events(:propose_overrule, seat_id),
       do: [{:overrule_proposed, %{seat_id: seat_id}}]
 
-    # The one-tap Overrule has no event of its own to be valid or invalid: it is
-    # `{:overrule_proposed, …}` at a number the table has already been shown, so
-    # what `apply/2` accepts is `propose_overrule`'s answer and is asserted
-    # there. What this `may` adds is whether there is a reading to believe, which
-    # the Split reading's own describe block asserts.
-    defp valid_events(:propose_split_overrule, _seat_id), do: []
+    defp valid_events(:propose_split_overrule, seat_id),
+      do: [{:split_overrule_proposed, %{seat_id: seat_id}}]
 
     defp valid_events(:vote_overrule, seat_id),
       do: [

@@ -1568,15 +1568,13 @@ defmodule ThereishWeb.RoomComponentsTest do
       generous: 78
     }
 
-    defp split_room(overrides \\ %{}) do
-      revealed_room(
-        Map.merge(%{reveal: Map.put(revealed_room().reveal, :split, @split)}, overrides)
-      )
+    defp split_room(split) do
+      revealed_room(%{reveal: Map.put(revealed_room().reveal, :split, split)})
     end
 
     test "both readings are drawn on the Rail and written under it, on every screen" do
       for mode <- [:phone, :stage, :quiet] do
-        html = render_component(&reveal/1, room: split_room(), mode: mode)
+        html = render_component(&reveal/1, room: split_room(@split), mode: mode)
 
         assert html =~ ~s(data-role="split-reading"), "#{mode}"
         assert html =~ "graded this twice"
@@ -1591,19 +1589,13 @@ defmodule ThereishWeb.RoomComponentsTest do
       end
     end
 
-    test "a Room that turned Split readings off is shown neither pins nor sentences" do
-      html = render_component(&reveal/1, room: split_room(%{split_readings: false}), mode: :phone)
+    test "a reveal without a projected Split reading shows neither pins nor sentences" do
+      for mode <- [:phone, :stage, :quiet] do
+        html = render_component(&reveal/1, room: split_room(nil), mode: mode)
 
-      refute html =~ ~s(data-role="split-reading")
-      refute html =~ ~s(data-role="rail-mark")
-      refute html =~ @split.reasoning
-    end
-
-    test "a reveal the Assayer agreed with itself about shows nothing of either" do
-      html = render_component(&reveal/1, room: revealed_room(), mode: :phone)
-
-      refute html =~ ~s(data-role="split-reading")
-      refute html =~ ~s(data-role="rail-mark")
+        refute html =~ ~s(data-role="split-reading"), "#{mode}"
+        refute html =~ ~s(data-role="rail-mark")
+      end
     end
 
     test "the Assayer's reasoning stays off every other reveal" do

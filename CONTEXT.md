@@ -145,7 +145,7 @@ What the Assayer says about one Attempt's Bridges, read together. It gives a Clo
 _Avoid_: result, judgement, ruling (the players rule; the Assayer only grades)
 
 **Split reading**:
-When the Assayer's two orderings of the same Bridges disagree far enough to say so out loud. The grade is still the mean; the two readings are shown, in writing and never spoken, so the table can settle it with an Overrule (ADR-0024).
+When the Assayer's two orderings of the same Bridges differ by enough to show both. The Verdict's Closeness is their mean. The Split readings Room fact governs whether the two readings are shown, and they appear only in writing. “Believe the generous reading” proposes an Overrule for the reveal the Seat saw (ADR-0024).
 _Avoid_: second opinion, disagreement, error, tie-break
 
 **Quip**:
