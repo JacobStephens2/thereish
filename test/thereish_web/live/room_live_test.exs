@@ -10,9 +10,11 @@ defmodule ThereishWeb.RoomLiveTest do
   import Thereish.RoomFixtures
   import Phoenix.LiveViewTest
 
+  alias Thereish.Chronicle
   alias Thereish.Chronicle.Document
   alias Thereish.ExperimentFixtures
   alias Thereish.Rooms
+  alias Thereish.Steward
 
   defp join(view, name),
     do: view |> form("form[phx-submit=join]", %{"name" => name}) |> render_submit()
@@ -5182,32 +5184,59 @@ defmodule ThereishWeb.RoomLiveTest do
     end
 
     test "the two readings are drawn and written, and the generous one is one tap", ctx do
-      assert has_element?(ctx.mara, "[data-role=split-reading]")
-      assert has_element?(ctx.mara, "[data-role=split-headline]", "graded this twice")
-      assert has_element?(ctx.mara, "[data-role=rail-mark]")
-      assert has_element?(ctx.mara, "[data-role=propose-split-overrule]", "40")
+      assert has_element?(ctx.mara, "[data-role=reveal][data-mode=phone]")
+      {:ok, stage, _} = live(build_conn(), ~p"/r/#{ctx.slug}/stage")
+      eventually(fn -> has_element?(ctx.mara, "[data-role=reveal][data-mode=quiet]") end)
 
+      for screen <- [ctx.mara, ctx.bram, stage] do
+        assert has_element?(screen, "[data-role=split-headline]", "graded this twice — 0, and 40")
+        assert has_element?(screen, "[data-role=split-forward]")
+        assert has_element?(screen, "[data-role=split-reverse]")
+        assert has_element?(screen, "[data-role=rail-mark]", "0")
+        assert has_element?(screen, "[data-role=rail-mark]", "40")
+      end
+
+      refute has_element?(stage, "[data-role=propose-split-overrule]")
+      assert has_element?(ctx.mara, "[data-role=propose-split-overrule]", "40")
       ctx.mara |> element("[data-role=propose-split-overrule]") |> render_click()
 
       # The same proposal as any other, at the number the table was shown, and
       # every Seat still has to agree to it.
       assert has_element?(ctx.bram, "[data-role=overrule-pending]", "to 40")
       assert has_element?(ctx.bram, "[data-role=agree-overrule]")
-      assert Rooms.snapshot(ctx.slug, nil).reveal.closeness == 20
+      assert %{bookends: bookends, reveal: %{closeness: 20}} = Rooms.snapshot(ctx.slug, nil)
+      request = %{bookends: bookends, bridges: ["cairn", "beacon"]}
+      assert {:ok, %{closeness: 20, meta: %{precedent_hit: true}}} = Steward.assay(request)
 
       ctx.bram |> element("[data-role=agree-overrule]") |> render_click()
 
       assert Rooms.snapshot(ctx.slug, nil).reveal.closeness == 40
+      assert {:ok, %{closeness: 40, meta: %{precedent_hit: true}}} = Steward.assay(request)
+
+      assert [%{machine_closeness: 20, couple_closeness: 40}] =
+               Chronicle.overrules(Rooms.get_room(ctx.slug).id)
     end
 
     test "a declined proposal says who declined instead of disappearing", ctx do
       ctx.mara |> element("[data-role=propose-split-overrule]") |> render_click()
+      :ok = Rooms.set_split_readings(ctx.slug, false)
       ctx.bram |> element("[data-role=decline-overrule]") |> render_click()
 
       for phone <- [ctx.mara, ctx.bram] do
         assert has_element?(phone, "[data-role=overrule-declined]", "Bram")
         refute has_element?(phone, "[data-role=overrule-banner]")
       end
+    end
+
+    test "a shortcut without its reveal token resyncs without proposing", ctx do
+      html = render_click(ctx.mara, "propose_split_overrule", %{})
+
+      refute html =~ ~s(data-role="overrule-banner")
+      assert html =~ ~s(data-role="propose-split-overrule")
+      assert %{overrule: nil, reveal: %{closeness: 20}} = Rooms.snapshot(ctx.slug, nil)
+
+      ctx.mara |> element("[data-role=propose-split-overrule]") |> render_click()
+      assert has_element?(ctx.bram, "[data-role=overrule-pending]", "to 40")
     end
 
     test "a Room that turned Split readings off is shown none of it", ctx do

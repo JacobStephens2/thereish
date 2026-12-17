@@ -198,6 +198,7 @@ defmodule Thereish.Game do
                required(:seat_id) => String.t(),
                optional(:closeness) => integer()
              }}
+          | {:split_overrule_proposed, %{seat_id: String.t()}}
           | {:overrule_agreed, %{seat_id: String.t()}}
           | {:overrule_declined, %{seat_id: String.t()}}
           | {:fairness_tapped,
@@ -578,6 +579,12 @@ defmodule Thereish.Game do
   def apply(%__MODULE__{} = state, {:overrule_proposed, %{seat_id: seat_id} = attrs}) do
     with :ok <- may_propose_overrule(state, seat_id) do
       resolve_overrule(state, Overrule.propose(seat_id, Map.get(attrs, :closeness)))
+    end
+  end
+
+  def apply(%__MODULE__{} = state, {:split_overrule_proposed, %{seat_id: seat_id}}) do
+    with {:ok, split} <- split_for_overrule(state, seat_id) do
+      resolve_overrule(state, Overrule.propose(seat_id, split.generous))
     end
   end
 
@@ -1468,7 +1475,7 @@ defmodule Thereish.Game do
       call: may_call(state, viewer) == :ok,
       react: may_react(state, viewer) == :ok,
       propose_overrule: may_propose_overrule(state, viewer) == :ok,
-      propose_split_overrule: may_propose_split_overrule(state, viewer) == :ok,
+      propose_split_overrule: match?({:ok, _}, split_for_overrule(state, viewer)),
       vote_overrule: may_vote_overrule(state, viewer) == :ok,
       tap_fairness: may_tap_fairness(state, viewer) == :ok,
       advance: may_advance(state, viewer) == :ok,
@@ -1556,13 +1563,12 @@ defmodule Thereish.Game do
     end
   end
 
-  # The one-tap Overrule a Split reading makes reachable: the same proposal as
-  # any other, at a number the table has already been shown. No new event and no
-  # weaker vote — only a reason to reach for the authority the players have had
-  # all along, which until now meant typing a number nobody had been given.
-  defp may_propose_split_overrule(state, seat_id) do
+  defp split_for_overrule(state, seat_id) do
     with :ok <- may_propose_overrule(state, seat_id) do
-      if split(verdict(state)), do: :ok, else: {:error, :no_split_reading}
+      case split(verdict(state)) do
+        nil -> {:error, :no_split_reading}
+        reading -> {:ok, reading}
+      end
     end
   end
 

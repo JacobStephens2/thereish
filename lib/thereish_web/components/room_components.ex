@@ -640,7 +640,7 @@ defmodule ThereishWeb.RoomComponents do
     end
   end
 
-  attr :room, :map, required: true
+  attr :split, :map, required: true
   attr :mode, :atom, default: :phone
 
   @doc """
@@ -658,8 +658,6 @@ defmodule ThereishWeb.RoomComponents do
   Room that has turned Split readings off.
   """
   def split_reading(assigns) do
-    assigns = assign(assigns, :split, split_shown(assigns.room))
-
     ~H"""
     <div
       :if={@split}
@@ -695,27 +693,13 @@ defmodule ThereishWeb.RoomComponents do
     """
   end
 
-  @doc """
-  The Split reading this Room is showing, or nil.
-
-  Both have to be there: the Verdict's two readings and the Room's own fact.
-  The Game is ignorant of Room facts and stays that way, so the two are put
-  together here, where the Rail's ghost pins and the one-tap Overrule read the
-  same answer.
-  """
-  @spec split_shown(map()) :: map() | nil
-  def split_shown(room) do
-    if Map.get(room, :split_readings, true) != false, do: (room[:reveal] || %{})[:split]
-  end
-
   # The two readings as ghost pins, drawn on the same scale as the grade so the
   # disagreement is a distance rather than a claim. Labelled with their own
   # numbers, because what the pin says is where it is.
-  defp split_marks(room) do
-    case split_shown(room) do
-      nil -> []
-      split -> for n <- [split.forward, split.reverse], do: %{closeness: n, label: to_string(n)}
-    end
+  defp split_marks(nil), do: []
+
+  defp split_marks(%{forward: forward, reverse: reverse}) do
+    for n <- [forward, reverse], do: %{closeness: n, label: to_string(n)}
   end
 
   attr :room, :map, required: true
@@ -760,7 +744,7 @@ defmodule ThereishWeb.RoomComponents do
           closeness: @room.reveal.closeness,
           band: @room.reveal.band,
           overruled: @room.reveal[:overruled?],
-          split: split_shown(@room) != nil
+          split: @room.reveal[:split] != nil
         })
       }
       class={[
@@ -857,10 +841,10 @@ defmodule ThereishWeb.RoomComponents do
         melded?={@room.reveal[:melded?] == true}
         gap={@room.reveal[:gap]}
         calls={coloured_calls(@room, @room.reveal[:calls])}
-        marks={split_marks(@room)}
+        marks={split_marks(@room.reveal[:split])}
       />
 
-      <.split_reading room={@room} mode={@mode} />
+      <.split_reading split={@room.reveal[:split]} mode={@mode} />
 
       <p
         :if={@mode == :quiet}

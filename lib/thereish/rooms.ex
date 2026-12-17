@@ -358,6 +358,12 @@ defmodule Thereish.Rooms do
   def propose_overrule(slug, seat_id, opts \\ []),
     do: call(slug, {:propose_overrule, seat_id, opts})
 
+  @doc "Proposes the generous Closeness from the visible Split reading named by the token."
+  @spec propose_split_overrule(String.t(), String.t(), term()) ::
+          :ok | {:error, :split_readings_disabled | :stale_reveal_token | Thereish.Game.error()}
+  def propose_split_overrule(slug, seat_id, token),
+    do: call(slug, {:propose_split_overrule, seat_id, token})
+
   @doc """
   Agrees to a pending overrule proposal from one Seat.
   """
