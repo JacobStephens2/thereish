@@ -578,8 +578,16 @@ defmodule Thereish.Steward.AuthorTest do
     end
 
     test "Astra fails closed without its own key and Flash keeps the Author's Gemini key" do
+      # The shipped job names api_key: nil. An absent key would be filled by the
+      # Author's Gemini key. Boot may already have applied OPENAI_API_KEY, so
+      # the no-key case is this job's api_key forced back to nil.
+      base = Config.Reader.read!("config/config.exs", env: :test)
+      shipped = base[:thereish][:steward][:roles][:author][:jobs][:astra]
+      assert Keyword.fetch!(shipped, :api_key) == nil
+
       gemini = "gemini-key-for-the-author"
       configure_author(api_key: gemini)
+      put_author_job(:astra, api_key: nil)
 
       assert Steward.role(:author).api_key == gemini
       assert Steward.role(:author, :flash).api_key == gemini
@@ -640,5 +648,16 @@ defmodule Thereish.Steward.AuthorTest do
     steward = Application.fetch_env!(:thereish, :steward)
     roles = Keyword.update!(steward[:roles], :author, &Keyword.merge(&1, updates))
     Application.put_env(:thereish, :steward, Keyword.put(steward, :roles, roles))
+  end
+
+  defp put_author_job(job, updates) do
+    steward = Application.fetch_env!(:thereish, :steward)
+
+    updated =
+      update_in(steward, [:roles, :author, :jobs, job], fn settings ->
+        Keyword.merge(settings, updates)
+      end)
+
+    Application.put_env(:thereish, :steward, updated)
   end
 end
