@@ -534,7 +534,17 @@ defmodule Thereish.Steward.AuthorTest do
       assert flash_res.meta.arm == :flash
       assert flash_res.meta.model == "gemini-3.8-flash"
 
+      steward = Application.fetch_env!(:thereish, :steward)
+
+      Application.put_env(
+        :thereish,
+        :steward,
+        put_in(steward, [:roles, :author, :jobs, :astra, :api_key], "openai-key-for-astra")
+      )
+
       Req.Test.stub(Thereish.Steward.OpenAI, fn conn ->
+        assert Plug.Conn.get_req_header(conn, "authorization") == ["Bearer openai-key-for-astra"]
+
         response_body = %{
           "object" => "chat.completion",
           "created" => 1_756_000_000,
@@ -566,7 +576,65 @@ defmodule Thereish.Steward.AuthorTest do
       assert astra_res.meta.model == "gpt-6-astra"
       assert astra_res.bookends == ["beacon", "haven"]
     end
+
+    test "Astra fails closed without its own key and Flash keeps the Author's Gemini key" do
+      gemini = "gemini-key-for-the-author"
+      configure_author(api_key: gemini)
+
+      assert Steward.role(:author).api_key == gemini
+      assert Steward.role(:author, :flash).api_key == gemini
+      assert Steward.role(:author, :astra).api_key == nil
+
+      Req.Test.stub(Thereish.Steward.OpenAI, fn _conn ->
+        flunk("Astra must not call a provider without its own key")
+      end)
+
+      Req.Test.stub(Thereish.Steward.Gemini, fn _conn ->
+        flunk("Astra must not call a provider without its own key")
+      end)
+
+      gives = [%{seat_id: "s1", name: "Ada", text: "a lighthouse on a cliff"}]
+
+      assert {:error, :no_api_key} = Steward.author(%{gives: gives}, job: :astra)
+    end
   end
+
+  describe "the Author's keys in runtime configuration" do
+    test "GEMINI_API_KEY stays on the Author and OPENAI_API_KEY is applied only to Astra" do
+      previous = %{
+        "GEMINI_API_KEY" => System.get_env("GEMINI_API_KEY"),
+        "OPENAI_API_KEY" => System.get_env("OPENAI_API_KEY")
+      }
+
+      on_exit(fn ->
+        restore_env("GEMINI_API_KEY", previous["GEMINI_API_KEY"])
+        restore_env("OPENAI_API_KEY", previous["OPENAI_API_KEY"])
+      end)
+
+      System.put_env("GEMINI_API_KEY", "gemini-runtime-key")
+      System.delete_env("OPENAI_API_KEY")
+
+      author = author_from_runtime()
+      assert author[:api_key] == "gemini-runtime-key"
+      refute author[:jobs][:astra][:api_key]
+      refute author[:jobs][:flash][:api_key]
+
+      System.put_env("OPENAI_API_KEY", "openai-runtime-key")
+
+      author = author_from_runtime()
+      assert author[:api_key] == "gemini-runtime-key"
+      assert author[:jobs][:astra][:api_key] == "openai-runtime-key"
+      refute author[:jobs][:flash][:api_key]
+    end
+  end
+
+  defp author_from_runtime do
+    config = Config.Reader.read!("config/runtime.exs", env: :test, imports: :disabled)
+    config[:thereish][:steward][:roles][:author]
+  end
+
+  defp restore_env(name, nil), do: System.delete_env(name)
+  defp restore_env(name, value), do: System.put_env(name, value)
 
   defp configure_author(updates) do
     steward = Application.fetch_env!(:thereish, :steward)

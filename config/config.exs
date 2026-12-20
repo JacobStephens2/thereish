@@ -159,7 +159,12 @@ config :thereish, :steward,
           effort: "low",
           max_tokens: 400,
           timeout_ms: 8_000,
-          deadline_ms: 8_000
+          deadline_ms: 8_000,
+          # Nil, not absent. An absent key is filled by the Author's own key,
+          # which is GEMINI_API_KEY. Astra's key comes only from OPENAI_API_KEY,
+          # applied onto this job in config/runtime.exs. With none, the job
+          # fails closed and does not call a provider.
+          api_key: nil
         ]
       ]
     ],
