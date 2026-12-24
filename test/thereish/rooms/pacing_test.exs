@@ -142,12 +142,15 @@ defmodule Thereish.Rooms.PacingTest do
       assert view(after_answer) == view(pacing)
     end
 
+    defp retire(pacing, :gives_reset), do: Pacing.gives_reset(pacing)
+    defp retire(pacing, :page_turned), do: {Pacing.page_turned(pacing), []}
+
     for reset <- [:gives_reset, :page_turned] do
       test "#{reset} retires the wait and preserves the request counter" do
         {pacing, old_request, effects} = start_assay(pacing())
         {beat, _ms} = timer(effects, :beat)
         {grading, _ms} = timer(effects, :assayer)
-        pacing = apply(Pacing, unquote(reset), [pacing])
+        {pacing, []} = retire(pacing, unquote(reset))
 
         assert {pacing, []} = Pacing.elapsed(pacing, :beat, beat, at(2_500))
         assert {pacing, []} = Pacing.elapsed(pacing, :assayer, grading, at(4_000))
@@ -185,73 +188,133 @@ defmodule Thereish.Rooms.PacingTest do
   end
 
   describe "the Author's ladder" do
-    test "steps from writing to still writing and then fails the Page with timed out" do
-      ref = make_ref()
-      {pacing, effects} = Pacing.author_asked(pacing(), ref, at(0))
-      {writing, 5_000} = timer(effects, :author)
-
+    test "arms writing before asking the Author once under the assigned Arm" do
+      {pacing, ref, _writing} = start_author(pacing())
+      assert is_reference(ref)
       assert view(pacing).author_step == :writing
+    end
 
-      {pacing, effects} = Pacing.elapsed(pacing, :author, writing, at(5_000))
-      {still, 3_000} = timer(effects, :author)
-      assert :broadcast in effects
-      assert view(pacing).author_step == :still_writing
+    @request %{gives: [%{text: "deep canyon"}, %{text: "echoing wind"}], count: 2}
+    @answer %{bookends: ["lighthouse", "picnic"], meta: %{model: "Author"}}
 
-      assert {pacing,
+    defp start_author(pacing) do
+      assert {pacing, [{:timer, :author, writing, 5_000}, {:ask_author, ref, @request, :astra}]} =
+               Pacing.start_author(pacing, @request, :astra)
+
+      {pacing, ref, writing}
+    end
+
+    test "only the writing Author can supply the Page, once, with sources optional" do
+      idle = pacing()
+      {pacing, ref, writing} = start_author(idle)
+      assert {^idle, []} = Pacing.author_completed(idle, ref, {:ok, @answer})
+      assert {^pacing, []} = Pacing.author_completed(pacing, make_ref(), {:error, "unknown"})
+
+      page = Map.put(@answer, :from, nil)
+
+      assert {done, [{:apply, [{:page_written, ^page}]}]} =
+               Pacing.author_completed(pacing, ref, {:ok, @answer})
+
+      assert view(done).author_step == nil
+      assert {^done, []} = Pacing.author_completed(done, ref, {:error, "duplicate"})
+      assert {^done, []} = Pacing.elapsed(done, :author, writing, at(5_000))
+    end
+
+    test "a failure while writing carries its reason and stops the wait" do
+      {pacing, ref, writing} = start_author(pacing())
+
+      assert {done, [{:apply, [{:author_failed, %{reason: "it ran long"}}]}]} =
+               Pacing.author_completed(pacing, ref, {:error, "it ran long"})
+
+      assert view(done).author_step == nil
+      assert {^done, []} = Pacing.author_completed(done, ref, {:ok, @answer})
+      assert {^done, []} = Pacing.elapsed(done, :author, writing, at(5_000))
+    end
+
+    test "an answer while still writing beats the deadline and carries the Bookends' sources" do
+      {pacing, ref, writing} = start_author(pacing())
+
+      assert {waiting, [{:timer, :author, still, 3_000}, :broadcast]} =
+               Pacing.elapsed(pacing, :author, writing, at(5_000))
+
+      assert view(waiting).author_step == :still_writing
+      assert {^waiting, []} = Pacing.elapsed(waiting, :author, writing, at(5_001))
+      answer = Map.put(@answer, :from, ["Mara", "Jacob"])
+
+      assert {done, [{:apply, [{:page_written, ^answer}]}]} =
+               Pacing.author_completed(waiting, ref, {:ok, answer})
+
+      assert view(done).author_step == nil
+      assert {^done, []} = Pacing.elapsed(done, :author, still, at(8_000))
+    end
+
+    test "the deadline fails the Page once before shutting down the unanswered Author" do
+      {pacing, ref, writing} = start_author(pacing())
+
+      {pacing, [{:timer, :author, still, 3_000}, :broadcast]} =
+        Pacing.elapsed(pacing, :author, writing, at(5_000))
+
+      assert {done,
               [
                 {:apply, [{:author_failed, %{reason: "timed out"}}]},
                 {:shutdown_author, ^ref}
-              ]} =
-               Pacing.elapsed(pacing, :author, still, at(8_000))
+              ]} = Pacing.elapsed(pacing, :author, still, at(8_000))
 
-      assert view(pacing).author_step == nil
-      assert Pacing.author_ref(pacing) == ref
+      assert view(done).author_step == nil
+      assert {^done, []} = Pacing.author_completed(done, ref, {:ok, @answer})
+      assert {^done, []} = Pacing.elapsed(done, :author, still, at(8_000))
     end
 
-    test "the current request's answer stands the ladder down" do
-      ref = make_ref()
-      {pacing, effects} = Pacing.author_asked(pacing(), ref, at(0))
-      {writing, _ms} = timer(effects, :author)
+    test "Try again retires the old ask and its timers during a fresh wait" do
+      {pacing, ref, writing} = start_author(pacing())
 
-      assert {:current, pacing} = Pacing.author_answered(pacing, ref)
-      assert view(pacing).author_step == nil
-      assert {pacing, []} = Pacing.elapsed(pacing, :author, writing, at(5_000))
-      assert view(pacing).author_step == nil
-      assert :stale = Pacing.author_answered(pacing, ref)
+      {pacing, [{:timer, :author, still, _}, :broadcast]} =
+        Pacing.elapsed(pacing, :author, writing, at(5_000))
+
+      assert {left, [{:shutdown_author, ^ref}]} = Pacing.author_retried(pacing)
+      assert view(left).author_step == nil
+      assert {^left, []} = Pacing.author_completed(left, ref, {:ok, @answer})
+
+      {fresh, new_ref, new_writing} = start_author(left)
+      refute new_ref == ref
+      assert {^fresh, []} = Pacing.author_completed(fresh, ref, {:error, "late"})
+      assert {^fresh, []} = Pacing.elapsed(fresh, :author, writing, at(5_001))
+
+      {waiting, [{:timer, :author, _, _}, :broadcast]} =
+        Pacing.elapsed(fresh, :author, new_writing, at(10_000))
+
+      assert {^waiting, []} = Pacing.elapsed(waiting, :author, still, at(10_001))
+
+      assert {_, [{:apply, [{:page_written, _}]}]} =
+               Pacing.author_completed(waiting, new_ref, {:ok, @answer})
     end
 
-    test "a superseded or unknown request's answer is stale" do
-      old = make_ref()
-      new = make_ref()
-      {pacing, _effects} = Pacing.author_asked(pacing(), old, at(0))
-      {pacing, _effects} = Pacing.author_asked(pacing, new, at(1_000))
+    test "Try again keeps the shutdown target after an answer and retires it once" do
+      {pacing, ref, _writing} = start_author(pacing())
 
-      assert :stale = Pacing.author_answered(pacing, old)
-      assert :stale = Pacing.author_answered(pacing, make_ref())
-      assert :stale = Pacing.author_answered(pacing(), old)
-      assert {:current, _pacing} = Pacing.author_answered(pacing, new)
+      for result <- [{:ok, @answer}, {:error, "declined"}] do
+        {done, _effects} = Pacing.author_completed(pacing, ref, result)
+        assert {left, [{:shutdown_author, ^ref}]} = Pacing.author_retried(done)
+        assert {^left, []} = Pacing.author_retried(left)
+      end
     end
 
-    test "a retried Author stands the old ladder down and arms a fresh one" do
-      {pacing, effects} = Pacing.author_asked(pacing(), make_ref(), at(0))
-      {old, _ms} = timer(effects, :author)
-      {pacing, _effects} = Pacing.elapsed(pacing, :author, old, at(5_000))
+    test "New Gives shut down the Author and a Page turn forgets the ask silently" do
+      {pacing, ref, writing} = start_author(pacing())
+      assert {reset, [{:shutdown_author, ^ref}]} = Pacing.gives_reset(pacing)
+      turned = Pacing.page_turned(pacing)
 
-      {pacing, effects} = Pacing.author_asked(pacing, make_ref(), at(9_000))
-      {_fresh, 5_000} = timer(effects, :author)
+      for left <- [reset, turned] do
+        assert view(left).author_step == nil
+        assert {^left, []} = Pacing.gives_reset(left)
+        assert {^left, []} = Pacing.author_completed(left, ref, {:ok, @answer})
+        assert {^left, []} = Pacing.elapsed(left, :author, writing, at(5_000))
 
-      assert {pacing, []} = Pacing.elapsed(pacing, :author, old, at(9_500))
-      assert view(pacing).author_step == :writing
-    end
-
-    test "new Gives stand the Author down" do
-      {pacing, effects} = Pacing.author_asked(pacing(), make_ref(), at(0))
-      {writing, _ms} = timer(effects, :author)
-
-      pacing = Pacing.gives_reset(pacing)
-
-      assert {pacing, []} = Pacing.elapsed(pacing, :author, writing, at(5_000))
-      assert view(pacing).author_step == nil
+        {fresh, new_ref, _token} = start_author(left)
+        refute new_ref == ref
+        assert {^fresh, []} = Pacing.author_completed(fresh, ref, {:ok, @answer})
+        assert {^fresh, []} = Pacing.elapsed(fresh, :author, writing, at(5_000))
+      end
     end
   end
 
@@ -597,7 +660,7 @@ defmodule Thereish.Rooms.PacingTest do
     test "new Gives forget the opened time and the occurrence times" do
       {pacing, _game, _effects} = drive(pacing(), waiting(), written())
 
-      pacing = Pacing.gives_reset(pacing)
+      {pacing, []} = Pacing.gives_reset(pacing)
 
       entry = unstamped()
 
@@ -605,7 +668,7 @@ defmodule Thereish.Rooms.PacingTest do
     end
 
     test "turning the Page forgets the times and stands the Author down" do
-      {pacing, _effects} = Pacing.author_asked(pacing(), make_ref(), at(0))
+      {pacing, _effects} = Pacing.start_author(pacing(), @request, :astra)
       {pacing, _game, _effects} = closed_page(pacing)
 
       pacing = Pacing.page_turned(pacing)

@@ -82,10 +82,7 @@ defmodule Thereish.Rooms.PlayTest do
 
   defp phase(play), do: view(play).phase
 
-  # Both Gives in, the Author asked and answered. Answers the Play at the
-  # Bookends, the Page ref its Foley was asked under and the giving ref its
-  # Masks were drawn under.
-  defp written(play, opts \\ []) do
+  defp writing(play, opts \\ []) do
     {play, given} = run(play, {:give, "mara", "deep canyon"}, opts)
     {play, opened} = run(play, {:give, "jacob", "echoing wind"}, opts)
 
@@ -93,6 +90,14 @@ defmodule Thereish.Rooms.PlayTest do
       if opts[:start_page], do: run(play, {:start_page, "mara"}, opts), else: {play, opened}
 
     {:draw_mask, "mara", giving, "deep canyon", _colour} = find(given, :draw_mask)
+    {play, opened, giving}
+  end
+
+  # Both Gives in, the Author asked and answered. Answers the Play at the
+  # Bookends, the Page ref its Foley was asked under and the giving ref its
+  # Masks were drawn under.
+  defp written(play, opts \\ []) do
+    {play, opened, giving} = writing(play, opts)
     {:ask_author, ref, _request, _arm} = find(opened, :ask_author)
     {:start_vamp, page_ref, _gives} = find(opened, :start_vamp)
 
@@ -148,8 +153,7 @@ defmodule Thereish.Rooms.PlayTest do
 
   # Both Gives in, the Author asked, and that ask failed.
   defp failed_write(play) do
-    {play, _} = run(play, {:give, "mara", "deep canyon"})
-    {play, opened} = run(play, {:give, "jacob", "echoing wind"})
+    {play, opened, _giving} = writing(play)
     {:ask_author, ref, _request, _arm} = find(opened, :ask_author)
     {play, _} = run(play, {:author_completed, ref, {:error, "timed out"}})
     play
@@ -881,6 +885,87 @@ defmodule Thereish.Rooms.PlayTest do
   end
 
   describe "Try again for one set of Gives" do
+    test "a deadline stops only its Author, then Try again starts before the old work stops" do
+      {play, opened, giving} = writing(new())
+
+      assert [
+               {:open_page, request, nil},
+               {:timer, :author, writing, 5_000},
+               {:ask_author, ref, request, :astra} | _
+             ] = opened
+
+      {:start_vamp, page, _} = find(opened, :start_vamp)
+      refute ref in [page, giving]
+
+      assert {:error, :not_failed} = Play.apply(play, {:retry_author, "mara"}, @now)
+      assert {:error, :not_failed} = Play.apply(play, {:reset_gives, "mara"}, @now)
+
+      {play, [{:timer, :author, deadline, 15_000}, :broadcast]} =
+        run(play, {:pacing, :author, writing}, now: at(5_000))
+
+      assert view(play).author_step == :still_writing
+
+      assert {:ok, play, [:broadcast, {:shutdown_author, ^ref}]} =
+               Play.apply(play, {:pacing, :author, deadline}, at(20_000))
+
+      assert view(play).author_failure == "timed out"
+      assert view(play).author_step == nil
+      assert {:ok, ^play, []} = Play.apply(play, {:pacing, :author, deadline}, at(20_001))
+
+      {play, retried} = run(play, {:retry_author, "mara"}, now: at(21_000))
+
+      assert [
+               {:open_page, ^request, @assignment},
+               {:timer, :author, fresh, 5_000},
+               {:ask_author, retry, ^request, :astra} | _
+             ] = retried
+
+      {:start_vamp, new_page, _} = find(retried, :start_vamp)
+      refute retry in [ref, page, giving, new_page]
+      refute new_page == page
+      assert Enum.take(retried, -2) == [{:shutdown_author, ref}, {:shutdown_page, page}]
+      refute find(retried, :shutdown_giving)
+
+      stale = {:author_completed, ref, {:ok, %{bookends: ~w(ice fire), meta: %{}}}}
+      assert {:ok, ^play, []} = Play.apply(play, stale, at(21_001))
+      assert {:ok, ^play, []} = Play.apply(play, {:pacing, :author, writing}, at(21_002))
+      assert {:ok, ^play, []} = Play.apply(play, {:pacing, :author, deadline}, at(21_003))
+
+      answer = {:author_completed, retry, {:ok, %{bookends: ~w(lantern picnic), meta: %{}}}}
+      assert {:ok, written, [:broadcast]} = Play.apply(play, answer, at(22_000))
+      assert view(written).bookends == ~w(lantern picnic)
+      assert {:ok, ^written, []} = Play.apply(written, answer, at(22_001))
+      assert {:ok, ^written, []} = Play.apply(written, {:pacing, :author, fresh}, at(26_000))
+    end
+
+    test "New Gives retire the last Author, newest Page first, then the giving" do
+      {play, opened, giving} = writing(new())
+      {:ask_author, ref, _, _} = find(opened, :ask_author)
+      {:start_vamp, first, _} = find(opened, :start_vamp)
+      {play, [:broadcast]} = run(play, {:author_completed, ref, {:error, "declined"}})
+      assert view(play).author_failure == "declined"
+
+      {play, retried} = run(play, {:retry_author, "jacob"})
+      {:ask_author, retry, _, _} = find(retried, :ask_author)
+      {:start_vamp, second, _} = find(retried, :start_vamp)
+      assert Enum.take(retried, -2) == [{:shutdown_author, ref}, {:shutdown_page, first}]
+
+      {play, _} = run(play, {:author_completed, retry, {:error, "declined again"}})
+      assert {:error, :retries_spent} = Play.apply(play, {:retry_author, "mara"}, @now)
+
+      assert {:ok, reset,
+              [
+                :broadcast,
+                {:shutdown_author, ^retry},
+                {:shutdown_page, ^second},
+                {:shutdown_page, ^first},
+                {:shutdown_giving, ^giving}
+              ]} =
+               Play.apply(play, {:reset_gives, "jacob"}, @now)
+
+      assert phase(reset) == :giving
+    end
+
     test "Try again takes the Room fact afresh and only its own answer writes the Page" do
       play = new(seats: @three_seats, room: %{seat_limit: 4})
       {play, _} = run(play, {:give, "mara", "deep canyon"})

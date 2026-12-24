@@ -7,9 +7,8 @@ defmodule Thereish.Rooms.Play do
   a timer or a result from the Steward, with the moment it was received, and
   gets back the new Play and one flat list of effects to perform in order. It
   touches no database, process, PubSub or Steward, and reads no clock: `now`
-  is the `%{ms, at}` map Pacing already takes. Its one impurity is the one
-  Pages and Voice already have: they mint fresh refs for a Page, the Author
-  and speech. Voice alone owns each speech request's Attempt and kind.
+  is the `%{ms, at}` map Pacing already takes. Play mints Page refs, Pacing
+  owns the Author's refs, and Voice owns each speech request's Attempt and kind.
 
   Refusals answer `{:error, reason}` and change nothing: the Game's reasons,
   `:reveal_held` from Pacing, `:refused` from Occupancy and
@@ -27,6 +26,9 @@ defmodule Thereish.Rooms.Play do
       accepts it, so a tap while the Author is still writing, or a late tap
       after the Author has written the Page, leaves that wait, that music and
       those times alone.
+    * Pacing applies the Author's first answer or deadline immediately.
+      Try again opens the replacement before retiring the old Author and
+      Page work. New Gives retire the giving's Masks last.
     * Pacing admits the Assayer's answer. Play prepares Voice and lets Pages
       mark the speech pending before applying a Verdict that might close
       the Page.
@@ -145,7 +147,7 @@ defmodule Thereish.Rooms.Play do
           | {:room_fact, Facts.command()}
           | {:next, device_token()}
           | {:never, device_token()}
-          | {:author_completed, reference(), {:ok, map()} | {:error, String.t()}}
+          | {:author_completed, reference(), Pacing.author_result()}
           | {:assayed, Pacing.assay_id(), Pacing.assay_result()}
           | {:pacing, Pacing.name(), Pacing.token()}
           | {:voice_spoken, Voice.request(), Voice.result()}
@@ -250,10 +252,10 @@ defmodule Thereish.Rooms.Play do
   # the replaced Page was still waiting on is shut down, while the Masks of
   # the same Gives, which the new Page still wears, are left running.
   def apply(%__MODULE__{} = play, {:retry_author, seat_id}, now) do
-    left = shutdowns_for_left_page(play)
-
-    with {:ok, play, effects} <- move(play, {:author_retried, %{seat_id: seat_id}}, now) do
-      {:ok, play, effects ++ left}
+    with {:ok, game, effects} <- Game.apply(play.game, {:author_retried, %{seat_id: seat_id}}) do
+      {play, shutdowns} = leave_page(play, &Pacing.author_retried/1, now)
+      {play, effects} = advance(play, game, effects, now)
+      {:ok, play, effects ++ shutdowns}
     end
   end
 
@@ -305,18 +307,18 @@ defmodule Thereish.Rooms.Play do
   # still writing, or a late tap after the Page is written, must leave that
   # wait, that music and those times alone.
   def apply(%__MODULE__{} = play, {:reset_gives, seat_id}, now) do
-    left = shutdowns_for_cleared_giving(play)
-
     with {:ok, game, effects} <- Game.apply(play.game, {:gives_reset, %{seat_id: seat_id}}) do
+      {play, shutdowns} = leave_page(play, &Pacing.gives_reset/1, now)
+      giving = Pages.giving(play.pages)
+
       play = %{
         play
-        | pacing: Pacing.gives_reset(play.pacing),
-          occupancy: Occupancy.gives_reset(play.occupancy),
+        | occupancy: Occupancy.gives_reset(play.occupancy),
           pages: Pages.gives_reset(play.pages)
       }
 
       {play, effects} = advance(play, game, effects, now)
-      {:ok, play, effects ++ left}
+      {:ok, play, effects ++ shutdowns ++ [{:shutdown_giving, giving}]}
     end
   end
 
@@ -363,17 +365,9 @@ defmodule Thereish.Rooms.Play do
 
   # -- what the Room hears --------------------------------------------------
 
-  # A superseded, timed-out or duplicate Author changes nothing.
   def apply(%__MODULE__{} = play, {:author_completed, ref, result}, now) do
-    case Pacing.author_answered(play.pacing, ref) do
-      {:current, pacing} ->
-        {play, effects} = apply_events(%{play | pacing: pacing}, [author_event(result)], now)
-
-        {:ok, play, effects}
-
-      :stale ->
-        {:ok, play, []}
-    end
+    {play, effects} = pace(play, &Pacing.author_completed(&1, ref, result), now)
+    {:ok, play, effects}
   end
 
   def apply(%__MODULE__{} = play, {:assayed, request_id, result}, now) do
@@ -433,7 +427,6 @@ defmodule Thereish.Rooms.Play do
   # The Author is asked under a fresh ref, and Occupancy's Foley under a fresh
   # Page ref, so a retry's answers never land on the request it replaced.
   def apply(%__MODULE__{} = play, {:page_opened, request, assignment, cached}, now) do
-    ref = make_ref()
     page_ref = make_ref()
     gives = Enum.map(request.gives, & &1.text)
     music = play.facts.music
@@ -444,12 +437,12 @@ defmodule Thereish.Rooms.Play do
         game: nudge_budget(play, assignment)
     }
 
-    {play, paced} = pace(play, &Pacing.author_asked(&1, ref, now), now)
+    {play, paced} = pace(play, &Pacing.start_author(&1, request, assignment.arm), now)
 
     {play, occupied} =
       occupy_quietly(play, &Occupancy.page_opened(&1, page_ref, gives, cached, now.ms, music))
 
-    {:ok, play, paced ++ [{:ask_author, ref, request, assignment.arm}] ++ occupied}
+    {:ok, play, paced ++ occupied}
   end
 
   def apply(%__MODULE__{} = play, {:track_looked_up, page_ref, cached}, _now) do
@@ -607,17 +600,6 @@ defmodule Thereish.Rooms.Play do
     end
   end
 
-  defp author_event({:ok, result}) do
-    {:page_written,
-     %{
-       bookends: result.bookends,
-       from: result[:from],
-       meta: result.meta
-     }}
-  end
-
-  defp author_event({:error, reason}), do: {:author_failed, %{reason: reason}}
-
   # -- Pacing -----------------------------------------------------------------
 
   # A timer is never cancelled: one that fires late carries a token Pacing
@@ -703,23 +685,12 @@ defmodule Thereish.Rooms.Play do
 
   # -- Pages --------------------------------------------------------------------
 
-  # The shutdowns for the work of the Page in play, read before anything
-  # forgets its refs: the Author ask, and every Page asked under this giving
-  # - an Author retry asked for one of its own.
-  defp shutdowns_for_left_page(play) do
-    author =
-      case Pacing.author_ref(play.pacing) do
-        nil -> []
-        ref -> [{:shutdown_author, ref}]
-      end
-
-    author ++ Enum.map(Pages.page_refs(play.pages), &{:shutdown_page, &1})
-  end
-
-  # New Gives clears the giving itself, so its Mask draws go with the Page's
-  # work. Try again keeps them: it is the same Gives being asked again.
-  defp shutdowns_for_cleared_giving(play) do
-    shutdowns_for_left_page(play) ++ [{:shutdown_giving, Pages.giving(play.pages)}]
+  # Every Try again opens its own Page under the same giving. Retire them
+  # newest first, after the Author and before any Mask draws.
+  defp leave_page(play, transition, now) do
+    {play, author} = pace(play, transition, now)
+    pages = Enum.map(Pages.page_refs(play.pages), &{:shutdown_page, &1})
+    {play, author ++ pages}
   end
 
   defp write_page(play, ref, write), do: pages(play, &Pages.write(&1, ref, write))
