@@ -253,10 +253,9 @@ defmodule Thereish.Rooms.Play do
   # the same Gives, which the new Page still wears, are left running.
   def apply(%__MODULE__{} = play, {:retry_author, seat_id}, now) do
     with {:ok, game, effects} <- Game.apply(play.game, {:author_retried, %{seat_id: seat_id}}) do
-      {play, author} = pace(play, &Pacing.author_retried/1, now)
-      left = page_shutdowns(play.pages)
+      {play, shutdowns} = leave_page(play, &Pacing.author_retried/1, now)
       {play, effects} = advance(play, game, effects, now)
-      {:ok, play, effects ++ author ++ left}
+      {:ok, play, effects ++ shutdowns}
     end
   end
 
@@ -309,8 +308,8 @@ defmodule Thereish.Rooms.Play do
   # wait, that music and those times alone.
   def apply(%__MODULE__{} = play, {:reset_gives, seat_id}, now) do
     with {:ok, game, effects} <- Game.apply(play.game, {:gives_reset, %{seat_id: seat_id}}) do
-      {play, author} = pace(play, &Pacing.gives_reset/1, now)
-      left = page_shutdowns(play.pages) ++ [{:shutdown_giving, Pages.giving(play.pages)}]
+      {play, shutdowns} = leave_page(play, &Pacing.gives_reset/1, now)
+      giving = Pages.giving(play.pages)
 
       play = %{
         play
@@ -319,7 +318,7 @@ defmodule Thereish.Rooms.Play do
       }
 
       {play, effects} = advance(play, game, effects, now)
-      {:ok, play, effects ++ author ++ left}
+      {:ok, play, effects ++ shutdowns ++ [{:shutdown_giving, giving}]}
     end
   end
 
@@ -688,7 +687,11 @@ defmodule Thereish.Rooms.Play do
 
   # Every Try again opens its own Page under the same giving. Retire them
   # newest first, after the Author and before any Mask draws.
-  defp page_shutdowns(pages), do: Enum.map(Pages.page_refs(pages), &{:shutdown_page, &1})
+  defp leave_page(play, transition, now) do
+    {play, author} = pace(play, transition, now)
+    pages = Enum.map(Pages.page_refs(play.pages), &{:shutdown_page, &1})
+    {play, author ++ pages}
+  end
 
   defp write_page(play, ref, write), do: pages(play, &Pages.write(&1, ref, write))
 
