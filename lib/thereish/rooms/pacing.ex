@@ -4,7 +4,7 @@ defmodule Thereish.Rooms.Pacing do
   how long the Author and the Assayer are waited on, and when each part of a
   Page happened.
 
-  It is a pure reducer in the shape of the Game. The Room tells it what
+  It is a reducer in the shape of the Game. The Room tells it what
   happened and when, and gets back a new Pacing and a list of effects to
   perform. It reads no clock and no configuration: every call that depends on
   time is handed `now`, and the durations come in once, through `new/1`.
@@ -16,14 +16,15 @@ defmodule Thereish.Rooms.Pacing do
 
     * `{:timer, name, token, ms}` — arm a timer that answers with
       `elapsed(pacing, name, token, now)` after `ms` milliseconds
+    * `{:ask_author, ref, request, arm}` — ask the Author under this Arm and
+      echo the ref and answer in `author_completed(pacing, ref, result)`
     * `{:ask_assayer, request_id, request}` — ask the Steward and echo the
       request identity and raw answer in `assayed(pacing, request_id, result)`
     * `{:prepare_verdict_voice, verdict}` — prepare Voice for an accepted
       Verdict before applying its Game event
     * `{:apply, events}` — apply these Game events, in order
-    * `{:shutdown_author, ref}` — the Author deadline passed with the ask
-      made under `ref` unanswered: shut its task down. That Page's Foley is
-      not Pacing's to stop and keeps going until the Page is left
+    * `{:shutdown_author, ref}` — shut down this ask on deadline, Try again
+      or New Gives. Play retires the Page's other work when the Page is left
     * `:broadcast` — what every screen says about the wait has changed
 
   ## When each part of a Page happened
@@ -77,6 +78,13 @@ defmodule Thereish.Rooms.Pacing do
   not when the reveal appears. Those differ by the Beat, and an Assayer that
   answered in 200 ms is not slow just because the theatre is still running.
 
+  ## The Author's wait
+
+  The first matching answer or deadline goes straight to the Game. Either
+  clears the active rung and keeps the ref so Try again or New Gives can stop
+  the work even if the deadline already asked for shutdown. A Page turn
+  simply forgets the ask.
+
   ## Stale timers
 
   Every timer Pacing arms carries a token, and Pacing keeps the token of each
@@ -97,7 +105,6 @@ defmodule Thereish.Rooms.Pacing do
             tokens: 0,
             assay: nil,
             author: nil,
-            author_ref: nil,
             hold: nil,
             reveal_sequence: nil,
             opened_at: nil,
@@ -142,6 +149,18 @@ defmodule Thereish.Rooms.Pacing do
   @typedoc "The opaque identity echoed with the Steward's answer to one assay."
   @opaque assay_id :: token()
   @type assay_result :: {:ok, Steward.verdict()} | {:error, term()}
+  @type author_result ::
+          {:ok,
+           %{
+             required(:bookends) => [String.t()],
+             optional(:from) => [String.t()] | nil,
+             required(:meta) => map()
+           }}
+          | {:error, String.t()}
+  @typep author_wait :: %{
+           ref: reference(),
+           rung: %{step: :writing | :still_writing, token: token()} | nil
+         }
 
   @typep verdict_event :: {:verdict_received, Steward.verdict()} | {:verdict_unavailable, %{}}
   @typep assayer_rung :: %{request_id: assay_id(), step: :grading | :slow, token: token()}
@@ -173,8 +192,7 @@ defmodule Thereish.Rooms.Pacing do
           durations: durations(),
           tokens: token(),
           assay: assay_wait() | nil,
-          author: %{step: :writing | :still_writing, token: token()} | nil,
-          author_ref: reference() | nil,
+          author: author_wait() | nil,
           hold: %{revealed_ms: integer(), ms: non_neg_integer(), token: token() | nil} | nil,
           reveal_sequence: map() | nil,
           opened_at: DateTime.t() | nil,
@@ -190,6 +208,7 @@ defmodule Thereish.Rooms.Pacing do
   """
   @type effect ::
           {:timer, name(), token(), non_neg_integer()}
+          | {:ask_author, reference(), map(), atom()}
           | {:ask_assayer, assay_id(), Steward.request()}
           | {:prepare_verdict_voice, Steward.verdict()}
           | {:apply, [Game.event()]}
@@ -274,43 +293,47 @@ defmodule Thereish.Rooms.Pacing do
 
   defp assay_outcome({:error, _reason}), do: {@unavailable, []}
 
-  @doc """
-  The Author was asked to write, under `ref`. Any earlier Author wait is stood
-  down and a fresh ladder starts at writing.
-  """
-  @spec author_asked(t(), reference(), now()) :: {t(), [effect()]}
-  def author_asked(%__MODULE__{} = pacing, ref, _now), do: author_step(pacing, ref, :writing)
-
-  @doc """
-  The Author answered the request made under `ref`. `{:current, pacing}`, with
-  the ladder stood down, when that is the request being waited on; `:stale`
-  when it was superseded, timed out or never made.
-  """
-  @spec author_answered(t(), reference()) :: {:current, t()} | :stale
-  def author_answered(%__MODULE__{author: %{}, author_ref: ref} = pacing, ref) do
-    {:current, %{pacing | author: nil}}
+  @doc "Arms the writing timer and asks the Author under a fresh ref, in that order."
+  @spec start_author(t(), map(), atom()) :: {t(), [effect()]}
+  def start_author(%__MODULE__{} = pacing, request, arm) do
+    ref = make_ref()
+    {pacing, timer} = author_rung(pacing, ref, :writing)
+    {pacing, [timer, {:ask_author, ref, request, arm}]}
   end
 
-  def author_answered(%__MODULE__{}, _ref), do: :stale
+  @doc "Applies the first answer for the active ask immediately, on either rung."
+  @spec author_completed(t(), reference(), author_result()) :: {t(), [effect()]}
+  def author_completed(%__MODULE__{author: %{ref: ref, rung: %{}} = author} = pacing, ref, result) do
+    {%{pacing | author: %{author | rung: nil}}, [{:apply, [author_event(result)]}]}
+  end
+
+  def author_completed(%__MODULE__{} = pacing, _ref, _result), do: {pacing, []}
+
+  defp author_event({:ok, result}) do
+    {:page_written, %{bookends: result.bookends, from: result[:from], meta: result.meta}}
+  end
+
+  defp author_event({:error, reason}), do: {:author_failed, %{reason: reason}}
+
+  @doc "Try again retires the Author ask and keeps the Page's times."
+  @spec author_retried(t()) :: {t(), [effect()]}
+  def author_retried(%__MODULE__{} = pacing), do: retire_author(pacing)
+
+  @doc "New Gives retire the Author ask and Assayer wait and clear the Page's times."
+  @spec gives_reset(t()) :: {t(), [effect()]}
+  def gives_reset(%__MODULE__{} = pacing) do
+    {pacing, effects} = retire_author(pacing)
+    {forget_page(pacing), effects}
+  end
+
+  defp retire_author(%{author: nil} = pacing), do: {pacing, []}
+
+  defp retire_author(%{author: %{ref: ref}} = pacing),
+    do: {%{pacing | author: nil}, [{:shutdown_author, ref}]}
 
   @doc """
-  The ref of the most recent Author ask, kept after the ask was answered or
-  given up on until the Gives are reset or the Page turns, so the Room can
-  shut that ask's task down when its Page is left.
-  """
-  @spec author_ref(t()) :: reference() | nil
-  def author_ref(%__MODULE__{author_ref: ref}), do: ref
-
-  @doc """
-  The Gives were reset: retire the Author and Assayer waits, and forget the
-  Page's opened time and occurrence times.
-  """
-  @spec gives_reset(t()) :: t()
-  def gives_reset(%__MODULE__{} = pacing), do: forget_page(pacing)
-
-  @doc """
-  The Page was turned: retire the Author and Assayer waits, and forget the
-  closed Page's opened time and occurrence times.
+  A Page turn forgets the Author silently, retires the Assayer wait and
+  clears the closed Page's times.
   """
   @spec page_turned(t()) :: t()
   def page_turned(%__MODULE__{} = pacing), do: forget_page(pacing)
@@ -384,23 +407,23 @@ defmodule Thereish.Rooms.Pacing do
   end
 
   def elapsed(
-        %__MODULE__{author: %{token: token, step: :still_writing}, author_ref: ref} = pacing,
+        %__MODULE__{author: %{ref: ref, rung: %{token: token, step: :still_writing}}} = pacing,
         :author,
         token,
         _
       ) do
-    {%{pacing | author: nil},
-     [{:apply, [{:author_failed, %{reason: "timed out"}}]}, {:shutdown_author, ref}]}
+    {pacing, effects} = author_completed(pacing, ref, {:error, "timed out"})
+    {pacing, effects ++ [{:shutdown_author, ref}]}
   end
 
   def elapsed(
-        %__MODULE__{author: %{token: token, step: :writing}} = pacing,
+        %__MODULE__{author: %{ref: ref, rung: %{token: token, step: :writing}}} = pacing,
         :author,
         token,
         _
       ) do
-    {pacing, effects} = author_step(pacing, pacing.author_ref, :still_writing)
-    {pacing, effects ++ [:broadcast]}
+    {pacing, timer} = author_rung(pacing, ref, :still_writing)
+    {pacing, [timer, :broadcast]}
   end
 
   # The deadline itself is the clock's to judge, in `may_advance/2`: this only
@@ -432,11 +455,14 @@ defmodule Thereish.Rooms.Pacing do
   def view(%__MODULE__{} = pacing, game, now) do
     %{
       assayer_step: assayer_step(pacing.assay),
-      author_step: pacing.author && pacing.author.step,
+      author_step: author_step(pacing.author),
       can_advance?: Game.reveal_phase?(Game.phase(game)) and may_advance(pacing, now) == :ok,
       reveal_sequence: sequence_view(pacing.reveal_sequence, now)
     }
   end
+
+  defp author_step(%{rung: %{step: step}}), do: step
+  defp author_step(_author), do: nil
 
   defp assayer_step(%{progress: {:awaiting, %{step: step}}}), do: step
   defp assayer_step(_assay), do: nil
@@ -454,7 +480,6 @@ defmodule Thereish.Rooms.Pacing do
       pacing
       | assay: nil,
         author: nil,
-        author_ref: nil,
         opened_at: nil,
         times: %{gives: %{}, attempts: %{}}
     }
@@ -607,11 +632,11 @@ defmodule Thereish.Rooms.Pacing do
      {:timer, :assayer, token, rung_ms(pacing.durations, step)}}
   end
 
-  defp author_step(pacing, ref, step) do
+  defp author_rung(pacing, ref, step) do
     {pacing, token} = mint(pacing)
-    pacing = %{pacing | author: %{step: step, token: token}, author_ref: ref}
+    author = %{ref: ref, rung: %{step: step, token: token}}
 
-    {pacing, [{:timer, :author, token, rung_ms(pacing.durations, step)}]}
+    {%{pacing | author: author}, {:timer, :author, token, rung_ms(pacing.durations, step)}}
   end
 
   # How long a ladder stands on `step` before its next rung. Rungs count from
