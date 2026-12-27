@@ -346,6 +346,60 @@ defmodule Thereish.Chronicle.MarkdownTest do
     end
   end
 
+  describe "a Give, a Reasoning, and a Quip" do
+    test "each stays on its one export line when the value holds a newline, including under a pair Verdict" do
+      markdown =
+        render([
+          page(
+            gives: [
+              %{seat_name: "Mara", text: "by the\nsea", mask: nil},
+              %{seat_name: nil, text: "in the\r\nfog", mask: nil}
+            ],
+            attempts: [
+              attempt(1,
+                verdicts: [
+                  verdict(reasoning: "One went\nto sea", quip: "Ships\npassing")
+                ]
+              ),
+              attempt(2,
+                verdicts: [
+                  verdict(
+                    bridges: ["cairn", "beacon"],
+                    closeness: 40,
+                    band: "miss",
+                    reasoning: "Both saw\nthe shore",
+                    quip: "Fog\nagain"
+                  ),
+                  verdict(
+                    bridges: ["cairn", "lamp"],
+                    closeness: 60,
+                    band: "almost",
+                    reasoning: nil,
+                    quip: nil
+                  )
+                ]
+              )
+            ]
+          )
+        ])
+
+      lines = String.split(markdown, "\n")
+
+      assert "- Give (Mara): by the sea" in lines
+      assert "- Give: in the fog" in lines
+      assert "- Reasoning: One went to sea" in lines
+      assert "- Quip: Ships passing" in lines
+      assert "  Reasoning: Both saw the shore" in lines
+      assert "  Quip: Fog again" in lines
+      refute "sea" in lines
+      refute "fog" in lines
+      refute "to sea" in lines
+      refute "passing" in lines
+      refute "the shore" in lines
+      refute "again" in lines
+    end
+  end
+
   describe "render/3" do
     test "ends the document with the Spend line" do
       markdown = render([page()])

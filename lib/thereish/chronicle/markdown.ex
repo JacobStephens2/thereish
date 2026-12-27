@@ -309,16 +309,18 @@ defmodule Thereish.Chronicle.Markdown do
   end
 
   # A pair Verdict's Reasoning and Quip sit indented under it, unbulleted, so
-  # that parse never reads them as the Attempt's own or as a Bridge.
+  # that parse never reads them as the Attempt's own or as a Bridge. They take
+  # the same newline replacement as every other line, or a newline in either
+  # value would be the next Chronicle line.
   defp pair_lines(verdict) do
     pair = "- #{label(:pair)} [#{Enum.join(verdict.bridges, " / ")}]"
 
     ["#{pair}: #{verdict.closeness} / 100#{band(verdict)}"] ++
       if(verdict.reasoning,
-        do: ["#{@pair_indent}#{label(:reasoning)}: #{verdict.reasoning}"],
+        do: ["#{@pair_indent}#{label(:reasoning)}: #{one_line(verdict.reasoning)}"],
         else: []
       ) ++
-      if verdict.quip, do: ["#{@pair_indent}#{label(:quip)}: #{verdict.quip}"], else: []
+      if verdict.quip, do: ["#{@pair_indent}#{label(:quip)}: #{one_line(verdict.quip)}"], else: []
   end
 
   defp render_overrule(o) do
@@ -350,9 +352,16 @@ defmodule Thereish.Chronicle.Markdown do
 
   defp prefix(key), do: "- #{label(key)}:"
 
-  defp line(key, value), do: "#{prefix(key)} #{value}"
+  defp line(key, value), do: "#{prefix(key)} #{one_line(value)}"
 
-  defp line(key, qualifier, value), do: "- #{label(key)} (#{qualifier}): #{value}"
+  defp line(key, qualifier, value), do: "- #{label(key)} (#{qualifier}): #{one_line(value)}"
+
+  # A newline in a Give, Reasoning, or Quip would start another Chronicle line,
+  # and parse would read that line as a field of its own. The value stays on
+  # the one line the writer opened. Anything that is not text is left as it is,
+  # which is how a missing timestamp still renders.
+  defp one_line(value) when is_binary(value), do: String.replace(value, ~r/\r\n|\r|\n/, " ")
+  defp one_line(value), do: value
 
   @doc """
   Parses an exported Chronicle Markdown string back into structured data.
