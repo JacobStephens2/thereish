@@ -1,0 +1,8 @@
+{
+  "name": "thereish-party-tv",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "scripts": {"build": "node build.mjs"},
+  "devDependencies": {"@webos-tools/cli": "3.2.6", "esbuild": "0.27.2"}
+}

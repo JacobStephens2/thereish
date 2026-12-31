@@ -1,0 +1,47 @@
+{
+  "name": "thereish-party-pack",
+  "productName": "Thereish Party Pack",
+  "version": "0.1.0",
+  "description": "Party games for one TV and a phone each",
+  "author": "Thereish",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "pack:linux": "electron-builder --linux dir",
+    "pack:win": "electron-builder --win dir",
+    "pack:mac": "electron-builder --mac dir"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.0.12",
+    "resedit": "2.0.3"
+  },
+  "build": {
+    "appId": "app.thereish.party",
+    "publish": null,
+    "icon": "icon.png",
+    "win": {"signAndEditExecutable": false},
+    "afterPack": "./name-exe.cjs",
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../priv/static/party",
+        "to": "party",
+        "filter": [
+          "**/*",
+          "!**/*.gz",
+          "!**/README.md"
+        ]
+      }
+    ],
+    "directories": {
+      "output": "dist"
+    }
+  }
+}
