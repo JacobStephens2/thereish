@@ -1,0 +1,156 @@
+/* A pet shop at night: deep teal glass, bubblegum neon, marker lettering. */
+@font-face{font-family:"Caveat Brush";src:url(../fonts/caveat-brush.woff2) format("woff2");font-display:block}
+.g-octopus{--ground:#0a3b44;--paper:#fff4e6;--ink:#0b2a31;--accent:#ff9acd;--accent-ink:#3a0522;--display:"Caveat Brush",Bagel,cursive;--gold:#ffd76a}
+
+/* Phones. The two pink marks are where the halves meet: under the paper for a
+   top, and over it when the words "Start here" come first, for a bottom. */
+.phone.g-octopus .ask{gap:10px}.phone.g-octopus .ask h1{font-size:clamp(28px,8.4vw,46px);line-height:.98}
+.g-octopus .ctl-draw .sheet{position:relative;overflow:visible;border-radius:10px}
+.g-octopus .ctl-draw canvas{border-radius:10px}
+.g-octopus .sheet::before,.g-octopus .sheet::after{content:"";position:absolute;width:10px;height:26px;border-radius:5px;background:#f0308f;box-shadow:0 0 0 3px #fff;pointer-events:none;bottom:-7px;left:35%;margin-left:-5px;z-index:1}
+.g-octopus .sheet::after{left:65%}
+.g-octopus .ctl-choose+.ctl-draw .sheet::before,.g-octopus .ctl-choose+.ctl-draw .sheet::after{bottom:auto;top:-7px}
+.g-octopus .ctls:has(.ctl-draw){gap:8px}.g-octopus .ctls:has(.ctl-draw) .lbl{margin:0;text-align:center;color:var(--accent)}
+.g-octopus .ctl-draw .tools{margin:12px 0 10px}.g-octopus .ctl-draw .dot{width:38px;height:38px}
+.g-octopus .ctl-match fieldset{margin-bottom:12px}.g-octopus .ctl-match legend{font:400 24px/1 var(--display);padding-bottom:6px;color:var(--accent)}
+.g-octopus .ctl-match:not(:has(fieldset+fieldset)) legend{position:absolute;clip-path:inset(50%)}
+.g-octopus .ctl-match .opts{gap:7px;grid-template-columns:1fr 1fr}.g-octopus .ctl-match .opts button{min-height:48px;padding:7px 8px;font-size:16px;line-height:1.1;border-width:3px;border-radius:10px}
+.g-octopus .ctl-match .opts button.used{opacity:1}
+/* Until it can be pressed, the button says what it is waiting for. */
+.g-octopus .ctl-match .go:disabled{opacity:1;background:none;border:3px dashed #ffffff80;color:var(--paper);font-size:0;padding:8px}
+.g-octopus .ctl-match .go:disabled::after{content:"Pick one to go on";font-size:18px}
+.g-octopus .ctl-match fieldset+fieldset~.go:disabled::after{content:"Pick a top and a bottom"}
+.g-octopus .ctl-match:has(fieldset+fieldset):has(fieldset:first-child [aria-pressed=true]) .go:disabled::after{content:"Now pick a bottom"}
+.g-octopus .ctl-match:has(fieldset+fieldset):has(fieldset+fieldset [aria-pressed=true]) .go:disabled::after{content:"Now pick a top"}
+.g-octopus .ctl-choose .opts{grid-template-columns:1fr 1fr}.g-octopus .ctl-choose .opts button{padding:6px 6px 10px;font:400 clamp(13px,4.2vw,20px)/1 var(--display)}.g-octopus .ctl-choose small{font:600 14px/1.3 var(--body)}
+.g-octopus .ctl-choose .ink{border-radius:8px;margin-bottom:6px}.g-octopus .ctl-choose .ink path{animation:none;stroke-dasharray:none}
+/* A short phone keeps the paper and gives up the space round it. */
+@media (max-height:700px){.phone.g-octopus:has(.ctl-draw){gap:6px;padding-block:8px}.phone.g-octopus:has(.ctl-draw) .ask{gap:6px}.phone.g-octopus:has(.ctl-draw) .ask h1{font-size:24px}.phone.g-octopus:has(.ctl-draw) .hint{font-size:15px;line-height:1.25}.g-octopus .ctl-draw .tools{margin:10px 0 6px;gap:5px}.g-octopus .ctl-draw .dot{width:32px;height:32px}.g-octopus .ctl-draw .undo,.g-octopus .ctl-draw .fat{height:32px}.g-octopus .ctl-draw .go{min-height:48px;padding:8px}}
+
+.pass.both .g-octopus.p-hand{gap:8px;padding-top:10px}.pass.both .g-octopus.p-hand .ask h1{font-size:22px}.pass.both .g-octopus .ctl-match legend{font-size:20px;padding-bottom:4px}.pass.both .g-octopus .ctl-match fieldset{margin-bottom:8px}.pass.both .g-octopus .ctl-match .go{min-height:46px}.pass.both .g-octopus .ctl-match .opts{grid-template-columns:1fr 1fr 1fr;gap:5px}.pass.both .g-octopus .ctl-match .opts button{font-size:14px;padding:4px;min-height:44px}
+
+/* The TV */
+.tv.g-octopus .stage{padding:0}
+.tv.g-octopus .room{position:absolute;inset:0;width:100%;height:100%}
+.tv.g-octopus section{position:absolute;inset:calc(10*var(--u)) calc(5*var(--u)) calc(14.5*var(--u))}
+.tv.g-octopus .stage h2{font-size:calc(6*var(--u))}
+.tv.g-octopus .neon{color:#fff0f8;text-shadow:0 0 calc(.5*var(--u)) #ff5fb4,0 0 calc(1.6*var(--u)) #ff3fa4,0 0 calc(4*var(--u)) #ff2f9c;animation:flick 1.1s both}
+@keyframes flick{0%,12%,20%,34%{opacity:.15}8%,16%,28%,40%,100%{opacity:1}}
+.tv.g-octopus .blink{animation:blink 5s calc(var(--n)*1.1s) infinite;transform-box:fill-box;transform-origin:center}@keyframes blink{0%,94%,100%{transform:none}97%{transform:scaleY(.1)}}
+
+.tv.g-octopus .open{display:flex;align-items:center;justify-content:center;gap:calc(8*var(--u));text-align:left}
+.tv.g-octopus .open h1{font-size:calc(21*var(--u));line-height:.86;margin-bottom:.25em}.tv.g-octopus .open h2{line-height:1.12}
+.tv.g-octopus .lamp{height:calc(70*var(--u));flex:none;overflow:visible;animation:flick 1.1s .3s both}
+.tv.g-octopus .tube path{stroke-width:9}.tv.g-octopus .pink{stroke:#ffd3ea;filter:drop-shadow(0 0 7px #ff3fa4) drop-shadow(0 0 18px #ff2f9c)}.tv.g-octopus .white{stroke:#fff}.tv.g-octopus .gold{stroke:#fff2c4;filter:drop-shadow(0 0 7px #ffb52e) drop-shadow(0 0 16px #ff9a1f)}
+.tv.g-octopus .say{display:grid;place-content:center}.tv.g-octopus .say h1{font-size:calc(18*var(--u))}
+
+/* Covered tanks, one per creature on the way. */
+.tv.g-octopus .delivery{display:grid;grid-template-rows:auto 1fr;gap:calc(4*var(--u));bottom:calc(9*var(--u))}
+.tv.g-octopus .delivery ul{display:flex;justify-content:center;gap:calc(4*var(--u));align-items:end}
+.tv.g-octopus .crate{width:calc(36*var(--u));height:calc(62*var(--u));display:grid;grid-template-rows:1fr 1fr;position:relative;border-radius:calc(3*var(--u)) calc(3*var(--u)) calc(1*var(--u)) calc(1*var(--u));overflow:hidden;box-shadow:0 0 0 calc(.7*var(--u)) #7fd6cc;background:#c22f7f}
+.tv.g-octopus .crate div{display:grid;place-content:center;justify-items:center;font-size:calc(3.4*var(--u));font-weight:800;gap:calc(.8*var(--u));background:repeating-linear-gradient(90deg,#16626c 0 calc(4.5*var(--u)),#115661 0 calc(9*var(--u)))}
+.tv.g-octopus .crate .hi{border-bottom:calc(.7*var(--u)) dashed var(--accent)}
+.tv.g-octopus .crate .ready{background:repeating-linear-gradient(90deg,#c0337f 0 calc(4.5*var(--u)),#ad2a71 0 calc(9*var(--u)));animation:rattle .5s}
+.tv.g-octopus .crate .later b{font:400 calc(12*var(--u))/1 var(--display);color:var(--accent)}
+.tv.g-octopus .crate .face{width:calc(15*var(--u));height:calc(15*var(--u))}.tv.g-octopus .crate div:not(.ready) .look{animation:look 2.4s infinite}
+@keyframes rattle{20%,60%{rotate:-2deg}40%,80%{rotate:2deg}}
+
+/* The tank on its turntable. White ink and white paper both turn to water. */
+.tv.g-octopus .show{display:grid;grid-template-columns:calc(66*var(--u)) 1fr;gap:calc(5*var(--u));align-items:center;left:calc(9*var(--u))}
+.tv.g-octopus .tank{--w:46;position:relative;width:calc(var(--w)*var(--u));margin:auto;isolation:isolate}
+.tv.g-octopus .glass{position:relative;height:calc(var(--w)*1.45*var(--u));border-radius:calc(var(--w)*.09*var(--u)) calc(var(--w)*.09*var(--u)) 0 0;overflow:hidden;background:linear-gradient(#effffa,#c9f2ea 75%,#ace4dc);box-shadow:0 0 0 calc(var(--w)*.016*var(--u)) #7fd6cc,0 0 calc(var(--w)*.22*var(--u)) #7ffbe955}
+.tv.g-octopus .glass>svg{position:absolute;inset:0;width:100%;height:100%;padding:4% 5% 0;background:#fff;mix-blend-mode:multiply}
+.tv.g-octopus .table{display:block;width:124%;margin:calc(var(--w)*-.075*var(--u)) -12% 0;position:relative;z-index:-1}.tv.g-octopus .turn{animation:turn 2.4s linear infinite}@keyframes turn{to{transform:translateX(80px)}}
+.tv.g-octopus .seam{stroke:#f0308f;stroke-width:11}
+.tv.g-octopus .bubbles i{position:absolute;bottom:-6%;left:8%;width:5%;aspect-ratio:1;border-radius:50%;border:calc(var(--w)*.009*var(--u)) solid #38a59b;z-index:1;animation:bub 5s linear infinite}
+.tv.g-octopus .bubbles i:nth-child(2){left:4%;width:3%;animation-delay:-2s}.tv.g-octopus .bubbles i:nth-child(3){left:91%;animation-delay:-3.4s}.tv.g-octopus .bubbles i:nth-child(4){left:95%;width:3%;animation-delay:-1.1s}.tv.g-octopus .bubbles i:nth-child(5){left:12%;width:3%;animation-delay:-4.2s}.tv.g-octopus .bubbles i:nth-child(6){left:87%;width:3%;animation-delay:-.4s}
+@keyframes bub{to{translate:0 calc(var(--w)*-1.6*var(--u))}}
+.tv.g-octopus .drop svg .whole{animation:fall .6s both cubic-bezier(.4,1.5,.6,1)}@keyframes fall{from{transform:translateY(-1600px)}}
+.tv.g-octopus .rise .glass>svg{animation:shrink .7s .5s both cubic-bezier(.4,1.4,.6,1);transform-origin:50% 100%}@keyframes shrink{from{transform:scale(var(--z))}}
+.tv.g-octopus .rise .whole{animation:lift .7s .5s both cubic-bezier(.4,1.4,.6,1)}@keyframes lift{from{transform:translateY(var(--down))}}
+.tv.g-octopus .rise .seam{animation:sew .3s 1.2s both}@keyframes sew{from{opacity:0}}
+.tv.g-octopus .spin .whole{animation:swivel 1.3s both cubic-bezier(.3,0,.2,1)}@keyframes swivel{from{transform:rotateY(-540deg)}}
+
+.tv.g-octopus .side{padding-top:calc(16*var(--u));display:grid;gap:calc(4*var(--u));text-align:left;align-content:center}
+.tv.g-octopus .words{display:grid;gap:calc(5*var(--u))}.tv.g-octopus .words h1{font-size:calc(14*var(--u));line-height:.95}
+.tv.g-octopus .maker{display:flex;justify-content:flex-start;text-align:left;margin:0;align-items:center;gap:calc(2*var(--u));font-size:calc(4*var(--u));font-weight:600;line-height:1.15}.tv.g-octopus .maker .face{width:calc(10*var(--u));height:calc(10*var(--u));flex:none}.tv.g-octopus .maker b{font-weight:900}
+.tv.g-octopus .words .maker.lo{animation:late .4s 1s both}
+.tv.g-octopus .named h1{font-size:calc(min(19,176/var(--n))*var(--u));line-height:.95;white-space:nowrap}.tv.g-octopus .named h2{margin-top:.35em;color:var(--gold)}
+.tv.g-octopus .side:has(.named){padding-top:calc(7*var(--u));gap:calc(3*var(--u))}
+.tv.g-octopus .named~.credit{animation:late .4s 1.3s both}.tv.g-octopus .credit+.credit{animation-delay:1.7s}
+.tv.g-octopus .credit strong,.tv.g-octopus .till strong{color:var(--gold);font-weight:900;white-space:nowrap}
+.tv.g-octopus .credit .maker{font-size:calc(3.9*var(--u))}.tv.g-octopus .credit .maker .face{width:calc(8.5*var(--u));height:calc(8.5*var(--u))}
+.tv.g-octopus .knew{font-size:calc(3.1*var(--u));line-height:1.2;padding-left:calc(10.5*var(--u))}
+@keyframes late{from{opacity:0;translate:calc(4*var(--u)) 0}}
+
+/* Price tags */
+.tv.g-octopus .side:has(.tags){padding-top:0;gap:calc(3*var(--u))}
+.tv.g-octopus .tags{display:flex;flex-wrap:wrap;gap:calc(1.6*var(--u)) calc(2*var(--u));align-content:center;min-height:calc(30*var(--u))}
+.tv.g-octopus .tags.hi+.tags.lo{border-top:calc(.5*var(--u)) dashed var(--accent);padding-top:calc(3*var(--u))}
+.tv.g-octopus .tag{display:flex;align-items:center;gap:calc(1.4*var(--u));background:var(--paper);color:var(--ink);font:400 calc(5*var(--u))/1 var(--display);padding:calc(1.3*var(--u)) calc(2.4*var(--u)) calc(1.3*var(--u)) calc(5.6*var(--u));clip-path:polygon(calc(3*var(--u)) 0,100% 0,100% 100%,calc(3*var(--u)) 100%,0 50%);position:relative;animation:swing .5s calc(var(--i,0)*.22s) both cubic-bezier(.3,1.7,.5,1)}
+.tv.g-octopus .tag::before{content:"";position:absolute;left:calc(2.4*var(--u));top:50%;width:calc(1.6*var(--u));height:calc(1.6*var(--u));margin-top:calc(-.8*var(--u));border-radius:50%;background:var(--ground)}
+.tv.g-octopus .tag b{font-weight:400}.tv.g-octopus .tag span{display:flex;gap:calc(.4*var(--u))}.tv.g-octopus .tag .face{width:calc(6*var(--u));height:calc(6*var(--u))}
+.tv.g-octopus .long{gap:calc(1.1*var(--u)) calc(1.6*var(--u))}.tv.g-octopus .long .tag{font-size:calc(3.7*var(--u));padding-block:calc(.7*var(--u))}.tv.g-octopus .long .face{width:calc(4.4*var(--u));height:calc(4.4*var(--u))}
+@keyframes swing{from{opacity:0;rotate:-14deg;scale:.6}}
+
+/* The till: who has what, and what for. */
+.tv.g-octopus .till{display:grid;grid-template-rows:auto 1fr;gap:calc(2*var(--u));bottom:calc(4*var(--u))}
+.tv.g-octopus .till ol{display:grid;align-content:center;gap:calc(1*var(--u));width:calc(150*var(--u));max-width:100%;margin:auto}
+.tv.g-octopus .till li{display:grid;grid-template-columns:calc(8*var(--u)) calc(30*var(--u)) 1fr auto;align-items:center;gap:calc(2*var(--u));text-align:left;background:var(--paper);color:var(--ink);border-radius:calc(1*var(--u));padding:calc(.8*var(--u)) calc(3*var(--u)) calc(.8*var(--u)) calc(1.4*var(--u));font-size:calc(3*var(--u));line-height:1.15;animation:late .35s calc(var(--i)*.09s) both}
+.tv.g-octopus .till .face{width:calc(7*var(--u));height:calc(7*var(--u));display:block}.tv.g-octopus .till b{font-size:calc(3.8*var(--u));font-weight:900}
+.tv.g-octopus .till span{display:flex;flex-wrap:wrap;gap:0 calc(3*var(--u))}.tv.g-octopus .till em{font-style:normal}.tv.g-octopus .till strong{color:#b31266}
+.tv.g-octopus .till output{font-size:calc(6.4*var(--u))}
+
+/* Closing time */
+.tv.g-octopus .shop{display:grid;grid-template-rows:auto 1fr;gap:calc(2.4*var(--u));align-items:center}
+.tv.g-octopus .pets{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(2*var(--u)) calc(6*var(--u))}
+.tv.g-octopus .pets.n5,.tv.g-octopus .pets.n6{padding-inline:calc(20*var(--u))}
+.tv.g-octopus .pets.n9{column-gap:calc(5*var(--u))}
+.tv.g-octopus .pets li{position:relative;width:calc(34*var(--u));font:400 calc(3.8*var(--u))/1 var(--display)}
+.tv.g-octopus .pets .tank{--w:16.5}.tv.g-octopus .pets.n1 .tank,.tv.g-octopus .pets.n2 .tank,.tv.g-octopus .pets.n3 .tank,.tv.g-octopus .pets.n4 .tank{--w:33}.tv.g-octopus .pets.n3 li,.tv.g-octopus .pets.n2 li,.tv.g-octopus .pets.n1 li{width:calc(46*var(--u))}
+.tv.g-octopus .pets.n9 li{width:calc(28*var(--u))}
+.tv.g-octopus .pets li>b{display:block;font-weight:400;margin-top:calc(.6*var(--u))}
+.tv.g-octopus .pets.n4 li{width:calc(37*var(--u));margin-inline:calc(-1.5*var(--u))}.tv.g-octopus .pets.n4 .tank{--w:29}
+/* The sticker goes over a corner and the buyers stand beside the tank, so that
+   the creature itself stays in view. */
+.tv.g-octopus .pets .sold{position:absolute;left:calc(-.6*var(--u));top:calc(-1*var(--u));rotate:-14deg;margin:0;background:#e01e6d;color:#fff;font-size:calc(4.4*var(--u));padding:calc(.4*var(--u)) calc(1.4*var(--u));border:calc(.5*var(--u)) solid #fff;border-radius:calc(.8*var(--u));animation:stamp .35s calc(var(--i)*.12s + .3s) both}
+@keyframes stamp{from{opacity:0;scale:2.6}}
+.tv.g-octopus .own{display:flex;justify-content:center;flex-wrap:wrap}.tv.g-octopus .pets .own{position:absolute;right:calc(.6*var(--u));bottom:calc(5*var(--u));flex-flow:column-reverse wrap;max-height:calc(24*var(--u))}.tv.g-octopus .own .face{width:calc(7*var(--u));height:calc(7*var(--u))}.tv.g-octopus .pets .own .face{width:calc(5.6*var(--u));height:calc(5.6*var(--u))}
+
+/* Home time: every tank on wheels, past the shops. */
+.tv.g-octopus .parade{inset:0;overflow:hidden}
+.tv.g-octopus .parade ul{position:absolute;bottom:calc(11*var(--u));left:0;display:flex;gap:calc(9*var(--u));align-items:end;width:max-content;animation:march var(--secs) linear}
+@keyframes march{from{transform:translateX(calc(110*var(--u)))}to{transform:translateX(-100%)}}
+.tv.g-octopus .parade li{position:relative;font:400 calc(5*var(--u))/1 var(--display);background:#c22f7f;border-radius:calc(2*var(--u));padding:0 calc(2*var(--u)) calc(3*var(--u));animation:bob .5s calc(var(--i)*-.17s) infinite alternate ease-in-out}
+@keyframes bob{from{rotate:-1.2deg}to{rotate:1.2deg;translate:0 calc(-1.4*var(--u))}}
+.tv.g-octopus .parade li::before{content:"";position:absolute;right:100%;bottom:calc(4*var(--u));width:calc(9*var(--u));height:calc(.7*var(--u));background:var(--gold)}.tv.g-octopus .parade li:first-child::before{display:none}
+.tv.g-octopus .parade .tank{--w:34;margin-top:calc(-2*var(--u))}.tv.g-octopus .parade .table{display:none}.tv.g-octopus .parade li>b{display:block;font-weight:400;color:#fff;padding-top:calc(2*var(--u));white-space:nowrap}
+.tv.g-octopus .parade li>i{position:absolute;bottom:calc(-4.5*var(--u));left:12%;width:calc(8*var(--u));height:calc(8*var(--u));border-radius:50%;background:repeating-conic-gradient(var(--gold) 0 30deg,#d99a1c 0 60deg);border:calc(1*var(--u)) solid #fff4e6;animation:roll 1.2s linear infinite}.tv.g-octopus .parade li>i+i{left:auto;right:12%}
+@keyframes roll{to{rotate:-360deg}}
+.tv.g-octopus .parade .own{position:absolute;left:0;right:0;bottom:calc(100% + 1.6*var(--u));gap:calc(1*var(--u));padding-bottom:calc(1.4*var(--u))}.tv.g-octopus .parade .own em{font:700 calc(2.8*var(--u))/1.2 var(--body)}.tv.g-octopus .parade .own .face{display:block;margin:auto}
+
+/* One phone, upright: the tank above, the words below. */
+@container (max-aspect-ratio:1/1){
+.tv.g-octopus section{inset:calc(12*var(--u)) calc(5*var(--u))}
+.tv.g-octopus .open{flex-direction:column;text-align:center}.tv.g-octopus .open h1{font-size:calc(20*var(--u))}
+.tv.g-octopus .show{left:calc(5*var(--u));grid-template-columns:1fr;grid-template-rows:auto auto;align-content:start;gap:calc(6*var(--u))}
+.tv.g-octopus .tank{--w:50}.tv.g-octopus .side.side,.tv.g-octopus .side:has(.tags){padding-top:0;align-content:start}
+.tv.g-octopus .words h1{font-size:calc(13*var(--u))}.tv.g-octopus .named h1{font-size:calc(min(17,150/var(--n))*var(--u))}
+.tv.g-octopus .tags{min-height:0}
+.tv.g-octopus .delivery{align-content:center;grid-template-rows:auto auto}.tv.g-octopus .delivery ul{flex-wrap:wrap}.tv.g-octopus .crate{height:calc(56*var(--u))}
+.tv.g-octopus .shop{grid-template-rows:auto auto;align-content:center}.tv.g-octopus .pets.pets{padding:0;gap:calc(4*var(--u))}.tv.g-octopus .pets.pets li{width:calc(42*var(--u))}.tv.g-octopus .pets.pets .tank{--w:22}.tv.g-octopus .pets.n1 .tank.tank,.tv.g-octopus .pets.n2 .tank.tank,.tv.g-octopus .pets.n3 .tank.tank{--w:32}
+.tv.g-octopus .till{align-content:center;grid-template:auto auto/minmax(0,1fr)}.tv.g-octopus .till ol{width:100%}.tv.g-octopus .till li{grid-template-columns:calc(9*var(--u)) 1fr auto;font-size:calc(4*var(--u))}.tv.g-octopus .till li b{font-size:calc(4.8*var(--u))}.tv.g-octopus .till li span{grid-area:2/2/3/4}
+.tv.g-octopus .parade{inset:0}.tv.g-octopus .parade ul{bottom:calc(50*var(--u))}
+}
+/* While somebody on a passed phone guesses, the picture has only the top half
+   of it, which is room for the creature and nothing else. */
+.pass.both .tv.g-octopus section.show{inset:calc(9*var(--u)) calc(4*var(--u)) calc(2*var(--u));grid-template:auto/1fr;align-content:center}.pass.both .tv.g-octopus .side{display:none}.pass.both .tv.g-octopus .show .tank{--w:44}
+/* Everybody gets a rosette. */
+.tv.g-octopus .prizes{display:grid;grid-template-rows:auto 1fr;gap:calc(2*var(--u));bottom:calc(4*var(--u))}
+.tv.g-octopus .prizes ul{display:grid;grid-template-columns:1fr 1fr;align-content:center;gap:calc(2*var(--u)) calc(3*var(--u));width:100%}
+.tv.g-octopus .prizes li{display:grid;grid-template-columns:calc(9*var(--u)) calc(9*var(--u)) minmax(0,1fr);align-items:center;gap:calc(1.6*var(--u));text-align:left;background:var(--paper);color:var(--ink);border-radius:calc(1.4*var(--u));padding:calc(1*var(--u)) calc(2*var(--u));animation:oct-pin .4s calc(var(--i)*.5s + .3s) both cubic-bezier(.3,1.7,.5,1)}
+.tv.g-octopus .prizes .rosette,.tv.g-octopus .prizes .face{width:100%;height:auto;display:block}
+.tv.g-octopus .prizes p{display:grid;line-height:1.15}.tv.g-octopus .prizes b{font-size:calc(2.8*var(--u))}.tv.g-octopus .prizes strong{font:400 calc(4.4*var(--u))/1.1 var(--display);color:#b31266}.tv.g-octopus .prizes span{font-size:calc(2.6*var(--u))}
+@keyframes oct-pin{from{opacity:0;scale:.6}}
+@media (max-aspect-ratio:1/1){.tv.g-octopus .prizes ul{grid-template-columns:1fr;gap:calc(.8*var(--u))}.tv.g-octopus .prizes li{padding:calc(.3*var(--u)) calc(2*var(--u));grid-template-columns:calc(5.5*var(--u)) calc(7*var(--u)) minmax(0,1fr)}.tv.g-octopus .prizes b{font-size:calc(2.4*var(--u))}.tv.g-octopus .prizes strong{font-size:calc(3.6*var(--u))}}
+.phone.g-octopus .hint{white-space:pre-line}

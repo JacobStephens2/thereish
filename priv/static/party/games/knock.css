@@ -1,0 +1,173 @@
+@font-face{font-family:Bigelow;src:url(../fonts/bigelow.woff2) format("woff2");font-display:block}
+@font-face{font-family:Fell;src:url(../fonts/im-fell.woff2) format("woff2");font-display:block}
+/* The table's own drawings, at the characters a phone is sent. See content/knock.js. */
+@font-face{font-family:KnockSymbols;src:url(../fonts/knock-symbols.woff2) format("woff2");font-display:block}
+
+.g-knock{--ground:#0c1812;--paper:#efe6c6;--ink:#16211b;--accent:#f2bd52;--accent-ink:#1d1504;--display:Bigelow,"Bodoni 72",Didot,serif;--body:Fell,Georgia,serif;
+  --baize:#14342a;--sick:#b9d989;--brass:#d9a441;font-family:var(--body);font-synthesis:none}
+.g-knock,.tv.play.g-knock{background-color:var(--ground);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 180' fill='none' stroke='%23163024' stroke-width='3' stroke-linecap='round'%3E%3Cg id='a'%3E%3Cpath fill='%23122a1f' stroke='none' d='M60 18C74 34 82 46 74 60C70 68 64 70 60 78C56 70 50 68 46 60C38 46 46 34 60 18Z'/%3E%3Cpath d='M60 78V128M60 122C40 122 24 110 26 92C28 80 44 82 42 94M60 122C80 122 96 110 94 92C92 80 76 82 78 94M60 104C50 104 44 100 40 104M60 104C70 104 76 100 80 104M46 60C34 62 26 54 28 42M74 60C86 62 94 54 92 42M50 134Q60 126 70 134Q60 150 50 134Z'/%3E%3C/g%3E%3Cpath d='M0 72C10 84 12 96 0 110M120 72C110 84 108 96 120 110M0 150C14 156 14 172 0 178M120 150C106 156 106 172 120 178'/%3E%3C/svg%3E")}
+
+/* Shelf card and phones */
+.card.g-knock,.gamebtn.g-knock{background-size:60px 90px}.card.g-knock{line-height:1.05}.card.g-knock b{font-size:calc(5.6*var(--u))}.gamebtn.g-knock b{font-size:36px}
+.phone.g-knock{background-size:88px 132px;font-size:19px}
+.phone.g-knock.quiet{text-decoration:none}.phone.g-knock .ask{gap:10px}.phone.g-knock .ask h1{font-size:clamp(46px,14vw,70px);line-height:.95;letter-spacing:.01em}
+.phone.g-knock .title{color:var(--sick);opacity:1;font-weight:400}.phone.g-knock .hint{opacity:1;line-height:1.25}
+.phone.g-knock .go,.phone.g-knock .opts button{font-family:var(--body);font-weight:400;font-size:23px}
+.phone.g-knock .ctls{gap:12px}.phone.g-knock .opts button{border-width:5px}
+.phone.g-knock .point{background:var(--baize);border:4px solid var(--brass);border-radius:14px;box-shadow:inset 0 0 40px #0008;container-type:size}
+.phone.g-knock .point span{font-family:KnockSymbols,"Noto Emoji",sans-serif;font-size:min(10cqw,15cqh);line-height:1;color:#dcca92}
+.phone.g-knock .point span:nth-child(-n+6){font:400 min(6.4cqw,10cqh)/1 var(--display);color:var(--sick);white-space:nowrap}
+.phone.g-knock .point i{width:50px;height:50px;margin:-25px;border:4px solid var(--accent);box-shadow:0 0 18px var(--accent),inset 0 0 12px #f2bd5266}
+.phone.g-knock .point .lit{color:#fff6d2!important;scale:1.25;text-shadow:0 0 14px var(--accent)}
+.phone.g-knock .point u{text-decoration:none;translate:-50% -50%;transition:left .22s linear,top .22s linear}
+.phone.g-knock .point .tip{width:10px;height:44px;rotate:90deg;opacity:.6;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 260' fill='%23ffd980' stroke='%233a2608' stroke-width='6'%3E%3Cpath d='M30 4C50 4 57 26 55 46C53 68 42 78 35 84L34 214C44 222 46 246 30 256C14 246 16 222 26 214L25 84C18 78 7 68 5 46C3 26 10 4 30 4Z'/%3E%3C/svg%3E") center/contain no-repeat}
+.phone.g-knock .point .landed{opacity:1;margin:18px 0 0 -34px;rotate:64deg;filter:drop-shadow(0 0 8px var(--accent))}
+.phone.g-knock .point .left{margin-left:34px;rotate:-64deg}
+.phone.g-knock .ctl-choose .lbl{margin:0 0 6px;opacity:1}
+.phone.g-knock .ctl-point~.ctl-choose .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.phone.g-knock .ctl-point~.ctl-choose .opts button{min-height:48px;padding:6px 10px;font-size:20px;border-width:4px}.phone.g-knock .opts button:last-child:nth-child(odd){grid-column:1/-1}
+.phone.g-knock .point .other{margin:-14px 0 0 -18px;width:22px;height:22px;border-radius:50%;text-align:center;background:var(--c);color:#10130f;font-size:16px;line-height:22px}
+.phone.g-knock .point .over{margin:calc(-3.6cqw - 12px) 0 0}.phone.g-knock .point .under{margin:calc(3.6cqw + 12px) 0 0}
+
+/* The parlour */
+.tv.g-knock{background-size:calc(20*var(--u)) calc(30*var(--u))}
+.tv.g-knock h2{font-size:calc(12*var(--u));line-height:.95;color:var(--paper)}
+.tv.g-knock .top b{font-size:calc(4.4*var(--u));color:var(--accent)}.tv.g-knock .top span{font-weight:400}
+.tv.g-knock time{font-size:calc(6.4*var(--u))}
+.g-knock .room,.g-knock .room .middle{position:absolute}
+.g-knock .room{inset:0;background:radial-gradient(ellipse at 50% 55%,#0000 30%,#050a07d9 100%);transition:background 1s}
+.g-knock .middle{inset:calc(11*var(--u)) calc(38*var(--u)) calc(8*var(--u));display:grid;align-content:center;justify-items:center;gap:calc(2.6*var(--u))}
+.g-knock .huge{font-size:calc(17*var(--u))!important;color:var(--accent)!important}
+.g-knock .say{text-wrap:balance;font-size:calc(5.2*var(--u));line-height:1.15;color:var(--paper)}
+.g-knock .kind{font-size:calc(4*var(--u));color:var(--sick)}
+.tv.g-knock .word{color:var(--accent);font-size:calc(min(24,150/(var(--n) + .1)*1.5)*var(--u));text-transform:uppercase}
+
+/* The candle: one length of wax for the whole game */
+.g-knock .candle{position:absolute;left:calc(4*var(--u));bottom:calc(5*var(--u));width:calc(28*var(--u));height:calc(80*var(--u));display:flex;flex-direction:column;justify-content:end;align-items:center}
+.g-knock .wax{position:relative;width:calc(8*var(--u));height:calc(2.5*var(--u) + 44*var(--to)*var(--u));background:linear-gradient(90deg,#b99c5c,#fdf3d0 35%,#ecd79b 65%,#94783f);border-radius:calc(1.6*var(--u)) calc(1.6*var(--u)) 0 0;animation:wax var(--secs) ease-in-out both}
+.g-knock .burning .wax{animation-timing-function:linear}
+.tv.g-knock:has(.paused) .wax{animation-play-state:paused}
+@keyframes wax{from{height:calc(2.5*var(--u) + 44*var(--from)*var(--u))}}
+.g-knock .wax::before{content:"";position:absolute;left:calc(-.9*var(--u));top:calc(.6*var(--u));width:calc(2.4*var(--u));height:min(80%,calc(13*var(--u)));background:#fbefc6;border-radius:9em}
+.g-knock .wax::after{content:"";position:absolute;right:calc(-.7*var(--u));top:calc(.8*var(--u));width:calc(2*var(--u));height:min(55%,calc(7*var(--u)));background:#c9ad6b;border-radius:9em}
+.g-knock .stick{position:relative;width:calc(17*var(--u));height:calc(3*var(--u));background:linear-gradient(90deg,#6b4712,#ffe3a0 30%,#d59a35 60%,#6b4712);border-radius:9em;margin-bottom:calc(12*var(--u))}
+.g-knock .stick::before,.g-knock .stick::after{content:"";position:absolute;left:50%;translate:-50%;background:inherit}
+.g-knock .stick::before{top:90%;width:calc(3.4*var(--u));height:calc(10*var(--u))}
+.g-knock .stick::after{top:calc(11.5*var(--u));width:calc(22*var(--u));height:calc(3.4*var(--u));border-radius:9em 9em calc(1*var(--u)) calc(1*var(--u))}
+.g-knock .flame{position:relative;width:calc(6*var(--u));height:calc(11*var(--u));margin-bottom:calc(-1.2*var(--u));z-index:1;background:radial-gradient(ellipse at 50% 78%,#fffbe6 0 22%,#ffd766 45%,#f08a24 78%);clip-path:path("M50 0");clip-path:polygon(50% 0,64% 18%,82% 42%,92% 64%,86% 84%,68% 97%,50% 100%,32% 97%,14% 84%,8% 64%,18% 42%,36% 18%);transform-origin:50% 100%;animation:flicker 1.7s infinite alternate ease-in-out}
+@keyframes flicker{20%{transform:scale(.94,1.04) skewX(2deg)}45%{transform:scale(1.03,.95) skewX(-3deg)}70%{transform:scale(.97,1.06) skewX(1deg)}}
+.g-knock .flare .flame{animation:flare 1.4s both,flicker 1.7s 1.4s infinite alternate}@keyframes flare{0%{transform:scale(.4)}45%{transform:scale(1.7,1.9)}}
+.g-knock .glow{position:absolute;left:50%;bottom:calc(20*var(--u) + 44*var(--to)*var(--u));width:calc(120*var(--u));height:calc(120*var(--u));translate:-50% 50%;background:radial-gradient(closest-side,#f2bd5255,#f2bd5218 45%,#0000);pointer-events:none;animation:breathe 2.3s infinite alternate}
+@keyframes breathe{to{opacity:.72}}
+.g-knock .moth{position:absolute;left:50%;bottom:calc(24*var(--u) + 44*var(--to)*var(--u));width:0;height:0;animation:circle 7s infinite linear}
+.g-knock .moth.b{animation-duration:4.6s;animation-direction:reverse}
+.g-knock .moth svg{position:absolute;width:calc(3.6*var(--u));left:calc(9*var(--u));fill:#d8cfa6}.g-knock .moth.b svg{left:calc(6*var(--u));width:calc(2.8*var(--u));fill:#a7b58a}
+.g-knock .wings{transform-origin:50% 50%;animation:flap .16s infinite alternate}@keyframes flap{to{transform:scaleX(.45)}}
+@keyframes circle{to{rotate:360deg}}
+.g-knock .out .glow,.g-knock .out .moth{display:none}
+.g-knock .out .flame{background:#8a94875e;clip-path:none;border-radius:9em;width:calc(.8*var(--u));animation:smoke 3s infinite;margin-bottom:0}@keyframes smoke{from{opacity:0;transform:scaleY(.2)}40%{opacity:1}to{opacity:0;transform:translateY(-60%) scale(3,1.6)}}
+
+/* Aunt Maud and the wall she hangs on */
+.g-knock .wall{position:absolute;right:calc(3*var(--u));top:calc(13*var(--u));bottom:calc(4*var(--u));width:calc(32*var(--u));display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+.g-knock .maud{position:relative;width:calc(31*var(--u));animation:tilt 9s infinite}
+@keyframes tilt{0%,86%,100%{rotate:0deg}90%{rotate:1.6deg}94%{rotate:-1deg}}
+.g-knock .maud svg{width:100%;display:block;filter:drop-shadow(0 calc(1*var(--u)) calc(1.4*var(--u)) #000b)}
+.g-knock .maud b{position:absolute;inset:auto 0 calc(2.1*var(--u));font:400 calc(3.2*var(--u))/1 var(--display);color:#1d1504}
+.g-knock .pupils{transition:transform .25s}.g-knock .eyes{transform-origin:60px 66px;animation:kn-blink 6s infinite}@keyframes kn-blink{0%,95%,100%{transform:none}97%{transform:scaleY(.06)}}
+.g-knock .opening .pupils{animation:peer 5s infinite}@keyframes peer{0%,30%{transform:translate(-4px,1px)}45%,65%{transform:translate(4px,1px)}80%{transform:translate(0,-2px)}}
+
+/* The living and the not */
+.g-knock .spooks{display:flex;justify-content:center;gap:calc(5*var(--u))}
+.g-knock .spook{position:relative;text-align:center;font-size:calc(4.4*var(--u));animation:hover 3.4s infinite alternate ease-in-out}.g-knock .spook+.spook{animation-delay:-1.8s}
+@keyframes hover{to{translate:0 calc(-2*var(--u))}}
+.g-knock .spook .face{position:relative;display:block;width:calc(24*var(--u));height:calc(24*var(--u))}
+.g-knock .spook>svg:first-child{position:absolute;left:0;top:calc(14*var(--u));width:calc(24*var(--u));height:calc(18*var(--u));fill:var(--c);opacity:.5}
+.g-knock .spook figcaption{padding-top:calc(8*var(--u))}
+.g-knock .wall .spooks{gap:calc(2*var(--u))}
+.g-knock .wall .spook{font-size:calc(3.2*var(--u));width:calc(15*var(--u))}.g-knock .wall .spook .face{width:calc(11*var(--u));height:calc(11*var(--u));margin:auto}
+.g-knock .wall .spook>svg:first-child{left:calc(2*var(--u));top:calc(7*var(--u));width:calc(11*var(--u));height:calc(8*var(--u))}.g-knock .wall .spook figcaption{padding-top:calc(4*var(--u))}
+.g-knock .alive{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(2*var(--u)) calc(4*var(--u))}.g-knock .alive b{display:block;font-weight:400;font-size:calc(4*var(--u))}.g-knock .alive .face{width:calc(13*var(--u));height:calc(13*var(--u))}
+.g-knock .gains{display:grid;gap:calc(1.4*var(--u)) calc(3*var(--u))}.g-knock .gains.many{grid-template-columns:auto auto}.g-knock .many li{font-size:calc(3.4*var(--u))}.g-knock .many .face{width:calc(6.6*var(--u));height:calc(6.6*var(--u))}
+.g-knock .gains li{display:grid;grid-template-columns:auto 1fr auto;column-gap:calc(1.4*var(--u));align-items:center;text-align:left;font-size:calc(3.8*var(--u));line-height:1.05}.g-knock .gains .face{grid-row:1/3;width:calc(8*var(--u));height:calc(8*var(--u))}.g-knock .gains b{font-weight:400;grid-area:1/2}
+.g-knock .gains span{grid-area:2/2;font-size:calc(3*var(--u));color:var(--sick);white-space:nowrap}.g-knock .gains em{grid-area:1/3;text-align:right;font:400 calc(5*var(--u))/1 var(--display);color:var(--accent)}.g-knock .gains small{grid-area:2/3;padding-left:calc(3*var(--u));text-align:right;font-size:calc(3*var(--u));white-space:nowrap}
+.g-knock .standing{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(1*var(--u)) calc(3*var(--u));font-size:calc(3.4*var(--u))}.g-knock .standing li{display:flex;align-items:center;gap:calc(1*var(--u))}.g-knock .standing b{font-weight:400}.g-knock .standing em{font:400 calc(4*var(--u))/1 var(--display);color:var(--accent)}.g-knock .standing .face{width:calc(5*var(--u));height:calc(5*var(--u))}
+
+/* The teaspoon and the table */
+.g-knock .lesson{position:relative;margin-bottom:calc(5*var(--u));width:calc(84*var(--u));height:calc(34*var(--u))}.g-knock .lesson .m{top:58%;width:calc(17*var(--u));height:calc(17*var(--u));--cut:#0c1812}.g-knock .lesson .one{left:16%}.g-knock .lesson .two{left:84%;animation:kn-found 4s infinite}
+.g-knock .lesson .spoon svg{top:calc(9*var(--u))}
+.g-knock .lesson .pull{top:58%;left:84%;opacity:1;translate:calc(-50% + 11*var(--u)) calc(-50% - 9*var(--u))}.g-knock .lesson .pull .face{width:calc(12*var(--u));height:calc(12*var(--u))}
+.g-knock .lesson .a{translate:calc(-50% - 11*var(--u)) calc(-50% - 9*var(--u));animation:kn-give 4s infinite}.g-knock .lesson .spoon{left:84%;top:58%;rotate:64deg;animation:kn-hang 4s infinite}
+@keyframes kn-give{0%,35%{left:16%}50%,100%{left:84%}}
+@keyframes kn-hang{0%,35%{left:68%;rotate:90deg;opacity:.55}8%,24%{left:65%;rotate:94deg}16%,32%{left:71%;rotate:86deg}50%{left:84%;rotate:90deg;opacity:.55}56%,100%{left:84%;rotate:64deg;opacity:1}}
+@keyframes kn-found{0%,50%{color:#dcca92;scale:1}56%{color:#fff0b8;scale:1.3}64%,100%{color:#fff0b8;scale:1.12}}
+.g-knock .plaque{position:absolute;z-index:2;bottom:calc(3*var(--u));left:calc(38*var(--u));font-size:calc(3.7*var(--u));line-height:1.1;color:var(--sick);white-space:nowrap}
+.g-knock .haunting .middle{inset:0;display:block}
+.g-knock .board{position:absolute;left:calc(36*var(--u));top:calc(11*var(--u));width:calc(104*var(--u));height:calc(77*var(--u));background:radial-gradient(ellipse at 20% 45%,#1d4a39,var(--baize) 55%,#0f271f);border:calc(1.3*var(--u)) solid #6b4316;outline:calc(.4*var(--u)) solid var(--brass);outline-offset:calc(-2.2*var(--u));border-radius:calc(3*var(--u));box-shadow:0 calc(1.6*var(--u)) calc(4*var(--u)) #000c,inset 0 0 calc(5*var(--u)) #0007}
+.g-knock .m{position:absolute;z-index:1;translate:-50% -50%;width:calc(11.4*var(--u));height:calc(11.4*var(--u));display:grid;place-items:center;border-radius:50%;color:#dcca92;transition:color .3s,scale .3s;--cut:#163a2d}
+.g-knock b.m{width:auto;height:auto;font:400 calc(6.6*var(--u))/1 var(--display);color:var(--sick);white-space:nowrap}
+.g-knock .m svg,.g-knock .trail svg{width:100%;height:100%;overflow:visible}
+.g-knock .f{fill:currentColor;fill-rule:evenodd}.g-knock .l,.g-knock .c{fill:none;stroke:currentColor;stroke-width:7;stroke-linecap:round;stroke-linejoin:round}.g-knock .c{stroke:var(--cut);stroke-width:4.5}
+/* The ring round a symbol fills in while the spoon rests there. */
+.g-knock .m::before{content:"";position:absolute;inset:calc(-2.2*var(--u));border-radius:50%;background:radial-gradient(closest-side,#f2bd5266,#f2bd5222 80%,#0000);border:calc(.5*var(--u)) solid var(--accent);opacity:0;scale:.6;transition:opacity .15s,scale .15s}
+.g-knock b.m::before{border-radius:9em;inset:calc(-1*var(--u)) calc(-1.8*var(--u))}
+.g-knock .lit{color:#fff0b8;scale:1.12}.g-knock .lit::before{opacity:1;scale:1;transition:opacity .8s,scale .8s cubic-bezier(.2,1.4,.4,1)}
+.g-knock .spoon{position:absolute;width:0;height:0;transition:left .12s linear,top .12s linear,rotate .3s,opacity .2s;z-index:3}
+.g-knock .spoon svg{position:absolute;width:calc(4.4*var(--u));left:calc(-2.2*var(--u));top:calc(6.4*var(--u));filter:drop-shadow(calc(.8*var(--u)) calc(1*var(--u)) calc(.6*var(--u)) #000a)}
+/* Adrift it means nothing, so it is only half there, and under the pictures. */
+.g-knock .adrift{opacity:.5;z-index:0}.g-knock .adrift svg{top:calc(-9.5*var(--u))}
+.g-knock .landed svg{animation:kn-land .32s cubic-bezier(.3,1.8,.5,1)}@keyframes kn-land{from{transform:translateY(calc(5*var(--u)))}}
+.g-knock .threads{position:absolute;inset:0;width:100%;height:100%;z-index:1;fill:none;stroke-width:.45;opacity:.6;stroke-dasharray:1.4 1}
+/* A ghost keeps to its own upper corner of a picture, clear of the drawing. */
+.g-knock .pull{position:absolute;translate:calc(-50% - 7.4*var(--u)) calc(-50% - 5*var(--u));transition:left .12s linear,top .12s linear;z-index:4;opacity:.75}.g-knock .pull.right{translate:calc(-50% + 7.4*var(--u)) calc(-50% - 5*var(--u))}.g-knock .pull.over{margin-top:calc(-2.4*var(--u))}.g-knock .pull .face{display:block;width:calc(5.6*var(--u));height:calc(5.6*var(--u))}
+.g-knock .claim{position:absolute;left:calc(88*var(--u));bottom:calc(1.6*var(--u));translate:-50% 0;z-index:4;background:var(--paper);color:var(--ink);font:400 calc(6.4*var(--u))/1 var(--display);padding:calc(1.4*var(--u)) calc(5*var(--u));white-space:nowrap;box-shadow:0 calc(1*var(--u)) calc(5*var(--u)) #000b;animation:slap .3s both}@keyframes slap{from{scale:1.5;opacity:0}}
+.g-knock .trail{position:absolute;z-index:4;left:calc(36*var(--u));top:calc(1.6*var(--u));width:calc(104*var(--u));height:calc(9*var(--u));display:flex;justify-content:center;align-items:center;gap:calc(5*var(--u))}
+.g-knock .trail li{position:relative;height:calc(7.4*var(--u));min-width:calc(7.4*var(--u));color:#a8ad84;--cut:#0b1410;display:grid;place-items:center}.g-knock .trail b{font:400 calc(5.4*var(--u))/1 var(--display)}
+.g-knock .trail svg{width:calc(7.4*var(--u));height:calc(7.4*var(--u))}
+.g-knock .trail li+li::before{content:"";position:absolute;left:calc(-4*var(--u));top:50%;width:calc(3*var(--u));height:calc(.4*var(--u));background:var(--brass)}
+.g-knock .trail .last{color:var(--accent);animation:slap .3s both}
+
+/* One goes, or one settles in */
+.g-knock .leaving .middle,.g-knock .staying .middle{grid-template-columns:calc(38*var(--u)) 1fr;align-items:center;gap:calc(4*var(--u))}
+.g-knock .leaving:has(.many) .middle{grid-template-columns:calc(22*var(--u)) 1fr}.g-knock .leaving:has(.many) .pane-out{zoom:.6}
+.g-knock .text{display:grid;gap:calc(2.4*var(--u));justify-items:center}
+.tv.g-knock .text .word{font-size:calc(min(17,64/(var(--n) + .1)*2.5)*var(--u))}
+.g-knock .pane-out,.g-knock .settled{position:relative;width:calc(38*var(--u))}.g-knock .pane-out>svg:first-child,.g-knock .settled>svg:first-child{width:100%;display:block}
+.g-knock .night{fill:#1d3b57}.g-knock .moon{fill:#f6efc4}.g-knock .frame{fill:#7b4d1a;fill-rule:evenodd;stroke:#d9a441;stroke-width:1}
+.g-knock .wing{fill:#5b2230}.g-knock .seat{fill:#7d3142}
+.g-knock .spirit{position:absolute;fill:#0c1812;overflow:visible}.g-knock .sheet{fill:#dcebb9}.g-knock .hat{fill:#1f3a5c;stroke:#0c1812;stroke-width:1.5}
+.g-knock .pane-out .spirit{width:calc(22*var(--u));left:calc(9*var(--u));top:calc(12*var(--u));animation:away 4.6s .5s both cubic-bezier(.5,0,.7,1)}
+@keyframes away{0%{transform:translateY(60%)}25%{transform:translateY(8%)}45%{transform:translateY(12%) rotate(-6deg)}100%{transform:translate(48%,-46%) scale(.16) rotate(12deg)}}
+.g-knock .settled .spirit{width:calc(23*var(--u));left:calc(7.5*var(--u));top:calc(8*var(--u));animation:sit 1.1s both cubic-bezier(.3,1.5,.5,1)}.g-knock .settled .spirit:not(:last-child){left:calc(-9*var(--u));top:calc(20*var(--u));width:calc(18*var(--u));animation-delay:.9s}@keyframes sit{from{transform:translateY(-70%);opacity:0}}
+
+/* The candle is out */
+.tv.g-knock.dark{background-color:#050907;background-blend-mode:multiply}
+.g-knock.dark .room{background:#030605c4}.g-knock.dark .sitter{opacity:.07}.g-knock.dark .maud>svg>ellipse{opacity:.1}.g-knock.dark .maud b{opacity:.6}
+.g-knock.dark .board{background:#0a1a14;border-color:#33230f;outline-color:#6b5426}.g-knock.dark .m{--cut:#0a1a14;color:#a3b583}.g-knock.dark .lit{color:#fff0b8}
+
+/* The street at dawn */
+.tv.g-knock.outside{background:linear-gradient(#14233a,#2f4356 60%,#6a5646)}
+.g-knock .night-out h2,.g-knock .night-out p{position:relative}.g-knock .night-out{position:absolute;inset:calc(8*var(--u)) 0 calc(3*var(--u));display:grid;justify-items:center;align-content:center;gap:calc(1.4*var(--u))}
+.g-knock .house{height:calc(64*var(--u));overflow:visible}.g-knock .house .wall{position:static;fill:#0d1712}.g-knock .house .line{stroke:#2e4337;stroke-width:1.6;fill:none}.g-knock .lawn{fill:#0a120e}.g-knock .porch{fill:#24180a}
+.g-knock .pane{fill:#1b2b24}.g-knock .pane.on{fill:#f2bd52}.g-knock .who{fill:#dcebb9}.g-knock .who-eyes{stroke:#0c1812;stroke-width:1.8;stroke-linecap:round}
+.g-knock .flying{fill:#e8f2cd;animation:up 1.4s calc(var(--i)*.22s + .4s) both}@keyframes up{from{transform:translateY(110px);opacity:0}}
+
+.tv.home.g-knock .over h1{font-size:calc(14*var(--u))}
+
+/* One phone passed round: the table above, the finger below */
+.pass .g-knock .candle{pointer-events:none}
+@container (max-aspect-ratio:1/1){
+  .g-knock .middle{inset:calc(14*var(--u)) calc(4*var(--u)) calc(52*var(--u))}
+  .g-knock .leaving .middle,.g-knock .staying .middle,.g-knock .leaving:has(.many) .middle{grid-template-columns:1fr}
+  .g-knock .wall{top:auto;height:calc(40*var(--u));right:calc(8*var(--u));bottom:calc(6*var(--u));width:calc(30*var(--u))}
+  .g-knock .candle{left:calc(8*var(--u));bottom:calc(4*var(--u));zoom:.62}
+  .g-knock .haunting .wall{display:none}.g-knock .haunting .middle{inset:0}
+  .g-knock .plaque{left:50%;translate:-50%;bottom:auto;top:calc(9*var(--u));font-size:calc(4.6*var(--u))}
+  .g-knock .board{left:calc(4*var(--u));top:calc(16*var(--u));width:calc(94*var(--u));height:calc(70*var(--u))}.g-knock .m{width:calc(10.4*var(--u));height:calc(10.4*var(--u))}
+  .g-knock .trail{left:calc(24*var(--u));top:calc(92*var(--u));width:calc(74*var(--u));gap:calc(4*var(--u))}
+  .g-knock .haunting .candle{left:0;zoom:.42}
+}
+.both .p-hand.g-knock{padding:10px 16px}.both .p-hand.g-knock header,.both .p-hand.g-knock h1{display:none}
+.both .p-hand.g-knock .ask{gap:6px}.both .p-hand.g-knock .point{aspect-ratio:auto;height:max(160px,20dvh)}.both .p-hand.g-knock .lbl{margin:0 0 4px}.both .p-hand.g-knock .ctl-point~.ctl-choose .opts{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}.both .p-hand.g-knock .opts button{font-size:17px!important;padding:6px 4px!important;grid-column:auto!important}.both .p-hand.g-knock .quiet{margin-top:-6px}
+@media (min-aspect-ratio:1/1){
+  .both .p-tv.g-knock{--u:min(1vh,.348vw);width:62%;height:100%}.both .p-hand.g-knock{inset:0 0 0 62%}
+}
+@media (min-aspect-ratio:1/1) and (max-aspect-ratio:161/100){.both .p-tv.g-knock{--u:min(.6vw,.8vh)}}
