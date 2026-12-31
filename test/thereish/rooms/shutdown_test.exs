@@ -179,17 +179,12 @@ defmodule Thereish.Rooms.ShutdownTest do
 
   test "a refused Mask task start leaves the Room live", ctx do
     room = GenServer.whereis(Server.via(ctx.slug))
-    assert :ok = Supervisor.terminate_child(Thereish.Supervisor, Thereish.Steward.Tasks)
-    {:ok, limited} = Task.Supervisor.start_link(name: Thereish.Steward.Tasks, max_children: 0)
 
-    try do
+    refusing_steward_starts(fn ->
       assert :ok = Rooms.give(ctx.slug, ctx.mara.id, "deep canyon")
       assert GenServer.whereis(Server.via(ctx.slug)) == room
       assert Rooms.snapshot(ctx.slug, ctx.mara.id).phase == :giving
-    after
-      Supervisor.stop(limited)
-      assert {:ok, _} = Supervisor.restart_child(Thereish.Supervisor, Thereish.Steward.Tasks)
-    end
+    end)
   end
 
   test "a Registry partition crash leaves one Room process for the Code", %{slug: slug} do

@@ -385,11 +385,7 @@ defmodule Thereish.Steward do
     end
   end
 
-  @doc """
-  Builds failure provenance for a Foley voice failure.
-  """
-  @spec voice_failure(term()) :: map()
-  def voice_failure(reason) do
+  defp voice_failure(reason) do
     {provider, voice} = voice_provenance()
 
     %{

@@ -2323,17 +2323,12 @@ defmodule Thereish.RoomsTest do
     test "a refused Bookends request lets the next Speaker claim ask again", ctx do
       room = GenServer.whereis(Server.via(ctx.slug))
       Rooms.subscribe(ctx.slug)
-      assert :ok = Supervisor.terminate_child(Thereish.Supervisor, Thereish.Steward.Tasks)
-      {:ok, limited} = Task.Supervisor.start_link(name: Thereish.Steward.Tasks, max_children: 0)
 
-      try do
+      refusing_steward_starts(fn ->
         assert :ok = Rooms.claim_speaker(ctx.slug, ctx.token_a)
         assert {:error, :not_found} = Rooms.voice_audio(ctx.slug, 1, :bookends)
         refute_received {:bookends_ready, 1}
-      after
-        Supervisor.stop(limited)
-        assert {:ok, _} = Supervisor.restart_child(Thereish.Supervisor, Thereish.Steward.Tasks)
-      end
+      end)
 
       assert :ok = Rooms.release_speaker(ctx.slug, ctx.token_a)
       assert :ok = Rooms.claim_speaker(ctx.slug, ctx.token_a)
