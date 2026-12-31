@@ -22,6 +22,12 @@ defmodule ThereishWeb.Router do
     plug :accepts, ["json"]
   end
 
+  # The party pack is static files and its own socket. It has no session, so its
+  # address goes through no pipeline and sets no cookie.
+  scope "/", ThereishWeb do
+    get "/party", PartyController, :show
+  end
+
   scope "/", ThereishWeb do
     pipe_through :browser
 

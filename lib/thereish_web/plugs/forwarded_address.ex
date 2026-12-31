@@ -29,6 +29,18 @@ defmodule ThereishWeb.Plugs.ForwardedAddress do
   end
 
   @doc """
+  The same reading for a socket, which has a peer and headers but no connection
+  for this plug to have rewritten.
+  """
+  def address(peer, headers) do
+    if trusted_hop?(peer) do
+      RemoteIp.from(headers, headers: ["x-forwarded-for"]) || peer
+    else
+      peer
+    end
+  end
+
+  @doc """
   The bridge gateway that dials the published app port, or `nil` outside the
   app container.
 
