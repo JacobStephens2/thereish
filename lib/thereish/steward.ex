@@ -58,6 +58,7 @@ defmodule Thereish.Steward do
   require Logger
 
   alias Thereish.Chronicle
+  alias Thereish.Foley.Voice
   alias Thereish.Repo
   alias Thereish.Steward.Assay
   alias Thereish.Steward.Digest
@@ -479,6 +480,21 @@ defmodule Thereish.Steward do
   end
 
   @doc """
+  Starts Bookends or Verdict speech under the Room's Work process.
+
+  Acknowledges dispatch with `:ok`. Work completes the command with the clip
+  or with zero-cost Voice failure metadata, including for a refused start or
+  a worker lost before answering.
+  """
+  @spec start_voice(Work.t(), Work.key(), String.t(), (Voice.result() -> term())) :: :ok
+  def start_voice(work, key, line, to_message) do
+    Work.reply(work, key, fn -> speak(line) end, fn
+      {:error, reason} -> to_message.({:error, voice_failure(reason)})
+      {:ok, _clip} = result -> to_message.(result)
+    end)
+  end
+
+  @doc """
   Asks the Scribe to name a Room with one four-letter word that nods to the
   Chronicles in `chronicles` and avoids `taken_codes`, answering both word and
   quip.
@@ -517,8 +533,9 @@ defmodule Thereish.Steward do
   end
 
   @doc """
-  Runs `call` under the Steward's task supervisor and sends the caller
-  `to_message.(answer)` exactly once, for the calls nobody waits on.
+  Starts an unmonitored task that sends the caller `to_message.(answer)`.
+  The caller receives the start result directly. A worker lost before sending
+  leaves the caller waiting for its own cutoff.
 
   The answer is whatever `call` returned. A call that raises answers
   `{:error, exception}`, and one that exits or throws answers

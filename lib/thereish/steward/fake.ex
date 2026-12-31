@@ -351,6 +351,10 @@ defmodule Thereish.Steward.Fake do
     if delay > 0, do: Process.sleep(delay)
 
     case voice_mode() do
+      {:hold, recipient} ->
+        send(recipient, {:speaking, self()})
+        Process.sleep(:infinity)
+
       :ok ->
         if recipient = config_get(:voice_recipient, nil) do
           send(recipient, {:fake_speak, line})
