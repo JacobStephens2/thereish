@@ -3,6 +3,57 @@ defmodule Thereish.Steward.WorkTest do
 
   alias Thereish.Steward.Work
 
+  test "reply delivers a returned answer as one completed command" do
+    work = Work.new()
+    request = make_ref()
+
+    assert :ok =
+             Work.reply(work, {:voice, request}, fn -> {:ok, :audio} end, &{:spoken, request, &1})
+
+    assert_receive {:steward_work, ref, {:completed, {:spoken, ^request, {:ok, :audio}}}}
+    assert is_reference(ref)
+    refute_receive {:steward_work, _, _}
+  end
+
+  test "reply preserves adapter errors, raises, throws and caught exits" do
+    work = Work.new()
+
+    for {call, reason} <- [
+          {fn -> {:error, :unavailable} end, :unavailable},
+          {fn -> raise "offline" end, RuntimeError.exception("offline")},
+          {fn -> throw(:refused) end, {:throw, :refused}},
+          {fn -> exit(:shutdown) end, {:exit, :shutdown}}
+        ] do
+      request = make_ref()
+      assert :ok = Work.reply(work, {:voice, request}, call, &{:spoken, request, &1})
+      assert_receive {:steward_work, _, {:completed, {:spoken, ^request, {:error, ^reason}}}}
+    end
+
+    refute_receive {:steward_work, _, _}
+  end
+
+  test "reply completes once with the exit of a worker killed before answering" do
+    work = Work.new()
+    owner = self()
+    request = make_ref()
+
+    call = fn ->
+      send(owner, {:speaking, self()})
+      Process.sleep(:infinity)
+    end
+
+    assert :ok = Work.reply(work, {:voice, request}, call, &{:spoken, request, &1})
+    assert_receive {:speaking, worker}
+    monitor = Process.monitor(worker)
+    Process.exit(worker, :kill)
+    assert_receive {:DOWN, ^monitor, :process, ^worker, :killed}
+
+    assert_receive {:steward_work, _,
+                    {:completed, {:spoken, ^request, {:error, {:exit, :killed}}}}}
+
+    refute_receive {:steward_work, _, _}
+  end
+
   test "replacing a key waits for its previous worker and only the replacement answers" do
     work = Work.new()
     key = {{:giving, make_ref()}, "seat"}

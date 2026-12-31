@@ -1,8 +1,13 @@
 defmodule Thereish.Steward.Work do
   @moduledoc """
   Owns the Steward workers for one Room or score queue. A scope groups work
-  that must be retired together. Each admitted invocation answers its owner
-  with `{:steward_work, ref, {:completed, command} | {:failed, reason}}`.
+  that must be retired together. The owner receives one `message/0` on worker
+  exit unless it cancelled the scope or replaced the key. Owner exit retires
+  all outstanding workers.
+
+  `start/5` returns admission to the caller and reports a worker lost before
+  answering as `{:failed, reason}`. `reply/4` delivers a completed command
+  even for a refused start or a lost worker.
   """
 
   use GenServer
@@ -10,6 +15,8 @@ defmodule Thereish.Steward.Work do
   @type t :: pid()
   @type scope :: term()
   @type key :: {scope(), term()}
+  @type message :: {:steward_work, reference(), {:completed, term()} | {:failed, term()}}
+  @typep command_builder :: (term() -> term())
   @typep bound :: (term(), (-> term()) -> term())
 
   @pending 0
@@ -40,7 +47,7 @@ defmodule Thereish.Steward.Work do
   `{:error, :timeout}`. An optional `:on_timeout` prepares a different command
   from the elapsed time.
   """
-  @spec start(t(), key(), (-> term()) | (bound() -> term()), (term() -> term()), keyword()) ::
+  @spec start(t(), key(), (-> term()) | (bound() -> term()), command_builder(), keyword()) ::
           {:ok, reference()} | {:error, term()}
   def start(work, key, call, to_message, opts \\ [])
 
@@ -50,6 +57,20 @@ defmodule Thereish.Steward.Work do
 
   def start(work, key, call, to_message, opts) do
     GenServer.call(work, {:start, key, call, to_message, opts[:on_timeout]}, :infinity)
+  end
+
+  @doc """
+  Dispatches a call and acknowledges it with `:ok`. The owner receives
+  `{:steward_work, ref, {:completed, command}}` with a private delivery ref.
+
+  Work runs the total, side-effect-free command builder on the returned answer,
+  `{:error, exception}` for a raise or `{:error, {kind, reason}}` for a throw
+  or exit. A refused start supplies `{:error, reason}`; a worker that exits
+  without an answer supplies `{:error, {:exit, reason}}`.
+  """
+  @spec reply(t(), key(), (-> term()), command_builder()) :: :ok
+  def reply(work, key, call, to_message) do
+    GenServer.call(work, {:reply, key, call, to_message}, :infinity)
   end
 
   @doc "Retires all workers in the scope and waits for them to exit."
@@ -86,36 +107,58 @@ defmodule Thereish.Steward.Work do
 
   @impl true
   def handle_call({:start, key, call, to_message, on_timeout}, _from, state) do
+    run = fn status ->
+      bound = fn deadline_ms, adapter_call ->
+        within_deadline(deadline_ms, status, adapter_call)
+      end
+
+      to_message.(answer(fn -> call.(bound) end))
+    end
+
+    timeout = on_timeout || fn _elapsed -> to_message.({:error, :timeout}) end
+    {admission, state} = launch(state, key, run, {:start, timeout})
+    {:reply, admission, state}
+  end
+
+  def handle_call({:reply, key, call, to_message}, _from, state) do
+    {admission, state} = launch(state, key, fn _status -> answer(call) end, {:reply, to_message})
+
+    case admission do
+      {:ok, _ref} ->
+        :ok
+
+      {:error, _reason} = error ->
+        send(state.owner, {:steward_work, make_ref(), {:completed, to_message.(error)}})
+    end
+
+    {:reply, :ok, state}
+  end
+
+  def handle_call({:cancel, scope}, _from, state) do
+    {:reply, :ok, retire(state, fn {group, _item} -> group == scope end)}
+  end
+
+  defp launch(state, key, run, delivery) do
     state = retire(state, &(&1 == key))
     status = :atomics.new(1, [])
     started_at = System.monotonic_time(:millisecond)
 
-    case start_task(fn ->
-           bound = fn deadline_ms, adapter_call ->
-             within_deadline(deadline_ms, status, adapter_call)
-           end
-
-           to_message.(answer(fn -> call.(bound) end))
-         end) do
+    case start_task(fn -> run.(status) end) do
       {:ok, task} ->
         invocation = %{
           key: key,
           task: task,
           status: status,
           result: nil,
-          on_timeout: on_timeout || fn _elapsed -> to_message.({:error, :timeout}) end,
+          delivery: delivery,
           started_at: started_at
         }
 
-        {:reply, {:ok, task.ref}, put_in(state.running[task.ref], invocation)}
+        {{:ok, task.ref}, put_in(state.running[task.ref], invocation)}
 
       {:error, _reason} = error ->
-        {:reply, error, state}
+        {error, state}
     end
-  end
-
-  def handle_call({:cancel, scope}, _from, state) do
-    {:reply, :ok, retire(state, fn {group, _item} -> group == scope end)}
   end
 
   defp start_task(call) do
@@ -131,9 +174,10 @@ defmodule Thereish.Steward.Work do
     {:stop, :normal, state}
   end
 
-  def handle_info({ref, command}, state) when is_map_key(state.running, ref) do
+  def handle_info({ref, result}, state) when is_map_key(state.running, ref) do
+    # The worker returns a command for start/5 or the raw answer for reply/4.
     # A completed call releases its scope only once its worker has exited.
-    {:noreply, put_in(state.running[ref].result, {:completed, command})}
+    {:noreply, put_in(state.running[ref].result, {:completed, result})}
   end
 
   def handle_info({:DOWN, ref, :process, _pid, reason}, state) do
@@ -149,11 +193,21 @@ defmodule Thereish.Steward.Work do
 
   def handle_info(_message, state), do: {:noreply, state}
 
-  defp completion(invocation, reason) do
+  defp completion(%{delivery: {:reply, to_message}, result: result}, reason) do
+    answer =
+      case result do
+        {:completed, answer} -> answer
+        nil -> {:error, {:exit, reason}}
+      end
+
+    {:completed, to_message.(answer)}
+  end
+
+  defp completion(%{delivery: {:start, on_timeout}} = invocation, reason) do
     cond do
       :atomics.get(invocation.status, 1) == @expired ->
         elapsed = System.monotonic_time(:millisecond) - invocation.started_at
-        {:completed, invocation.on_timeout.(elapsed)}
+        {:completed, on_timeout.(elapsed)}
 
       invocation.result ->
         invocation.result

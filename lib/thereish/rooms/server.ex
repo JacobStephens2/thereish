@@ -32,6 +32,12 @@ defmodule Thereish.Rooms.Server do
   draw. Play names the scope to cancel at the Author deadline, on Try again,
   or on New Gives. The Room still cancels a departed Page's score through
   Foley's queue.
+
+  The Room's Work process monitors each Bookends and Verdict call under its
+  opaque Voice request and retires outstanding workers when the Room exits.
+  Even a refused start or lost worker delivers a completed `:voice_spoken`
+  command. Voice decides whether the request still counts, and Pages releases
+  a held Entry when the matching Verdict speech succeeds or fails.
   """
   use GenServer, restart: :permanent
 
@@ -118,13 +124,7 @@ defmodule Thereish.Rooms.Server do
     end
   end
 
-  # The failure metadata reads the Steward's adapter config, so it is made
-  # here and Play decides where it goes.
   @impl true
-  def handle_info({:voice_spoken, request, {:error, reason}}, state) do
-    heard(state, {:voice_spoken, request, {:error, Steward.voice_failure(reason)}})
-  end
-
   def handle_info({:steward_work, _ref, {:completed, command}}, state), do: heard(state, command)
   def handle_info({:steward_work, _ref, {:failed, _reason}}, state), do: {:noreply, state}
   def handle_info(message, state), do: heard(state, message)
@@ -280,7 +280,7 @@ defmodule Thereish.Rooms.Server do
   end
 
   defp perform({:speak, request, line}, state, _now) do
-    Steward.answer_later(fn -> Steward.speak(line) end, &{:voice_spoken, request, &1})
+    Steward.start_voice(state.work, {:voice, request}, line, &{:voice_spoken, request, &1})
     state
   end
 
