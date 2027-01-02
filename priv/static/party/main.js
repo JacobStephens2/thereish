@@ -21,7 +21,8 @@ function door() {
   app.className = 'door'
   app.innerHTML = text(html`<h1>Biscuits and<br>Accusations</h1>
     <form><label for="code">Join a game</label><input id="code" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" spellcheck="false"><button class="go">Join</button></form>
-    <nav><a class="big" href="#tv">This is the big screen</a><a class="big" href="#pass">Play with one phone</a></nav>`)
+    <nav><a class="big" href="#tv">This is the big screen</a><a class="big" href="#pass">Play with one phone</a></nav>
+    <footer><a href="https://thereish.app/">Play Thereish</a></footer>`)
   app.querySelector('form').onsubmit = e => { e.preventDefault(); const c = app.querySelector('input').value.trim(); if (/^[a-z]{4}$/i.test(c)) location.hash = c.toUpperCase() }
 }
 // Leaving a game for another screen starts clean; from the door nothing is on yet.

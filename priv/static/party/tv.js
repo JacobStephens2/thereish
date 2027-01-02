@@ -5,6 +5,7 @@ import {face} from './faces.js'
 import {runHost} from './host.js'
 import {tvNet} from './net/index.js'
 import {MAX_SEATS} from './table.js'
+import {leave} from './leave.js'
 import * as sound from './sound.js'
 
 const REMOTE = !!(globalThis.tizen || globalThis.PalmSystem || globalThis.PartyApp)
@@ -130,11 +131,6 @@ function remote(app, h) {
     const [x, y] = mid(at)
     const near = all.filter(b => b !== at).map(b => { const [a, c] = mid(b), along = (a - x) * dx + (c - y) * dy, off = Math.abs((a - x) * dy) + Math.abs((c - y) * dx); return {b, along, far: along + off * 2} }).filter(o => o.along > 4).sort((a, b) => a.far - b.far)
     near[0]?.b.focus()
-  }
-  const leave = () => {
-    if (globalThis.tizen) return tizen.application.getCurrentApplication().exit()
-    if (globalThis.PartyApp) return PartyApp.exit() // Fire TV, see tv/firetv
-    globalThis.close()
   }
   // Back stops the clock and asks, because one wrong press should not end an evening.
   const back = () => {
