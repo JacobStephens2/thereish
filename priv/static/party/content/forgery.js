@@ -200,7 +200,7 @@ const PROMPTS = [
   ["@ [were|was] not listening and now <has> to answer. @ say~s:", "I think we all know what I think", "Yes? No. Which one is good?"],
   ["It is @'s turn to wash up. @ say~s:", "It needs to soak until Thursday", "I did a fork on Sunday"],
   ["@ fell asleep during a friend's story. @ say~s:", "I shut my eyes to picture it", "So did he get the boat back?"],
-  ["@ <has> lost something a friend lent @. @ say~s:", "It's very safe, wherever it is", "Did you like it a lot, or a normal amount?"],
+  ["@ <has> lost a thing borrowed from a friend. @ say~s:", "It's very safe, wherever it is", "Did you like it a lot, or a normal amount?"],
   ["@ <is> lost and will not admit it. @ say~s:", "I've always wanted to see this wall", "Trust me, that tree is new"],
 
   // Speeches and big moments
@@ -211,7 +211,7 @@ const PROMPTS = [
   ["@'s team is ten goals down at half-time. @ tell~s the players:", "Has anyone tried running?", "They're only better than us at football"],
   ["@ write~s a life story. The first line:", "It was not my fault", "I was a beautiful baby, and then it stopped"],
   ["@ <is> flying the plane and it gets bumpy. @ announce~s:", "That was a cloud. I think", "Hold on to something. Not me"],
-  ["@ phone~s [yourself|{name}] at fifteen. @ say~s:", "Put the scissors down", "Buy a house. Any house"],
+  ["A time machine takes @ back to age fifteen. @ shout~s:", "Put the scissors down", "Buy a house. Any house"],
   ["The news asks @ about a very small fire. @ say~s:", "I've seen bigger toast", "Is this live? Hello, everyone"],
   ["A spaceship lands. @ say~s to the alien:", "You can't park there", "Take me with you"],
   ["There is a ghost in the kitchen. @ say~s to it:", "Put the kettle on while you're up", "You can stay, but no moaning"],
@@ -238,8 +238,8 @@ const PROMPTS = [
   ["@ <has> been camping. @'s review:", "Like home, but with everything taken away", "A slug got in my shoe and I let him"],
   ["@ review~s being a grown-up:", "Mostly bins", "Too many passwords"],
   ["@ review~s this evening so far:", "The company is mixed", "I've sat on worse chairs"],
-  ["[You review your own|{name} reviews {name}'s] singing:", "Brave", "The shower has never complained"],
-  ["[You review your own|{name} reviews {name}'s] driving:", "Everyone got there in the end", "That wall came out of nowhere"],
+  ["Someone asks about @'s singing. @ say~s:", "Brave", "The shower has never complained"],
+  ["Someone asks about @'s driving. @ say~s:", "Everyone got there in the end", "That wall came out of nowhere"],
   ["A friend's play was long and terrible. @ say~s to the friend:", "You were so loud!", "I can't believe you learned it all"],
   ["@ look~s at a painting that is all one colour. @ say~s:", "I think it's upside down", "We've got that in the bathroom"],
   ["@ survive~s a children's party. @ say~s:", "There's jelly in my ear", "I've been a horse for two hours"],
@@ -268,7 +268,7 @@ const PROMPTS = [
   ["@ wake~s up with a hangover. @ say~s:", "Turn the carpet down", "Whose hat is this?", GROWN_UP],
   ["It is midnight at the bar. @ tell~s the bartender:", "Surprise me, but cheaply", "You're the only one who listens", GROWN_UP],
   ["@'s gravestone says:", "I told you I was tired", "Keep off the grass", GROWN_UP],
-  ["[You record a message for your own|{name} records a message for {name}'s] funeral:", "Nobody wear beige", "Stop crying and check under the bed", GROWN_UP],
+  ["A message from @, to be played at the funeral:", "Nobody wear beige", "Stop crying and check under the bed", GROWN_UP],
   ["@ join~s a dating app. The first message:", "I'm better from the left", "Do you own a ladder? I have a gutter", GROWN_UP],
   ["@ want~s to set the mood. @ say~s:", "I've changed the sheets", "I bought a candle. It smells of ham", GROWN_UP],
   ["@ <is> tipsy at lunch. @ say~s:", "I'm not drunk, the table moved", "Let's never go back to work", GROWN_UP],
@@ -298,11 +298,292 @@ export const prompts = PROMPTS.map(([t, one, two, adult]) => ({you: form(t, true
 
 // The worked example at the start: {name} is somebody here, the truth is the odder of
 // the two, and the forgery is what anybody would have guessed.
-export const SAMPLES = [
-  {moment: '{name} is an hour late and texts:', truth: 'I am not late. You are all early', fake: 'So sorry! Nearly there'},
-  {moment: '{name} burns the dinner and says:', truth: 'It was like that in the shop', fake: 'Oh no. Shall we order pizza?'},
-  {moment: '{name} meets a king and says:', truth: 'Is that hat heavy?', fake: 'It is an honour, sir'},
-  {moment: '{name} drops a friend\'s phone in the sea and says:', truth: 'It wanted to be free', fake: 'I am so sorry, I will buy you a new one'},
-  {moment: '{name} gets a parking ticket and says:', truth: 'Lovely handwriting', fake: 'I was only gone for five minutes!'},
-  {moment: '{name} is asked to say a few words and says:', truth: 'A few words', fake: 'Thank you all so much for coming'},
-]
+export const examples = [
+  ["{name} is an hour late and texts:", "I am not late. You are all early", "So sorry! Nearly there"],
+  ["{name} burns the dinner and says:", "It was like that in the shop", "Oh no. Shall we order pizza?"],
+  ["{name} meets a king and says:", "Is that hat heavy?", "It is an honour, sir"],
+  ["{name} drops a friend's phone in the sea and says:", "It wanted to be free", "I am so sorry, I will buy you a new one"],
+  ["{name} gets a parking ticket and says:", "Lovely handwriting", "I was only gone for five minutes!"],
+  ["{name} is asked for a few words and says:", "A few words", "Thank you all so much for coming"],
+  ["{name} finds a snake in the kitchen and says:", "Are you here about the mice?", "Nobody move"],
+  ["{name} wins a cake and says:", "I need one fork", "Who wants a slice?"],
+  ["{name} sits on a wet bench and says:", "I have decided to enjoy it", "Oh no, my trousers"],
+  ["{name} is woken at four in the morning and says:", "Did we win?", "Do you know what time it is?"],
+  ["{name} forgets a friend's birthday and texts:", "You do not look older, so I did not notice", "I am the worst. Happy birthday!"],
+  ["{name} holds a new baby and says:", "We have the same hair", "So tiny!"],
+  ["{name} falls off a chair and says:", "I was finished with it", "I am fine, I am fine"],
+  ["{name} tries on a terrible hat and says:", "I will wear it home", "Be honest, is it me?"],
+  ["{name} sees a whale and says:", "Who is steering?", "Quick, get a photo!"],
+  ["{name} gets lost in a furniture shop and says:", "We live in this wardrobe now", "Have we been past this lamp?"],
+  ["{name} is stopped by airport security and says:", "That is my emergency cheese", "Sorry, I forgot about the water"],
+  ["{name} breaks a chair at a friend's house and says:", "You have a chair problem", "I will pay for that"],
+  ["{name} gets soaked by a bus and says:", "And I had only just dried", "Did you see that?"],
+  ["{name} comes last in a race and says:", "I wanted a longer go", "It is the taking part that counts"],
+  ["{name} finds a spoon in a coat pocket and says:", "So it begins", "How did that get there?"],
+  ["{name} meets the neighbour's new goat and says:", "At last, somebody sensible", "Is it allowed in the garden?"],
+  ["{name} is asked to be quiet in a library and says:", "I was reading aloud to the books", "Sorry, sorry"],
+  ["{name} opens a door marked Staff Only and says:", "I have been promoted", "Oops, wrong door"],
+].map(([moment, truth, fake]) => ({moment, truth, fake}))
+
+// What the subject may say when the ink is dry. {r} is the only one who was right, {w}
+// the only one who was wrong, {f} the forgery the subject liked. Two friends may be all
+// there are, so nothing here speaks of a crowd.
+const lines = t => t.trim().split('\n').map(l => l.trim())
+export const last = {
+  all: lines(`
+    I need some new material
+    You know me too well
+    Am I that obvious?
+    I feel very loved
+    I have no secrets left
+    Next time I will lie
+    That is what I get for being honest
+    So you do listen
+    I would like to be more mysterious
+    I should get out more
+    Somebody talked
+    Fine. That was me
+    Have you been reading my diary?
+    I blame my face
+    That was meant to be a hard one
+    Same time next week, then
+    I am changing all my passwords
+    I thought it was quite subtle
+    Well, now I have to become somebody else
+    Give me a minute, I feel seen
+    You could at least have pretended
+    It is the kindest thing you have ever done to me
+    So much for my double life
+    I will be harder to read from tomorrow
+    I am a very short book
+    Please stop knowing me
+    This is why I never win at cards
+    Was it the spelling?
+    It sounded cleverer in my head
+    I suppose I do say that a lot
+    Then who am I fooling?
+    My lawyer told me not to write that
+    Good. I was worried it was just me
+    You may all have my spare key
+    I am flattered and a bit frightened
+    That is enough about me
+    I would have spotted me too
+    Full marks. No prize
+    It is almost as if we have met
+    I am going to need a disguise
+    Right, who has been following me?
+    I only have the one joke
+    There goes my career as a spy
+    I have been like this since I was four
+    Nobody else would say it, would they?
+    My cover is blown
+    I did try to sound normal
+    You win this one`),
+  none: lines(`
+    Have any of you ever met me?
+    I am going home
+    I am a mystery
+    Good. Keep it that way
+    Hello. Nice to meet you
+    I stand by every word
+    I will be in the kitchen
+    Who do you think I am?
+    I have never felt so alone
+    I thought we were close
+    My mother would have known
+    I was sitting right here
+    Shall I wear a name badge?
+    So you have never listened. Not once
+    That was the truest thing I have ever written
+    I am the real one. Hello
+    Years, we have known each other. Years
+    I might as well be a lamp
+    Perfect. Nobody can prove a thing
+    I would like to swap friends
+    You are all invited to get to know me
+    It was me. It was me the whole time
+    I hope you feel bad, and I hope it lasts
+    Even I am starting to doubt it
+    I have been replaced, and it went well
+    My own handwriting, and everything
+    I will start again. Hi
+    Then I can say what I like from now on
+    This explains my birthday presents
+    I am more complicated than I look
+    Was it too honest?
+    Nobody. Not even by accident
+    I shall be leaving you my nothing
+    So that is how well this is going
+    I could rob a bank
+    I will draw you a diagram
+    Did you think that was beneath me?
+    I have never been so insulted by a silence
+    I am taking my snacks with me
+    The dog down the road knows me better
+    Do I need to speak up?
+    There will be a test on me next week
+    I have layers
+    You have just described a stranger. With confidence
+    And you call yourselves my friends
+    I am going to stand here until somebody says sorry
+    Fooled you with the truth
+    I feel like a ghost at my own party`),
+  some: lines(`
+    I know who my friends are
+    Some of you may stay
+    Some of you were listening
+    I expected better from some of you
+    I am writing names down
+    We need to spend more time together
+    That has split the room
+    I will remember this on your birthdays
+    You had one job
+    Not bad. Not good
+    Those who knew, sit by me
+    I am moving some of you down the list
+    Half a hug each
+    The seating plan has just changed
+    I will be making two sizes of cake
+    Interesting. Very interesting
+    I saw that. I saw all of it
+    There are two kinds of friend
+    Some of you are getting socks this year
+    Hands up who was guessing
+    I would like a word with a few of you
+    To those who knew: thank you. To the others: really?
+    It is fine. It is fine. It is fine
+    I will speak to the wrong ones one at a time
+    My will is going to need another look
+    Well, that was useful
+    So it is like that, is it?
+    Some of you are on the good biscuits from now on
+    I did not know I was so divisive
+    Partly cloudy, with friends
+    This is going in the speech
+    Some of you knew. Some of you know nothing
+    I will be kind about it, in time
+    Let us all look at who got that wrong
+    I forgive you, in alphabetical order
+    The correct ones may borrow my car
+    I feel understood in places
+    Keep the good ones, throw the others back
+    Next year, a smaller party
+    I have never seen so many people look at the floor
+    Somewhere between love and a parking ticket
+    Good news for some of you
+    I shall be replying to some of your texts
+    You can tell a lot from a vote
+    We will say no more about it, until later
+    Would the wrong people please wash up?
+    A few of you have been paying attention
+    I will take what I can get`),
+  right: lines(`
+    At least {r} knows me
+    {r} is my favourite now
+    {r} gets my last chocolate
+    {r}, you may sit next to me
+    {r} is the only one I am driving home
+    Everyone be more like {r}
+    {r}, we need to talk about how you knew that
+    I am leaving everything to {r}
+    {r} can have my good chair
+    Thank you, {r}. I felt that
+    {r} actually reads my messages
+    If I go missing, ask {r}
+    {r}, have you been in my house?
+    {r} gets a proper birthday present
+    Somebody give {r} a biscuit
+    {r} and I will be at our own table
+    {r}, stop looking so pleased
+    I always said {r} was the clever one
+    From now on {r} may speak for me
+    {r} may have one favour. A small one
+    {r} gets it. {r} has always got it
+    I would trust {r} with my plants
+    {r}, blink if you are secretly me
+    One true friend. Hello, {r}`),
+  wrong: lines(`
+    {w}, how could you?
+    We will talk later, {w}
+    {w}, we have met
+    {w}, look at me when I am talking
+    I had such hopes for {w}
+    {w} can walk home
+    {w}, hand back the spare key
+    I am not angry, {w}. I am just quiet
+    {w}, what is my name?
+    Somebody introduce me to {w}
+    {w} is paying for dinner
+    {w}, I have photos of us together
+    Sleep well, {w}
+    {w} is doing the dishes
+    We all make mistakes. {w} makes them about me
+    {w}, was it something I said?
+    Everybody wave goodbye to {w}
+    {w} may think about that in the hall
+    {w}, this is going on your record
+    I am taking {w} off the emergency list
+    {w}, it was the one that sounded like me
+    No cake for {w}
+    {w}, I expected a card, at least
+    It is always {w}`),
+  liked: lines(`
+    I wish I had written {f}
+    I may start saying {f}
+    {f} is better than mine
+    I am having {f} printed on a mug
+    I would vote for {f} too
+    Give me {f} and I will say it was mine
+    I have definitely thought {f}
+    From now on, it is {f}
+    {f} is going on my front door
+    Somebody sew {f} on a cushion
+    Who told you about {f}?
+    I was so close to writing {f}`),
+  refused: lines(`
+    I would never say those things
+    Nobody does me like me
+    Those were not even close
+    Who were those people?
+    I have some notes for the forgers
+    Is that what you think I sound like?
+    I am sending the forgers back to school
+    Somebody out there is being very badly copied
+    I have been forged better by my bank
+    Not one of them had my sparkle
+    I am much funnier than that
+    Leave being me to the professionals`),
+  silent: lines(`
+    That really is me
+    I meant every word
+    You are all me now
+    I would like my words back
+    No further questions
+    You heard me
+    And I would say it again
+    That is all from me
+    I was under oath
+    Please do not clap
+    I said what I said
+    I would like that framed
+    Let us never speak of this again
+    I am available for weddings
+    Write that down
+    And I have more where that came from
+    My agent will be in touch
+    I have nothing to hide and nowhere to put it
+    That was my best side
+    I am as surprised as you are
+    Strike that from the record
+    I will not be taking this further
+    History will be kind to me
+    I regret nothing, so far
+    It was funnier the first time
+    Can we move on?
+    I was tired when I wrote that
+    Somebody fetch me a glass of water
+    I am only human, as you can see
+    Just as I planned
+    I would do it all again, but slower
+    Moving swiftly on`),
+}
