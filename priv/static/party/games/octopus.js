@@ -55,19 +55,21 @@ function stock(s, g) {
     const due = g.shuffle(HALVES.filter(h => c[h].wave === s.wave))
     // A half that joins one drawn earlier is always the living one, because the
     // other may be a piano.
-    due.forEach((h, i) => { const [alive, any] = PILES[s.waves][s.wave - 1]; Object.assign(c[h], word(s, g, h, i || (c.held && h === 'top') ? g.pick(any) : alive)) })
+    due.forEach((h, i) => { const [alive, any] = PILES[s.waves][s.wave - 1]; Object.assign(c[h], word(s, g, h, i || (c.held && h === 'top') ? g.pick(any) : alive, c[other(h)])) })
   }
 }
-function word(s, g, half, kind) {
+// Two halves of a person only make a person.
+const human = x => x?.word && (x.kind === 'person' || /^(someone|two children|a king) /.test(x.word))
+function word(s, g, half, kind, mate) {
   let card
-  for (let i = 0; i < 20; i++) { card = g.deal(half + '_' + kind)[0]; if (!s.used.includes(card.word)) break }
+  for (let i = 0; i < 20; i++) { card = g.deal(half + '_' + kind)[0]; if (!s.used.includes(card.word) && !(human(mate) && human(card))) break }
   s.used.push(card.word)
   const {alike, ...rest} = card
-  // In the last delivery two of the choices are other creatures as strange as
-  // this one, so that a long answer gives nothing away. None comes up twice.
-  const odd = kind === 'odd' ? g.shuffle(decks[half + '_odd'].filter(c => !s.used.includes(c.word) && (!c.adult || card.adult))).slice(0, 2).map(c => c.word) : []
+  // In the last delivery two choices share the joke and another is a creature
+  // as strange as this one, so that a long answer gives nothing away.
+  const odd = kind === 'odd' ? g.shuffle(decks[half + '_odd'].filter(c => !s.used.includes(c.word) && (!c.adult || card.adult))).slice(0, 1).map(c => c.word) : []
   s.used.push(...odd)
-  return {...rest, options: g.shuffle([bare(card.word), ...g.shuffle(alike).slice(0, 4 - odd.length), ...odd.map(bare)])}
+  return {...rest, options: g.shuffle([bare(card.word), ...(odd.length ? [...alike.slice(0, 2), g.pick(alike.slice(2))] : g.shuffle(alike).slice(0, 4)), ...odd.map(bare)])}
 }
 
 // Somebody who drew nothing still gets a creature: the shop finds a paper bag
@@ -380,7 +382,7 @@ export default {
         if (s.bought[pid] !== undefined) return {say: `The ${called(s.creatures[s.bought[pid]])} is yours`, hint: 'No refunds.'}
         const can = forSale(s, pid), own = shown(s).filter(c => made(c, pid))
         return {
-          say: 'Take one home', hint: 'For love. There are no points in it, but the favourite wins Best in Show.',
+          say: 'Take one home', hint: few(s) ? 'Your own too, if you love it most. The favourite wins Best in Show.' : 'For love. There are no points in it, but the favourite wins Best in Show.',
           controls: [{kind: 'choose', name: 'pet', options: [...shown(s).filter(c => !own.includes(c)), ...own].map(c => ({id: 'c' + s.creatures.indexOf(c), label: called(c), drawing: thumb(c), ...(own.includes(c) && {sub: 'Half yours', off: !can.includes(c)})}))}],
         }
       },
@@ -396,7 +398,7 @@ export default {
     // Nobody goes home without a rosette, and each says something true.
     prizes: {
       secs: s => 4 + s.prizes.length * .8, next: () => 'parade',
-      phone: (s, g, pid) => { const p = s.prizes.find(p => p.pid === pid); return p ? {say: p.title.replace('their', 'your'), hint: p.why.replace('is all theirs', 'is all yours').replace('they meant', 'you meant')} : {} },
+      phone: (s, g, pid) => { const p = s.prizes.find(p => p.pid === pid); return p ? {say: p.title.replace('their', 'your'), hint: p.why.replace('they meant', 'you meant')} : {} },
       tv: (s, g) => ({sfx: ['tada', 'pop', 'pop'], bare: true, body: html`${COUNTER}<section class="prizes"><h2>Everybody gets a rosette</h2><ul class="n${s.prizes.length}">${s.prizes.map((p, i) => html`<li style="--i:${i}">${ROSETTE}${face(g.color(p.pid), 'win', 60)}<p><b>${g.name(p.pid)}</b><strong>${p.title}</strong><span>${p.why}</span></p>${p.pet === null ? '' : tank(s.creatures[p.pet], HALVES)}</li>`)}</ul></section>`}),
     },
     // Everyone walks past once; the crowd's favourite comes last.
@@ -437,13 +439,13 @@ function prizes(s, g) {
     const known = drawn.reduce((n, x) => n + right(x.c, x.h).length, 0), lines = drawn.reduce((n, x) => n + x.art.length, 0)
     const show = top.find(c => made(c, pid)), lost = own.find(x => x.blank), took = s.creatures[s.bought[pid]], any = drawn.at(-1)?.c
     return [pid, [
-      ['Best in Show', show ? 1 : 0, show && `The ${show.top.by === pid ? 'top' : 'bottom'} of the ${called(show)} is all theirs.`, show],
+      ['Best in Show', show ? 1 : 0, show && `Drew the ${show.top.by === pid ? 'top' : 'bottom'} of the ${called(show)}.`, show],
       ['Ahead of their time', missed.length, missed.length && `Nobody was ready for ${missed[0].word}.`, missed[0]?.c],
       ['Wildest eye', alone.length, alone.length && `Was shown ${alone[0].c[alone[0].h].word} and said ${alone[0].o}.`, alone[0]?.c],
       ['Finest mystery', most?.takes.length > 1 ? most.takes.length : 0, most && `${named(most.word)[0].toUpperCase() + named(most.word).slice(1)} passed for ${most.takes.length} other things.`, most?.c],
       ['Great escape', lost ? 1 : 0, lost && `Was sent ${lost.c[lost.h].lost}. It is still out there.`, lost?.c],
       ['Sharpest eye', knew, `Knew ${count(knew, 'half', 'halves')} on sight.`],
-      ['Clearest pen', known, `${count(known, 'person', 'people')} knew what they were looking at.`, any],
+      ['Clearest pen', known, `Recognised ${known === 1 ? 'once' : known === 2 ? 'twice' : known + ' times'} tonight.`, any],
       ['Most ink', lines, `${count(lines, 'line')}, and they meant every one.`, any],
       ['Good home', took ? 1 : 0, took && `The ${called(took)} is in safe hands.`, took],
       ['Night shift', drawn.length ? 1 : 0, drawn.length && `Drew half of ${drawn.at(-1).word} in the dark.`, any],
@@ -457,7 +459,7 @@ function prizes(s, g) {
     const [title, , why, pet] = mine[0] || about[pid].find(([title, n]) => title === 'Good home' && n) || about[pid].at(-1)
     if (title !== 'Best in Show') gone.add(title)
     // A picture of what the prize is for; for the rest, one nobody has shown yet.
-    const own = pet && (!why.includes('lines') && !why.includes('looking at') ? pet : shown(s).find(c => made(c, pid) && !pics.has(c)) || pet)
+    const own = pet && (!why.includes('lines') && !why.includes('Recognised') ? pet : shown(s).find(c => made(c, pid) && !pics.has(c)) || pet)
     pics.add(own)
     given[pid] = {pid, title, why, pet: own ? s.creatures.indexOf(own) : null}
   }

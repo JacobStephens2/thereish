@@ -1,4 +1,5 @@
-// The stock of the pet shop. One line is one word:
+// The stock of the pet shop. In the last pile the first two wrong answers share the joke, so that it gives
+// nothing away. One line is one word:
 //   word; how it starts a name; how it ends one (each with a shorter piece after a slash); what its top half gets mistaken for; what its bottom half does
 // A half left empty has nothing in it that anybody could recognise, so nobody
 // is ever asked to draw it, and the name part it would need is a dash. No days,
@@ -70,7 +71,7 @@ a chef; Chef; ochef; mushroom, cupcake, cloud, nurse, popcorn; chessboard, golfe
 a plumber; -; umber; ; peach, mechanic, leaking tap, man under a sofa, bent pipe
 a scuba diver; Scub; odiver; astronaut, gas mask, elephant, welder, goldfish bowl; duck, frog, mermaid, clown, penguin
 a weightlifter; Weight; olifter; curtain rail, crab, man carrying a canoe, clothes rail, waiter; frog, baby, wrestler, table, man on a toilet
-a cowboy; Cowb; owboy; flying saucer, scarecrow, bank robber, fried egg, farmer; wishbone, kitchen tongs, letter A, motorcyclist, horseshoe
+a cowboy; Cowb; owboy; flying saucer, scarecrow, bank robber, fried egg, farmer; wishbone, kitchen tongs, wigwam, motorcyclist, horseshoe
 a bride; Brid; abride; ghost, curtain, beekeeper, shower, jellyfish; cupcake, bell, lampshade, snowdrift, tent
 a beekeeper; Beekeep/Beek; -; bride, lampshade, fencer, astronaut, birdcage;
 a dentist; Dentist/Dent; -; bank robber, surgeon, miner, welder, carpenter;
@@ -78,7 +79,7 @@ a mime artist; Mim; -; zebra, panda, window cleaner, prisoner, sailor;
 a fisherman; Fisherm/Fish; isherman/erman; lamp post, detective, man flying a kite, conductor, cowboy; person in rain boots, bathtub, rowing boat, firefighter, man in a puddle
 an orchestra conductor; Maestr; -; wizard, man swatting flies, angry waiter, penguin, knitting granny;
 a surfer; -; urfer; ; ironing board, tongue, shark, skateboarder, banana
-a skier; -; iskier; ; canoe, clown, letter X, grasshopper, railway track
+a skier; -; iskier; ; canoe, clown, crossed swords, grasshopper, railway track
 a cyclist; -; icyclist/yclist; ; pair of glasses, owl, two pizzas, circus bear, frog
 a boxer; Boxer; -; crab, man in oven gloves, cherries, lobster, kangaroo;
 a superhero; Super; uperhero/ero; bat, wrestler, swimmer, ninja, man in a towel; swimmer, curtain, gymnast, ballerina, man without trousers
@@ -94,7 +95,7 @@ a judge; Judg; -; sheep, poodle, carpenter, cauliflower, rock star;
 a magician; Magic; -; waiter, rabbit, snowman, penguin, chimney sweep;
 a knitting granny; Grann; anny; crab, judge, ball of wool, librarian, lobster; armchair, sledge, cat, rocking horse, ball of wool
 a genie; Gen; eenie; strongman, bald man, cloud, wrestler, swimmer; tornado, teapot, gravy boat, chimney, ghost
-a scarecrow; Scarecr/Scar; arecrow; letter T, cowboy, pumpkin, farmer, tightrope walker; broom, coat stand, haystack, palm tree, lamp post
+a scarecrow; Scarecr/Scar; arecrow; coat hanger, cowboy, pumpkin, farmer, tightrope walker; broom, coat stand, haystack, palm tree, lamp post
 a zombie; Zomb; ombie; pumpkin, scarecrow, person before coffee, dentist's patient, Egyptian mummy; commuter, toddler, broken deckchair, man with one shoe, ice skater
 a sleepwalker; Sleep; osleeper/eeper; zombie, robot, scarecrow, man who lost his glasses, forklift; slippers, ghost, stork, burglar, tightrope walker
 a tourist; Tour; ourist; photographer, tomato, lifeguard, explorer, fisherman; Roman soldier, hiker, toddler, gardener, football player
@@ -127,7 +128,7 @@ a bathtub; Bathtub/Bath; athtub; bowl of soup, bald man, cloud, hippo, champagne
 a grand piano; Pian; iano; shark, harp, sailing boat, coffin, open suitcase; cow, table, toy car, penguin, zebra
 an electric guitar; Guitar; oguitar; giraffe, toothbrush, garden fork, canoe paddle, key; snowman, violin, toilet seat, pear, vacuum cleaner
 a bicycle; Bicycl; icycle; deer, bull, shopping cart, crane, television aerial; glasses, two pizzas, binoculars, owl, pair of handcuffs
-an umbrella; Umbrell/Umbr; umbrella/ella; mushroom, tent, jellyfish, bat, tortoise; walking stick, letter J, fishing hook, flamingo, candy cane
+an umbrella; Umbrell/Umbr; umbrella/ella; mushroom, tent, jellyfish, bat, tortoise; walking stick, crowbar, fishing hook, flamingo, candy cane
 a birthday cake; Cak; -; hedgehog, burning house, crown, castle, candlestick;
 a burger; Burger; -; tortoise, helmet, bald man, hill, mushroom;
 a Christmas tree; Christmas/Tinsel; otree; wizard, church, rocket, starfish, party hat; hula skirt, broom, circus tent, plunger, bear in a skirt
@@ -138,12 +139,12 @@ a vacuum cleaner; Vacuum; ovacuum/acuum; golf club, snake, flamingo, walking sti
 a toaster; Toaster/Toast; -; graveyard, bed, bread bin, robot, bookshelf;
 a lawnmower; -; awnmower/omower; ; crocodile, racing car, vacuum cleaner, toothbrush, sheep
 a lamp post; Lamp; -; giraffe, flower, shower, lollipop, old telephone;
-a deckchair; Deckchair/Deck; ochair; ship's sail, stripy towel, mousetrap, hammock, pirate flag; pair of scissors, letter X, grasshopper, ironing board, camera tripod
-an ironing board; -; ironing; ; letter X, giraffe, pair of scissors, deckchair, grasshopper
+a deckchair; Deckchair/Deck; ochair; ship's sail, stripy towel, mousetrap, hammock, pirate flag; pair of scissors, crossed swords, grasshopper, ironing board, camera tripod
+an ironing board; -; ironing; ; pair of chopsticks, giraffe, pair of scissors, deckchair, grasshopper
 a grandfather clock; Clock; oclock; owl, church, sunflower, washing machine, moon in a hood; coffin, gong, lollipop, garden swing, tongue
 a tuba; Tub; -; satellite dish, flower, toilet, megaphone, shower;
 a drum kit; Drum; odrum; flying saucers, mushrooms, snail, cafe tables, hat stand; washing machine, barrel, birthday cake, wheel of cheese, clock
-a windmill; Windmill/Wind; -; letter X, helicopter, flower, crossed swords, kite;
+a windmill; Windmill/Wind; -; crossed swords, helicopter, flower, crossed swords, kite;
 a volcano; Volcan; -; fountain, person sneezing, ice cream, chimney, birthday cake;
 a helicopter; Helicopt/Helic; elicopter/opter; ceiling fan, palm tree, dragonfly, windmill, umbrella; sledge, skier, tadpole, fish, goldfish bowl
 a submarine; Submarin/Sub; -; whale, shark, bowler hat, scuba diver, shower;
@@ -152,7 +153,7 @@ a pirate ship; Ship; oship; washing line, tent, kite, skull, pillowcase; slice o
 a snow globe; Snowglob/Glob; -; bald man, light bulb, crystal ball, igloo, goldfish bowl;
 a jack-in-the-box; Jack; inabox; clown, snake, flower, surprised man, sock puppet; suitcase, birthday present, washing machine, coffee table, coiled spring
 a rocking horse; -; ockinghorse/ohorse; ; sledge, smile, banana, rowing boat, rocking chair
-a corkscrew; Corkscrew/Cork; orkscrew/oscrew; cheerleader, coat hanger, ballerina, person being arrested, letter T; pig's tail, coiled spring, drill, unicorn's horn, telephone wire
+a corkscrew; Corkscrew/Cork; orkscrew/oscrew; cheerleader, coat hanger, ballerina, person being arrested, coat hanger; pig's tail, coiled spring, drill, unicorn's horn, telephone wire
 a tornado; Tornad; ornado; ice cream, whipped cream, cloud, trumpet, coiled spring; drill, corkscrew, genie, ballerina, scribble
 a thundercloud; Thunder/Thund; understorm/ostorm; cauliflower, angry sheep, explosion, brain, bubble bath; electric shock, shower, broken umbrella, jellyfish, fork
 a haunted house; Haunt; auntedhouse/aunted; witch, church, castle, broken tooth, bat; garden shed, church, castle, staircase, open mouth
@@ -162,7 +163,7 @@ a shopping cart; -; opingcart/ocart; ; lawnmower, baby carriage, birdcage, rolle
 a unicycle; -; unicycle/icycle; ; plunger, magnifying glass, lollipop, pizza, pogo stick
 a bar stool; -; ostool; ; camera tripod, ladder, giraffe, plunger, mushroom
 a plunger; -; oplunger/unger; ; bell, wine glass, mushroom, lampshade, elephant's foot
-an anchor; Anchor; anchor; coat hanger, key, gymnast, corkscrew, letter T; fishing hook, smile, moustache, banana, whale's tail
+an anchor; Anchor; anchor; coat hanger, key, gymnast, corkscrew, coat hanger; fishing hook, smile, moustache, banana, whale's tail
 a trophy; Troph; -; monkey, man with big ears, teacup, flowerpot, sugar bowl;
 a fountain; Fountain/Fount; -; palm tree, whale, firework, shower, bunch of flowers;
 a birdcage; Birdcag/Cag; -; beekeeper, bell, hot air balloon, lampshade, wedding cake;
@@ -173,50 +174,50 @@ a birdcage; Birdcag/Cag; -; beekeeper, bell, hot air balloon, lampshade, wedding
 
 // Somebody, or some animal, having a bad day in exactly one half.
 const ODD = `
-a cat in a cone; Conecat/Con; -; sunflower, satellite dish, megaphone, lion, lampshade;
-someone stuck in a sweater; Sweater/Sweat; -; ghost, bank robber, tortoise, octopus, pile of laundry;
-someone sneezing; Sneez; -; volcano, trombone player, opera singer, shower, person who saw a mouse;
-someone with toothache; Tooth; -; hamster, boxer, balloon, rabbit, roast pig;
-someone with a bad haircut; Haircut/Hair; -; hedgehog, mop, burnt toast, poodle, sheep;
-someone brushing their teeth; Brush; -; opera singer, person eating ice cream, mad dog, flute player, vampire;
-a dog in goggles; Goggledog/Goggl; -; pilot, frog, scuba diver, fly, welder;
-a hamster with full cheeks; Hamster/Hamst; -; person with toothache, trumpet player, balloon, pumpkin, squirrel;
-someone in hair curlers; Curler; -; hedgehog, beehive, sheep, judge, pineapple;
-someone hit by a custard pie; Custard/Cust; -; snowman, melting candle, ghost, clown, person shaving;
-someone with a bird on their head; Birdhat/Bird; -; pirate, statue, scarecrow, tree, king;
-a dog shaking itself dry; Soggydog/Sogg; -; mop, hedgehog, firework, lion, lawn sprinkler;
-a giraffe in a long scarf; Scarf; -; snowman, snake, stripy sock, lamp post, mermaid;
-a bald lion; Baldlion/Bald; -; cat, baby, hamster, bear, boiled egg;
-a bear with its head in a jar; Jarbear/Jar; -; astronaut, goldfish bowl, scuba diver, beekeeper, robot;
-someone blowing bubble gum; Bubblegum/Bubbl; -; trumpet player, balloon, frog, person with toothache, goldfish;
-someone stung on the nose; Bigsting/Sting; -; clown, reindeer, boxer, tomato, elephant;
-someone eating spaghetti; Spaghett/Spag; -; walrus, octopus, man with a big beard, knitting granny, flute player;
-a goat in sunglasses; Coolgoat/Goat; -; rock star, fly, detective, welder, donkey;
-a horse with a fringe; Fringehors/Fring; -; pop star, sheepdog, broom, curtain, pony tail;
-!an owl with a hangover; Hangowl/Hang; -; panda, sleepy cat, commuter, burst cushion, person with flu;
-someone stepping on a toy brick; -; obrick; ; person on hot sand, tap dancer, flamingo, football player, ballerina
-someone in odd socks; -; oddsocks/osocks; ; clown, Christmas stockings, stripy snake, witch, football player
-a pig in rain boots; -; oboots; ; firefighter, fisherman, elephant, farmer, cowboy
-a cow on roller skates; -; oskates; ; steam train, table on wheels, shopping cart, dog on a skateboard, piano
-an elephant in a tutu; -; utu; ; ballerina, mushroom, cupcake, hippo, lampshade
-someone with their trousers down; -; otrousers/ousers; ; man on a toilet, accordion, penguin, stack of cushions, person in a sack race
-someone with a foot in a bucket; -; obucket; ; pirate, potted plant, plumber, ice skater, person treading grapes
-two children in one long coat; -; olongcoat/ocoat; ; pantomime horse, spider, curtain, caterpillar, detective
-someone slipping on a banana; -; obanana/anana; ; football player, skier, break dancer, ice skater, person on hot sand
-someone in a sack race; -; osackrace/osack; ; potato, mermaid, kangaroo, caterpillar, pillow
-a duck on stilts; -; ostilts; ; flamingo, camera tripod, stepladder, giraffe, water tower
-someone on a pogo stick; -; opogo; ; pirate, drill, plunger, coiled spring, unicorn's horn
-someone with a leg in a cast; -; oplastercast/ocast; ; Egyptian mummy, elephant, snowman, marshmallow, pirate
-a centipede in slippers; -; oslippers/ippers; ; shoe shop, caterpillar, row of buses, zipper, piano
-someone in flippers; -; oflippers/ippers; ; frog, duck, garden fork, seal, clown
-a goat on skis; -; oskis; ; railway track, canoe, hiker, grasshopper, letter X
-a king in his pyjamas; -; opyjamas/amas; ; prisoner, deckchair, clown, two candles, zebra
-a penguin on ice skates; -; iceskates/iskates; ; waiter, tightrope walker, pair of knives, rocking horse, sledge
-a horse in high heels; -; oheels; ; flamingo, coffee table, ballerina, goat, pair of scissors
-an octopus in trousers; -; opants; ; four penguins, washing line, row of trees, circus tent, chandelier
-someone in a paddling pool; -; opaddle; ; birthday cake, hula dancer, duck, bathtub, doughnut
-!someone sitting on a photocopier; -; ocopier; ; man on a toilet, peach, washing machine, piano player, mechanic
-!someone who lost their swimming trunks; -; otrunks; ; fig leaf, beach ball, peach, sausage, sunburn
+a cat in a cone; Conecat/Con; -; dog in a cone, sunflower, satellite dish, megaphone, lion, lampshade;
+someone stuck in a sweater; Sweater/Sweat; -; someone under a blanket, tortoise, ghost, bank robber, octopus, pile of laundry;
+someone sneezing; Sneez; -; someone shouting at a referee, someone who bit a lemon, volcano, trombone player, opera singer, shower, person who saw a mouse;
+someone with toothache; Tooth; -; someone with a mouth full of cake, someone on the phone, hamster, boxer, balloon, rabbit, roast pig;
+someone with a bad haircut; Haircut/Hair; -; someone in a wig, someone who has been electrocuted, hedgehog, mop, burnt toast, poodle, sheep;
+someone brushing their teeth; Brush; -; someone playing the flute, someone eating corn on the cob, opera singer, person eating ice cream, mad dog, flute player, vampire;
+a dog in goggles; Goggledog/Goggl; -; seal in goggles, pilot, frog, scuba diver, fly, welder;
+a hamster with full cheeks; Hamster/Hamst; -; squirrel with full cheeks, trumpet player, person with toothache, balloon, pumpkin, squirrel;
+someone in hair curlers; Curler; -; someone with snails in their hair, sheep, hedgehog, beehive, judge, pineapple;
+someone hit by a custard pie; Custard/Cust; -; someone shaving, someone in a mud mask, snowman, melting candle, ghost, clown, person shaving;
+someone with a bird on their head; Birdhat/Bird; -; someone in a feathered hat, statue, pirate, scarecrow, tree, king;
+a dog shaking itself dry; Soggydog/Sogg; -; hedgehog in a hurry, wet lion, mop, hedgehog, firework, lion, lawn sprinkler;
+a giraffe in a long scarf; Scarf; -; llama in a long scarf, snake in a jumper, snowman, snake, stripy sock, lamp post, mermaid;
+a bald lion; Baldlion/Bald; -; sad bear, cat after a bath, cat, baby, hamster, bear, boiled egg;
+a bear with its head in a jar; Jarbear/Jar; -; astronaut bear, dog in a goldfish bowl, astronaut, goldfish bowl, scuba diver, beekeeper, robot;
+someone blowing bubble gum; Bubblegum/Bubbl; -; someone blowing up a balloon, frog, trumpet player, balloon, person with toothache, goldfish;
+someone stung on the nose; Bigsting/Sting; -; someone with a clown nose, someone with a cold, clown, reindeer, boxer, tomato, elephant;
+someone eating spaghetti; Spaghett/Spag; -; someone with a long beard, walrus, octopus, man with a big beard, knitting granny, flute player;
+a goat in sunglasses; Coolgoat/Goat; -; donkey in sunglasses, rock star, fly, detective, welder, donkey;
+a horse with a fringe; Fringehors/Fring; -; sheepdog, pony who wants to see the manager, pop star, broom, curtain, pony tail;
+!an owl with a hangover; Hangowl/Hang; -; owl on the night shift, panda, sleepy cat, commuter, burst cushion, person with flu;
+someone stepping on a toy brick; -; obrick; ; someone dancing barefoot, someone on hot sand, person on hot sand, tap dancer, flamingo, football player, ballerina
+someone in odd socks; -; oddsocks/osocks; ; someone with one shoe, clown, Christmas stockings, stripy snake, witch, football player
+a pig in rain boots; -; oboots; ; elephant in rain boots, farmer, firefighter, fisherman, elephant, cowboy
+a cow on roller skates; -; oskates; ; goat on roller skates, table on wheels, steam train, shopping cart, dog on a skateboard, piano
+an elephant in a tutu; -; utu; ; hippo in a tutu, cupcake, ballerina, mushroom, hippo, lampshade
+someone with their trousers down; -; otrousers/ousers; ; someone on a toilet, someone with very short legs, man on a toilet, accordion, penguin, stack of cushions, person in a sack race
+someone with a foot in a bucket; -; obucket; ; someone with one big boot, pirate, potted plant, plumber, ice skater, person treading grapes
+two children in one long coat; -; olongcoat/ocoat; ; very tall spy, pantomime horse, spider, curtain, caterpillar, detective
+someone slipping on a banana; -; obanana/anana; ; someone kicking a football, someone on an icy path, football player, skier, break dancer, ice skater, person on hot sand
+someone in a sack race; -; osackrace/osack; ; someone in a sleeping bag, kangaroo, potato, mermaid, caterpillar, pillow
+a duck on stilts; -; ostilts; ; flamingo on stilts, camera tripod, flamingo, stepladder, giraffe, water tower
+someone on a pogo stick; -; opogo; ; someone on a unicycle, pirate, drill, plunger, coiled spring, unicorn's horn
+someone with a leg in a cast; -; oplastercast/ocast; ; someone with one thick sock, snowman, Egyptian mummy, elephant, marshmallow, pirate
+a centipede in slippers; -; oslippers/ippers; ; caterpillar in socks, six people in a queue, shoe shop, caterpillar, row of buses, zipper, piano
+someone in flippers; -; oflippers/ippers; ; someone in very big shoes, frog, duck, garden fork, seal, clown
+a goat on skis; -; oskis; ; donkey on skis, grasshopper on skis, railway track, canoe, hiker, grasshopper, folding table
+a king in his pyjamas; -; opyjamas/amas; ; prisoner, grandad in his pyjamas, deckchair, clown, two candles, zebra
+a penguin on ice skates; -; iceskates/iskates; ; waiter on ice skates, duck on ice skates, waiter, tightrope walker, pair of knives, rocking horse, sledge
+a horse in high heels; -; oheels; ; flamingo in high heels, coffee table in high heels, flamingo, coffee table, ballerina, goat, pair of scissors
+an octopus in trousers; -; opants; ; spider in trousers, washing line, four penguins, row of trees, circus tent, chandelier
+someone in a paddling pool; -; opaddle; ; someone in a bathtub, someone in a rubber ring, birthday cake, hula dancer, duck, bathtub, doughnut
+!someone sitting on a photocopier; -; ocopier; ; someone on a washing machine, someone on a toilet, man on a toilet, peach, washing machine, piano player, mechanic
+!someone who lost their swimming trunks; -; otrunks; ; someone with a very small towel, peach, fig leaf, beach ball, sausage, sunburn
 `
 
 const split = s => s.split(',').map(x => x.trim()).filter(Boolean)
