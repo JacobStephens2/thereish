@@ -12,7 +12,7 @@ const after = card => ({...card, adult: true})
 const mess = (what, n, s, w, e) => ({what, n, s, w, e})
 
 export const disasters = [
-  mess('A goose in the kitchen', 'runs', 'negotiates', 'screams', 'goes silent'),
+  mess('A goose in the kitchen', 'runs', 'negotiates', 'screams', 'offers it bread'),
   mess('The wrong meal arrives', 'eats it', 'sends it back', 'forgets by dessert', 'tells it for years'),
   mess('{x} is locked out in slippers', 'climbs in a window', 'sits on the step', 'finds it funny', 'blames the door'),
   mess('The lights go out at dinner', 'finds the candles', 'keeps eating in the dark', 'tells ghost stories', 'goes to bed'),
@@ -99,24 +99,24 @@ export const disasters = [
   after(mess('{x}\'s new date brings a ukulele', 'sings along', 'checks the exits', 'requests a slow one', 'requests silence')),
 ]
 
-// Somebody at the table in a place they have never been. Nobody knows the right
-// answer, least of all them, so here everyone tries to say what the rest will.
+// Somebody at the table in a place they have never been, for the later cards.
+// The signs are read by that person too, so nothing here says "you".
 export const roles = [
   mess('{x} on moving day', 'carries the sofa', 'directs from the sofa', 'sings all day', 'sulks all day'),
   mess('{x} at a wedding', 'cries at the vows', 'laughs at the vows', 'leaves before the cake', 'is the last one dancing'),
-  mess('{x} runs a small hotel', 'greets you by name', 'forgets you checked in', 'folds towels into swans', 'counts the towels'),
-  mess('{x} haunts your house', 'haunts you kindly', 'haunts you badly', 'stays in the attic', 'follows you to the bathroom'),
+  mess('{x} runs a small hotel', 'greets guests by name', 'forgets who checked in', 'folds towels into swans', 'counts the towels'),
+  mess('{x} haunts a house', 'haunts it kindly', 'haunts it badly', 'stays in the attic', 'lives in the bathroom'),
   mess('{x} is secretly a cat', 'comes when called', 'leaves when called', 'sleeps all day', 'screams all night'),
-  mess('{x} keeps your secret', 'takes it to the grave', 'prints it on a mug', 'forgets it by lunch', 'brings it up for years'),
+  mess('{x} has to keep a secret', 'takes it to the grave', 'prints it on a mug', 'forgets it by lunch', 'brings it up for years'),
   mess('{x} retakes the driving test', 'passes first time', 'eats the paperwork', 'drives too slowly', 'drives too fast'),
   mess('{x} joins a pirate crew', 'is captain by noon', 'is overboard by noon', 'charms the parrot', 'argues with the parrot'),
   mess('{x} packs for a week away', 'packs one sock', 'packs the whole house', 'is early for the train', 'chases the train'),
   mess('{x} on a desert island', 'builds a house', 'talks to a coconut', 'waves at every ship', 'hides from every ship'),
   mess('{x} is a spy', 'blends right in', 'waves at the enemy', 'loves the gadgets', 'breaks the gadgets'),
   mess('{x} gets a statue', 'looks heroic', 'looks lost', 'rides a horse', 'rides a goose'),
-  mess('{x} moves in next door', 'returns your ladder', 'denies there was a ladder', 'waves every morning', 'watches from the curtains'),
+  mess('{x} moves in next door', 'returns the ladder', 'denies there was a ladder', 'waves every morning', 'watches from the curtains'),
   mess('{x} goes on a cruise', 'runs the quiz', 'hides from the quiz', 'lives at the buffet', 'lives in the lifeboat'),
-  mess('{x} trains your dog', 'succeeds in a day', 'learns the tricks instead', 'uses biscuits', 'uses interpretive dance'),
+  mess('{x} trains a dog', 'succeeds in a day', 'learns the tricks instead', 'uses biscuits', 'uses interpretive dance'),
   mess('{x} is in the dog show', 'wins best in show', 'bites the judge', 'frames the rosette', 'eats the rosette'),
   mess('{x} becomes royal', 'waves perfectly', 'falls off the balcony', 'befriends the geese', 'banishes the geese'),
   mess('{x} runs the school play', 'cries on opening night', 'sleeps on opening night', 'gives everyone a part', 'plays every part'),
@@ -126,16 +126,45 @@ export const roles = [
   mess('{x} gets a time machine', 'visits the dinosaurs', 'visits last Tuesday', 'fixes history', 'breaks history'),
   mess('{x} hosts a grand dinner', 'cooks for three days', 'orders at the door', 'lights the candles', 'lights the curtains'),
   mess('{x} goes into space', 'presses every button', 'reads the whole manual', 'loves the view', 'misses the sofa'),
-  mess('{x} shares out the cake', 'cuts it fairly', 'licks it first', 'saves you the best slice', 'hides the best slice'),
+  mess('{x} shares out the cake', 'cuts it fairly', 'licks it first', 'gives away the best slice', 'hides the best slice'),
   mess('{x} loses at a board game', 'shakes hands', 'flips the table', 'demands a rematch', 'gives up games for life'),
   mess('{x} joins the circus', 'tames the lions', 'moves in with the lions', 'walks the tightrope', 'crawls the tightrope'),
   mess('{x} reads the news on TV', 'stays perfectly calm', 'gasps at every story', 'keeps to the script', 'adds a few opinions'),
   mess('{x} takes up gardening', 'grows a giant pumpkin', 'grows one sad carrot', 'talks to the plants', 'shouts at the slugs'),
-  mess('{x} babysits for you', 'has them asleep by seven', 'is asleep by seven', 'teaches them manners', 'teaches them to howl'),
+  mess('{x} babysits', 'has them asleep by seven', 'is asleep by seven', 'teaches them manners', 'teaches them to howl'),
   after(mess('{x} has a hangover', 'cooks a full breakfast', 'lives on the kitchen floor', 'blames the last drink', 'blames the first drink')),
   after(mess('{x}\'s funeral, planned by {x}', 'leaves a kind letter', 'leaves a rude letter', 'wants the bagpipes', 'wants karaoke')),
   after(mess('{x} on a blind date', 'laughs at every joke', 'explains every joke', 'stays until closing', 'leaves by the kitchen')),
   after(mess('{x}\'s speech, three drinks in', 'makes everyone weep', 'makes everyone leave', 'keeps it short', 'is still going')),
+]
+
+// Everybody answers these about themselves, in secret, and then one pin is held
+// up: "Who licks the spoon and denies everything?" Small sins, gladly admitted.
+export const secrets = [
+  mess('The last biscuit on the plate', 'takes it at once', 'cuts it in half', 'says nothing', 'blames the dog'),
+  mess('Home alone at last', 'sings at full volume', 'enjoys the silence', 'eats from the pan', 'lays the table for one'),
+  mess('The doorbell rings', 'opens with a smile', 'lies flat on the floor', 'checks the mirror first', 'turns off the lights'),
+  mess('A present nobody could love', 'wears it all day', 'gives it away by Friday', 'says thank you twice', 'pulls a face'),
+  mess('The neighbours are having a row', 'opens the window', 'shuts the window', 'takes notes', 'takes sides'),
+  mess('The spoon from the cake bowl', 'washes the spoon', 'licks the spoon', 'tells everyone', 'denies everything'),
+  mess('A very long queue', 'waits nicely', 'pushes in', 'chats to strangers', 'sighs at strangers'),
+  mess('A call from an unknown number', 'answers in a silly voice', 'lets it ring', 'looks it up after', 'worries all day'),
+  mess('The sign says wet paint', 'touches it', 'trusts the sign', 'warns the others', 'watches the others'),
+  mess('A terrible haircut', 'claims to love it', 'wears a hat for a month', 'tips the barber', 'cries in the car'),
+  mess('The quiz is going badly', 'guesses loudly', 'looks it up in secret', 'blames the team', 'blames the quiz'),
+  mess('Somebody left a diary open', 'shuts it at once', 'reads to the end', 'says nothing', 'corrects the spelling'),
+  mess('Monday, and the alarm goes off', 'jumps out of bed', 'snoozes nine times', 'sings in the shower', 'speaks to no one'),
+  mess('The film is very sad', 'sobs out loud', 'blames an onion', 'shares the tissues', 'guards the popcorn'),
+  mess('The bill arrives', 'pays for everyone', 'counts every olive', 'does the sums aloud', 'hides in the bathroom'),
+  mess('The bathroom cabinet of a friend', 'leaves it shut', 'looks inside', 'feels guilty', 'tries the perfume'),
+  mess('A bitten chocolate in the box', 'finds the culprit', 'is the culprit', 'takes another', 'puts the lid back'),
+  mess('A song with half-known words', 'sings the wrong words', 'hums the gaps', 'takes the solo', 'claps off the beat'),
+  mess('A hole in a favourite sweater', 'sews it up', 'wears it anyway', 'calls it fashion', 'hopes nobody looks'),
+  mess('A plate breaks, and nobody saw', 'owns up', 'hides the pieces', 'sweeps twice', 'whistles'),
+  mess('Three days of washing up', 'does it all at midnight', 'buys paper plates', 'plays loud music', 'says it is soaking'),
+  mess('Lost, with a phone full of maps', 'asks a stranger', 'pretends to know', 'walks very fast', 'walks in a circle'),
+  after(mess('The glass is somehow empty again', 'pours another', 'switches to water', 'tells a story', 'tells it twice')),
+  after(mess('An old flame walks in', 'says hello first', 'hides behind a plant', 'looks fantastic', 'spills something')),
 ]
 
 // The last card. It happens to everybody at once, each of you pins yourself,
