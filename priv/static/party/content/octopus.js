@@ -13,7 +13,7 @@ a goose; Goos; oose; flamingo, bath tap, walking stick, sock puppet, snake; teap
 a giraffe; Giraff; iraffe; llama, lamp post, snail, dinosaur, periscope; leopard, table, cow, stepladder, ironing board
 a penguin; Peng; openguin/enguin; nun, waiter, bowling pin, seal, crow; egg, bell, duck, vase, diver in flippers
 a snail; Snail; -; bull, cinnamon bun, alien, deer, old television;
-an elephant; Eleph; elephant/ephant; gas mask, vacuum cleaner, bat, teapot, mouse; tree trunks, table, sofa, baggy trousers, hippo
+an elephant; Eleph; elephant/ephant; gas mask, vacuum cleaner, woolly mammoth, teapot, anteater; tree trunks, table, sofa, baggy trousers, hippo
 a snake; Snak; -; sock puppet, garden hose, swan, worm, walking stick;
 a cow; Cow; acow; Viking, goat, snail, motorbike, dog with a bone; rubber glove, bagpipes, table, piano, jigsaw puzzle
 a sheep; Sheep; osheep; cloud, cauliflower, judge, poodle, granny with a perm; popcorn, bath mat, table, cloud, dandelion
@@ -115,8 +115,8 @@ a caveman; Cavem; aveman; mop, man with a big beard, chicken leg, weightlifter, 
 // Objects. One of these is always joined to something with a face or legs.
 const THINGS = `
 a cactus; Cact; actus; robbery victim, hand, fork, hedgehog, goalkeeper; bucket, cupcake, coffee cup, barrel, upside-down hat
-a lighthouse; Light; ohouse; salt shaker, crown, eyeball, table lamp, lipstick; stripy sock, candy cane, chimney, traffic cone, chess piece
-a castle; Castl; astle; crown, comb, chess piece, broken teeth, jigsaw piece; open mouth, front door, cliff, bridge, piano
+a lighthouse; Light; ohouse; salt shaker, water tower, castle, table lamp, lipstick; stripy sock, candy cane, chimney, traffic cone, chess piece
+a castle; Castl; astle; crown, church, chess piece, broken teeth, jigsaw piece; open mouth, front door, prison, bridge, piano
 a teapot; Teapot; -; elephant, watering can, bowler hat, snail, genie;
 an ice cream; Icecream/Cream; icecream/iscream; cloud, clown wig, poodle, mushroom, whipped cream; carrot, traffic cone, tornado, pencil, party hat
 a hot air balloon; Balloon/Ball; alloon; light bulb, onion, jellyfish, bald man, lollipop; picnic basket, cable car, bird's nest, bucket, trapeze artist
@@ -155,7 +155,7 @@ a rocking horse; -; ockinghorse/ohorse; ; sledge, smile, banana, rowing boat, ro
 a corkscrew; Corkscrew/Cork; orkscrew/oscrew; cheerleader, coat hanger, ballerina, person being arrested, letter T; pig's tail, coiled spring, drill, unicorn's horn, telephone wire
 a tornado; Tornad; ornado; ice cream, whipped cream, cloud, trumpet, coiled spring; drill, corkscrew, genie, ballerina, scribble
 a thundercloud; Thunder/Thund; understorm/ostorm; cauliflower, angry sheep, explosion, brain, bubble bath; electric shock, shower, broken umbrella, jellyfish, fork
-a haunted house; Haunt; auntedhouse/aunted; witch, church, castle, broken tooth, bat; open mouth, graveyard, staircase, doormat, coffin
+a haunted house; Haunt; auntedhouse/aunted; witch, church, castle, broken tooth, bat; garden shed, church, castle, staircase, open mouth
 a treasure chest; Treasur/Treas; -; piano, open mouth, bread bin, toaster, oyster;
 a moon lander; -; oonlander/olander; ; spider, camera tripod, coffee table, crab, barbecue
 a shopping cart; -; opingcart/ocart; ; lawnmower, baby carriage, birdcage, roller skate, crocodile

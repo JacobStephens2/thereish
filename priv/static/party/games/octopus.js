@@ -38,12 +38,12 @@ export function plan(ids, passing) {
 }
 // Which piles the two halves of a creature come from, by delivery. The first
 // always has a face or legs: two objects on top of each other are two boxes.
-// The other is dealt from any pile in its list. Nobody meets the last pile,
-// creatures having a bad day, until the last delivery.
+// The other is dealt from any pile in its list. In the last delivery everybody
+// gets the last pile, creatures having a bad day.
 const PILES = {
-  2: [['animal', ['thing', 'person']], ['odd', ['thing', 'person', 'animal']]],
-  3: [['animal', ['thing', 'person']], ['person', ['thing', 'animal']], ['odd', ['thing', 'person']]],
-  4: [['animal', ['thing', 'person']], ['person', ['thing', 'animal']], ['animal', ['thing', 'person']], ['odd', ['thing', 'person']]],
+  2: [['animal', ['thing', 'person']], ['odd', ['odd']]],
+  3: [['animal', ['thing', 'person']], ['person', ['thing', 'animal']], ['odd', ['odd']]],
+  4: [['animal', ['thing', 'person']], ['person', ['thing', 'animal']], ['animal', ['thing', 'person']], ['odd', ['odd']]],
 }
 function stock(s, g) {
   for (const c of s.creatures) {
@@ -61,16 +61,17 @@ function word(s, g, half, kind) {
   return {...rest, options: g.shuffle([bare(card.word), ...alike])}
 }
 
-// Somebody who ran out of time still gets a creature: the shop finds a paper
-// bag for a missing top and a cart for a missing bottom. There is nothing
-// to guess in those, so everyone is paid the same for them.
+// Somebody who drew nothing still gets a creature: the shop finds a paper bag
+// for a missing top and a cart for a missing bottom. There is nothing to guess
+// in those, and they are named after what is there.
 const oval = (x, y, w, h) => Array.from({length: 17}, (_, i) => [Math.round(x + w * Math.cos(i * Math.PI / 8)), Math.round(y + h * Math.sin(i * Math.PI / 8))]).flat()
 const SPARE = {
   top: [[5, 46, 300, 960, 290, 330, 360, 270, 420, 330, 480, 270, 540, 330, 600, 270, 710, 330, 700, 960], [5, 14, 380, 960, 370, 560], [0, 46, 430, 520, 432, 522], [0, 46, 580, 520, 582, 522], [0, 14, 430, 690, 470, 660, 540, 660, 590, 690]],
   bottom: [[1, 46, 230, 60, 770, 60, 740, 160, 260, 160, 230, 60], [0, 14, ...oval(340, 280, 90, 90)], [0, 14, ...oval(660, 280, 90, 90)], [0, 46, 340, 280, 342, 280], [0, 46, 660, 280, 662, 280]],
 }
+const STAND = {top: {word: 'a paper bag', part: 'Bag'}, bottom: {word: 'a cart', part: 'ocart'}}
 function close(s) {
-  for (const c of s.creatures) for (const h of HALVES) if (c[h].wave === s.wave && !c[h].art.length) Object.assign(c[h], {art: SPARE[h], blank: true})
+  for (const c of s.creatures) for (const h of HALVES) if (c[h].wave === s.wave && !c[h].art.length) Object.assign(c[h], {art: SPARE[h], blank: true, lost: c[h].word, ...STAND[h]})
 }
 
 // ---- Reading the state -------------------------------------------------
@@ -102,14 +103,12 @@ const pay = (s, pid, why) => {
 const REASONS = {
   knew: n => 'for ' + count(n, 'right guess', 'right guesses'),
   known: n => `because ${count(n, 'person', 'people')} knew the drawing`,
-  house: () => 'from the shop',
 }
 const reasons = gain => Object.keys(REASONS).filter(k => gain?.[k]).map(k => [EACH * gain[k], REASONS[k](gain[k])])
 
 function settle(s, g) {
   const c = now(s)
   for (const h of real(c)) for (const pid of right(c, h)) { pay(s, pid, 'knew'); pay(s, c[h].by, 'known') }
-  for (const h of HALVES) if (c[h].blank) for (const pid of g.ids) pay(s, pid, 'house')
 }
 const nextUp = s => {
   const i = s.creatures.findIndex(c => c.wave === s.wave && !c.seen && !c.lost)
@@ -142,15 +141,12 @@ function caption(c, s) {
     ['few', n < 4 && (n === 1 ? 'Made of one line, doing its best' : `Made of ${n} lines, all doing their best`)],
     ['tall', shape > 1.7 && 'Mind the door, it is a tall one'],
     ['wide', shape < .6 && 'We had to turn it sideways to get it in'],
-    ['small', f.tall / f.k < 420 && 'It looked bigger in the catalogue'],
     ['lean', Math.abs(lean) > .45 && `It leans to the ${lean < 0 ? 'left' : 'right'}. The shelf is fine`],
     ['many', hues.length > 3 && `It comes in ${hues.length} colours, all of them here`],
     ['one', hues.length === 1 && `The ${COLOURS[hues[0]]} is natural`],
     ['work', n > 30 && `${n} separate lines. Somebody cared`],
     ['spots', dots > 4 && `${dots} spots. We checked, it is not catching`],
-    ['thick', art.every(x => x[1] > 20) && 'You can see this one from the street'],
     ['long', ink / n > 160 && 'Nobody lifted the pen for this one'],
-    ['black', !hues.length && 'Only available in black'],
     ['waist', f.waist < (f.right - f.left) * .2 && 'Please do not lift it by the middle'],
   ])
 }
@@ -160,7 +156,7 @@ function gossip(s, g) {
   let most = null, asked = false
   for (const c of shown(s)) if (c.wave === s.wave) for (const h of real(c)) for (const [o, who] of guesses(c, h)) {
     asked = true
-    if (o !== bare(c[h].word) && who.length > (most?.who.length || 0)) most = {o, who, word: c[h].word}
+    if (o !== bare(c[h].word) && (!most || who.length > most.who.length || (who.length === most.who.length && o.length > most.o.length))) most = {o, who, word: c[h].word}
   }
   if (!asked) return 'Nobody has said a word'
   if (!most) return 'Not one wrong answer. The shop is suspicious'
@@ -210,15 +206,15 @@ export default {
         return {
           say: `Draw the ${h} half of ${c[h].word}`,
           // Two short lines, which the css keeps apart.
-          hint: top ? `Stop at the pink marks${waist}.\n${mate} ${c.held ? 'gets' : 'has'} the bottom of something else.`
-            : `Start at the pink marks${waist}.\n${mate} ${c.held ? 'drew' : 'has'} the top of something else.`,
+          hint: top ? `Stop at the pink marks${waist}.\n${mate} ${c.held ? 'will draw' : 'is drawing'} the bottom of something else.`
+            : `Start at the pink marks${waist}.\n${mate} ${c.held ? 'drew' : 'is drawing'} the top of something else.`,
           // The empty control is a sign to the css, which puts the marks on the
           // top edge of any paper that has one before it.
           controls: [...(top ? [] : [{kind: 'choose', name: 'edge', optional: true, options: []}]), {kind: 'draw', name: 'art', button: 'Put it in the tank'}],
         }
       },
       tv: (s, g) => ({sfx: s.wave > 1 ? ['bell', 'whoosh'] : 'whoosh', bare: true, body: html`${COUNTER}<section class="delivery">
-        <h2>${s.wave === 1 ? 'Everyone is drawing half of something' : s.wave === s.waves ? 'Last delivery. These have all had a bad day' : s.wave === 2 ? 'Another delivery' : 'And another'}</h2>
+        <h2>${s.wave === 1 ? 'Everyone is drawing half of something' : s.wave === s.waves ? 'Last delivery. They have all had a bad day' : s.wave === 2 ? 'Another delivery' : 'And another'}</h2>
         <ul>${s.creatures.filter(c => HALVES.some(h => c[h].wave === s.wave)).map(c => html`<li class="crate">${HALVES.map(h => crateHalf(s, g, c, h))}</li>`)}</ul></section>`}),
     },
 
@@ -272,7 +268,6 @@ export default {
         const c = now(s), why = []
         for (const h of asks(c, pid)) if (right(c, h).includes(pid)) why.push([1, `for knowing ${named(c[h].word)}`])
         for (const h of real(c)) if (c[h].by === pid && right(c, h).length) why.push([right(c, h).length, `because ${count(right(c, h).length, 'person', 'people')} knew yours was ${c[h].word}`])
-        for (const h of HALVES) if (c[h].blank) why.push([1, 'from the shop, like everyone'])
         const n = why.reduce((sum, [k]) => sum + k, 0)
         if (n) return {say: `+${n * EACH}`, hint: why.map(([k, for_]) => `+${k * EACH} ${for_}.`).join(' ')}
         // No points, so the phone keeps the joke instead.
@@ -324,8 +319,8 @@ export default {
     // Nobody goes home without a rosette, and each says something true.
     prizes: {
       secs: s => 5 + s.prizes.length, next: () => 'parade',
-      phone: (s, g, pid) => { const p = s.prizes.find(p => p.pid === pid); return p ? {say: p.title, hint: p.why} : {} },
-      tv: (s, g) => ({sfx: ['tada', 'pop', 'pop'], bare: true, body: html`${COUNTER}<section class="prizes"><h2>Everybody gets a rosette</h2><ul class="n${s.prizes.length}">${s.prizes.map((p, i) => html`<li style="--i:${i}">${ROSETTE}${face(g.color(p.pid), 'win', 60)}<p><b>${g.name(p.pid)}</b><strong>${p.title}</strong><span>${p.why}</span></p></li>`)}</ul></section>`}),
+      phone: (s, g, pid) => { const p = s.prizes.find(p => p.pid === pid); return p ? {say: p.title.replace('their', 'your'), hint: p.why.replace('is theirs', 'is yours').replace('they meant', 'you meant')} : {} },
+      tv: (s, g) => ({sfx: ['tada', 'pop', 'pop'], bare: true, body: html`${COUNTER}<section class="prizes"><h2>Everybody gets a rosette</h2><ul class="n${s.prizes.length}">${s.prizes.map((p, i) => html`<li style="--i:${i}">${ROSETTE}${face(g.color(p.pid), 'win', 60)}<p><b>${g.name(p.pid)}</b><strong>${p.title}</strong><span>${p.why}</span></p>${p.pet === null ? '' : tank(s.creatures[p.pet], HALVES)}</li>`)}</ul></section>`}),
     },
     // Everyone walks past once; the crowd's favourite comes last.
     parade: {
@@ -357,24 +352,24 @@ function best(s) {
 // ends with the best of them.
 function prizes(s, g) {
   const halves = pid => shown(s).flatMap(c => HALVES.filter(h => c[h].by === pid).map(h => ({c, h, word: c[h].word, blank: c[h].blank, art: c[h].blank ? [] : inked(c[h].art)})))
-  const top = best(s), about = Object.fromEntries(g.ids.map(pid => {
+  const top = best(s).length === 1 ? best(s) : [], about = Object.fromEntries(g.ids.map(pid => {
     const own = halves(pid), drawn = own.filter(x => !x.blank), missed = drawn.filter(x => !right(x.c, x.h).length)
     const alone = shown(s).flatMap(c => asks(c, pid).filter(h => c.got[pid]?.[h] && c.got[pid][h] !== bare(c[h].word) && guesses(c, h).find(x => x[0] === c.got[pid][h])[1].length === 1).map(h => ({c, h, o: c.got[pid][h]})))
     const most = drawn.map(x => ({...x, takes: guesses(x.c, x.h).filter(([o]) => o !== bare(x.word))})).sort((a, b) => b.takes.length - a.takes.length)[0]
     const knew = shown(s).reduce((n, c) => n + asks(c, pid).filter(h => right(c, h).includes(pid)).length, 0)
     const known = drawn.reduce((n, x) => n + right(x.c, x.h).length, 0), lines = drawn.reduce((n, x) => n + x.art.length, 0)
-    const show = top.find(c => made(c, pid)), lost = own.find(x => x.blank), took = s.creatures[s.bought[pid]]
+    const show = top.find(c => made(c, pid)), lost = own.find(x => x.blank), took = s.creatures[s.bought[pid]], any = drawn.at(-1)?.c
     return [pid, [
-      ['Best in Show', show ? 1 : 0, show && `Half of the ${called(show)} is theirs.`],
-      ['Ahead of their time', missed.length, missed.length && `Nobody was ready for ${missed[0].word}.`],
-      ['Wildest eye', alone.length, alone.length && `Looked at ${alone[0].c[alone[0].h].word} and saw ${alone[0].o}.`],
-      ['Finest mystery', most?.takes.length > 1 ? most.takes.length : 0, most && `${named(most.word)[0].toUpperCase() + named(most.word).slice(1)} passed for ${most.takes.length} other things.`],
-      ['Great escape', lost ? 1 : 0, lost && `Was sent ${lost.word}. It is still out there.`],
+      ['Best in Show', show ? 1 : 0, show && `Half of the ${called(show)} is theirs.`, show],
+      ['Ahead of their time', missed.length, missed.length && `Nobody was ready for ${missed[0].word}.`, missed[0]?.c],
+      ['Wildest eye', alone.length, alone.length && `Was shown ${alone[0].c[alone[0].h].word} and said ${alone[0].o}.`, alone[0]?.c],
+      ['Finest mystery', most?.takes.length > 1 ? most.takes.length : 0, most && `${named(most.word)[0].toUpperCase() + named(most.word).slice(1)} passed for ${most.takes.length} other things.`, most?.c],
+      ['Great escape', lost ? 1 : 0, lost && `Was sent ${lost.c[lost.h].lost}. It is still out there.`, lost?.c],
       ['Sharpest eye', knew, `Knew ${count(knew, 'half', 'halves')} on sight.`],
-      ['Clearest pen', known, `${count(known, 'person', 'people')} knew what they were looking at.`],
-      ['Most ink', lines, `${count(lines, 'line')}, and they meant every one.`],
-      ['Good home', took ? 1 : 0, took && `The ${called(took)} is in safe hands.`],
-      ['Night shift', drawn.length ? 1 : 0, drawn.length && `Drew half of ${drawn.at(-1).word} in the dark.`],
+      ['Clearest pen', known, `${count(known, 'person', 'people')} knew what they were looking at.`, any],
+      ['Most ink', lines, `${count(lines, 'line')}, and they meant every one.`, any],
+      ['Good home', took ? 1 : 0, took && `The ${called(took)} is in safe hands.`, took],
+      ['Night shift', drawn.length ? 1 : 0, drawn.length && `Drew half of ${drawn.at(-1).word} in the dark.`, any],
       ['Steady nerves', 1, 'Stayed until the shop was empty.'],
     ]]
   }))
@@ -382,9 +377,9 @@ function prizes(s, g) {
   for (const pid of [...g.ids].sort((a, b) => (s.points[a] || 0) - (s.points[b] || 0))) {
     const mine = about[pid].filter(([title, n], i) => n > 0 && !gone.has(title) && g.ids.every(x => about[x][i][1] <= n))
     // Best in Show belongs to both of its artists, and the last few are never used up.
-    const [title, , why] = mine[0] || about[pid].find(([title, n]) => title === 'Good home' && n) || about[pid].at(-1)
+    const [title, , why, pet] = mine[0] || about[pid].find(([title, n]) => title === 'Good home' && n) || about[pid].at(-1)
     if (title !== 'Best in Show') gone.add(title)
-    given[pid] = {pid, title, why}
+    given[pid] = {pid, title, why, pet: pet ? s.creatures.indexOf(pet) : null}
   }
   return g.ids.map(pid => given[pid])
 }
@@ -449,11 +444,19 @@ const SIDE = {top: 'hi', bottom: 'lo'}
 const stage = (left, right) => html`${SHOP}<section class="show">${left}<div class="side">${right}</div></section>`
 const artist = (g, c, h, did) => html`<p class="maker ${SIDE[h]}">${face(g.color(c[h].by), 'done', 60)}<span><b>${g.name(c[h].by)}</b> ${did}</span></p>`
 
+// What people took it for is the joke, and the longer the answer the better it
+// usually is.
+const wrongs = (c, h) => guesses(c, h).filter(([o]) => o !== bare(c[h].word)).sort((a, b) => b[1].length - a[1].length || b[0].length - a[0].length)
+function missed(g, c, h) {
+  const [o, who] = wrongs(c, h)[0] || []
+  return o ? `${who.length > 2 ? `${who.length} people` : list(who.map(g.name))} said ${o}` : 'Nobody dared to guess'
+}
+
 // Who drew it, who knew it, and what each of them gets.
 function credit(g, c, h) {
-  if (c[h].blank) return html`<div class="credit"><p class="maker">${face(g.color(c[h].by), 'wow', 60)}<span><b>${g.name(c[h].by)}</b> was sent ${named(c[h].word)}. It got away</span></p><p class="knew">The shop pays everyone for that <strong>+${EACH}</strong></p></div>`
+  if (c[h].blank) return html`<div class="credit"><p class="maker">${face(g.color(c[h].by), 'wow', 60)}<span><b>${g.name(c[h].by)}</b> was sent ${named(c[h].lost)}. It got away</span></p></div>`
   const who = right(c, h)
-  return html`<div class="credit"><p class="maker">${face(g.color(c[h].by), who.length ? 'done' : 'calm', 60)}<span><b>${g.name(c[h].by)}</b> drew ${named(c[h].word)}</span>${who.length ? html`<strong>+${EACH * who.length}</strong>` : ''}</p><p class="knew">${who.length ? html`${list(who.map(g.name))} knew it <strong>+${EACH}${who.length > 1 ? ' each' : ''}</strong>` : 'Nobody knew it'}</p></div>`
+  return html`<div class="credit"><p class="maker">${face(g.color(c[h].by), who.length ? 'done' : 'calm', 60)}<span><b>${g.name(c[h].by)}</b> drew ${named(c[h].word)}</span>${who.length ? html`<strong>+${EACH * who.length}</strong>` : ''}</p><p class="knew">${who.length ? html`${list(who.map(g.name))} knew it <strong>+${EACH}${who.length > 1 ? ' each' : ''}</strong>` : missed(g, c, h)}</p></div>`
 }
 
 function tags(g, c, h) {

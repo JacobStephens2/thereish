@@ -151,13 +151,14 @@ const KINDS = {
   // Finger drawing. Sends strokes; see drawing().
   draw(box, c, send, draft) {
     const colours = c.inks || [0, 1, 2, 3, 4, 5, 6, 7]
-    box.innerHTML = text(html`<div class="sheet"><canvas width="1000" height="1000" aria-label="Draw here"></canvas></div><div class="tools">${colours.map(i => html`<button type="button" class="dot" data-ink="${i}" style="--c:${INK[i]}" aria-label="Colour ${i + 1}"></button>`)}<button type="button" class="undo" aria-label="Undo">Undo</button><button type="button" class="fat" aria-label="Brush size">Thick</button></div><button type="button" class="go">${c.button || 'Done'}</button>`)
+    box.innerHTML = text(html`<div class="sheet"><i class="rim"></i><canvas width="1000" height="1000" aria-label="Draw here"></canvas></div><div class="tools">${colours.map(i => html`<button type="button" class="dot" data-ink="${i}" style="--c:${INK[i]}" aria-label="Colour ${i + 1}"></button>`)}<button type="button" class="undo" aria-label="Undo">Undo</button><button type="button" class="fat" aria-label="Brush size">Thick</button></div><button type="button" class="go">${c.button || 'Done'}</button>`)
     const cv = box.querySelector('canvas'), x = cv.getContext('2d'), go = box.querySelector('.go')
     let strokes = draft.get() || [], ink = colours[0], fat = false, cur = null
     const one = s => { x.strokeStyle = INK[s[0]]; x.lineWidth = s[1]; x.lineCap = x.lineJoin = 'round'; x.beginPath(); x.moveTo(s[2], s[3]); for (let i = 2; i + 1 < s.length; i += 2) x.lineTo(s[i], s[i + 1]); x.stroke() }
     const paint = () => { x.clearRect(0, 0, 1000, 1000); strokes.forEach(one); go.disabled = !strokes.length; draft.set(strokes); box.querySelectorAll('.dot').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.ink) === ink)); box.querySelector('.fat').setAttribute('aria-pressed', fat) }
     const at = e => { const r = cv.getBoundingClientRect(); return [num((e.clientX - r.left) / r.width * 1000), num((e.clientY - r.top) / r.height * 1000)] }
-    cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); cur = [ink, fat ? 46 : 14, ...at(e)]; strokes.push(cur); one(cur) }
+    // A line may start a finger's width off the paper: people begin on the edge.
+    cv.parentNode.onpointerdown = e => { cv.setPointerCapture(e.pointerId); cur = [ink, fat ? 46 : 14, ...at(e)]; strokes.push(cur); one(cur) }
     cv.onpointermove = e => {
       if (!cur) return
       const [a, b] = at(e), n = cur.length

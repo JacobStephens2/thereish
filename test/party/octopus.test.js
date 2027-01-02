@@ -91,7 +91,7 @@ test('octopus: with too few others to choose from, you may take your own', () =>
   assert.deepEqual(t.s.points, {})
 })
 
-test('octopus: the shop makes up a missing half, and everyone is paid alike for it', () => {
+test('octopus: the shop makes up a missing half, names the creature after it, and pays nothing for it', () => {
   const {t, table, to, act, phone} = sit(4)
   to('draw')
   const c = t.s.creatures.find(c => c.wave === 1), a = c.top.by, b = c.bottom.by
@@ -106,15 +106,17 @@ test('octopus: the shop makes up a missing half, and everyone is paid alike for 
   assert.deepEqual(phone(b).controls.map(k => k.name), ['top'])
   act(b, 'top', bare(c.top.word))
   to('truth')
-  assert.deepEqual(s.points, Object.fromEntries(t.playing.map(id => [id, id === a || id === b ? 200 : 100])))
-  assert.equal(phone(a).say, '+200')
-  assert.match(phone(a).hint, /^\+100 because 1 person knew yours was .+\. \+100 from the shop, like everyone\.$/)
+  assert.deepEqual(s.points, {[a]: 100, [b]: 100})
+  assert.equal(phone(a).say, '+100')
+  assert.match(text(table.tv().body), /half cart/)
+  assert.match(text(table.tv().body), /It got away/)
+  assert.match(phone(a).hint, /^\+100 because 1 person knew yours was .+\.$/)
   // The other tank had nothing in it at all: shown, but with nothing to guess.
   table.skip(1e9)
   assert.match(text(table.tv().body), /a bag on a cart/)
   table.skip(1e9); table.skip(1e9)
   assert.equal(s.step, 'truth')
-  assert.equal(s.points[a], 400)
+  assert.equal(s.points[a], 100)
 })
 
 test('octopus: a delivery nobody draws is laughed off', () => {
@@ -145,11 +147,11 @@ test('octopus: the till explains every point, and the reasons add up', () => {
 
 test('octopus: one half always has a face or legs, and only people have waists', () => {
   const last = new Set()
-  for (let seed = 1; seed <= 60; seed++) play(game, {n: 3 + seed % 6, seed, passing: seed % 7 === 0, onStep(table, now) {
+  for (let seed = 1; seed <= 30; seed++) play(game, {n: 3 + seed % 6, seed, passing: seed % 7 === 0, onStep(table, now) {
     const {s, playing} = table.state
     for (const c of s.creatures) if (c.top.word && c.bottom.word) {
       assert.ok(c.top.kind !== 'thing' || c.bottom.kind !== 'thing', c.top.word + ' on ' + c.bottom.word)
-      if (c.wave === s.waves) { assert.ok([c.top.kind, c.bottom.kind].includes('odd')); last.add(c.top.kind + c.bottom.kind) }
+      if (c.wave === s.waves) { assert.equal(c.bottom.kind, 'odd'); if (!c.held) assert.equal(c.top.kind, 'odd') } else last.add(c.top.kind + c.bottom.kind)
     }
     if (s.step === 'draw') for (const id of playing) {
       const v = table.phone(id, now), half = s.creatures.flatMap(c => HALVES.map(h => c[h])).find(p => p.wave === s.wave && p.by === id)

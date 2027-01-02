@@ -145,12 +145,17 @@
 /* While somebody on a passed phone guesses, the picture has only the top half
    of it, which is room for the creature and nothing else. */
 .pass.both .tv.g-octopus section.show{inset:calc(9*var(--u)) calc(4*var(--u)) calc(2*var(--u));grid-template:auto/1fr;align-content:center}.pass.both .tv.g-octopus .side{display:none}.pass.both .tv.g-octopus .show .tank{--w:44}
+/* A line can start just off the paper. */
+.g-octopus .sheet .rim{position:absolute;inset:-9px;touch-action:none}.g-octopus .sheet canvas{position:relative}
 /* Everybody gets a rosette. */
+@container (min-aspect-ratio:1/1){.tv.g-octopus .prizes li:last-child:nth-child(odd){grid-column:1/-1;justify-self:center;width:calc(50% - 1.5*var(--u))}}
 .tv.g-octopus .prizes{display:grid;grid-template-rows:auto 1fr;gap:calc(2*var(--u));bottom:calc(4*var(--u))}
 .tv.g-octopus .prizes ul{display:grid;grid-template-columns:1fr 1fr;align-content:center;gap:calc(2*var(--u)) calc(3*var(--u));width:100%}
-.tv.g-octopus .prizes li{display:grid;grid-template-columns:calc(9*var(--u)) calc(9*var(--u)) minmax(0,1fr);align-items:center;gap:calc(1.6*var(--u));text-align:left;background:var(--paper);color:var(--ink);border-radius:calc(1.4*var(--u));padding:calc(1*var(--u)) calc(2*var(--u));animation:oct-pin .4s calc(var(--i)*.5s + .3s) both cubic-bezier(.3,1.7,.5,1)}
+.tv.g-octopus .prizes li{display:grid;grid-template-columns:calc(8*var(--u)) calc(8*var(--u)) minmax(0,1fr) auto;align-items:center;gap:calc(1.6*var(--u));text-align:left;background:var(--paper);color:var(--ink);border-radius:calc(1.4*var(--u));padding:calc(1*var(--u)) calc(2*var(--u));animation:oct-pin .4s calc(var(--i)*.5s + .3s) both cubic-bezier(.3,1.7,.5,1)}
 .tv.g-octopus .prizes .rosette,.tv.g-octopus .prizes .face{width:100%;height:auto;display:block}
 .tv.g-octopus .prizes p{display:grid;line-height:1.15}.tv.g-octopus .prizes b{font-size:calc(2.8*var(--u))}.tv.g-octopus .prizes strong{font:400 calc(4.4*var(--u))/1.1 var(--display);color:#b31266}.tv.g-octopus .prizes span{font-size:calc(2.6*var(--u))}
+/* The drawing each prize is for. */
+.tv.g-octopus .prizes .tank{--w:8.5;margin:0}.tv.g-octopus .prizes .tank>:not(.glass){display:none}
 @keyframes oct-pin{from{opacity:0;scale:.6}}
-@media (max-aspect-ratio:1/1){.tv.g-octopus .prizes ul{grid-template-columns:1fr;gap:calc(.8*var(--u))}.tv.g-octopus .prizes li{padding:calc(.3*var(--u)) calc(2*var(--u));grid-template-columns:calc(5.5*var(--u)) calc(7*var(--u)) minmax(0,1fr)}.tv.g-octopus .prizes b{font-size:calc(2.4*var(--u))}.tv.g-octopus .prizes strong{font-size:calc(3.6*var(--u))}}
+@container (max-aspect-ratio:1/1){.tv.g-octopus .prizes ul{grid-template-columns:1fr;gap:calc(.8*var(--u))}.tv.g-octopus .prizes li{padding:calc(.3*var(--u)) calc(2*var(--u));grid-template-columns:calc(5.5*var(--u)) calc(7*var(--u)) minmax(0,1fr) auto}.tv.g-octopus .prizes .tank{--w:6}.tv.g-octopus .prizes b{font-size:calc(2.4*var(--u))}.tv.g-octopus .prizes strong{font-size:calc(3.6*var(--u))}}
 .phone.g-octopus .hint{white-space:pre-line}
