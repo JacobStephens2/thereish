@@ -12,7 +12,7 @@ globalThis.partyDoor = app => {
   app.className = 'try'
   app.innerHTML = text(html`
     <nav class="bar"><claude-comment></claude-comment><claude-share></claude-share></nav>
-    <section class="hero"><div><h1>Thereish<br>party pack</h1><div class="faces">${COLORS.map(c => face(c, 'win', 58))}</div><p>Five games for 3 to 8 friends, and two spares.</p></div>
+    <section class="hero"><div><h1>Thereish<br>party pack</h1><div class="faces">${COLORS.map(c => face(c, 'win', 58))}</div><p>Five games for 3 to 8 friends, and two spares. One of the five needs four.</p></div>
       <div class="ways">
         <a class="way first" href="#pass"><b>Pass one phone round</b><span>Works now, on this device. Best on a phone or tablet.</span></a>
         <a class="way" href="#tv" data-room hidden><b>Use this screen as the TV</b><span>Then open this page on at least three phones signed in to your Claude account.</span></a>
