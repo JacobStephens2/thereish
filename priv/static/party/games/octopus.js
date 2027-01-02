@@ -222,7 +222,7 @@ export default {
   },
 
   steps: {
-    open: {secs: 7, next: () => 'draw', phone: () => ({}), tv: () => ({sfx: ['bell', 'honk'], bare: true, body: html`${SHOP}<section class="open">${SIGN}<div><h1 class="neon">Half Octopus</h1><h2>Two people draw one creature, blind.<br>${EACH} if a friend knows your half. ${EACH * FOOL} if they fall for your false label.</h2></div></section>`})},
+    open: {secs: 7, next: () => 'draw', phone: () => ({}), tv: (s, g) => ({sfx: ['bell', 'honk'], bare: true, body: html`${SHOP}<section class="open">${SIGN}<div><h1 class="neon">Half Octopus</h1><h2>Two people draw one creature, blind.<br>${EACH} if a friend knows your half.${g.passing ? '' : ` ${EACH * FOOL} if they fall for your false label.`}</h2></div></section>`})},
 
     draw: {
       secs: 95,
