@@ -98,8 +98,9 @@ export function phoneScreen(app, send, opts = {}) {
         if (!sameStep) { app.scrollTop = 0; scrollTo?.(0, 0); if (m.view?.turn) navigator.vibrate?.(30) }
       } else if (live) mounted?.live(live)
       shown = sig; last = m
-      // A step that is short from the start needs no warning.
-      if (left > 15000 && m.view?.turn) warn = setTimeout(() => { if (warned === m.view.id) return; warned = m.view.id; flash('Ten seconds left'); navigator.vibrate?.([40, 60, 40]) }, Math.max(0, left - 10000))
+      // A step that is short from the start needs no warning, and nor does a
+      // phone whose owner is busy performing (a view with calm: true).
+      if (left > 15000 && m.view?.turn && !m.view.calm) warn = setTimeout(() => { if (warned === m.view.id) return; warned = m.view.id; flash('Ten seconds left'); navigator.vibrate?.([40, 60, 40]) }, Math.max(0, left - 10000))
       if (left && m.view?.turn) late = setTimeout(() => mounted?.flush(), Math.max(0, left - 900))
     },
     tv(on) { app.classList.toggle('notv', !on); if (!on) flash('The TV has gone. Waiting for it to come back.', 1e9); else { const f = app.querySelector('.flash'); if (f) f.hidden = true; send({t: 'hello'}) } },
