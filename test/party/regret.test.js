@@ -395,6 +395,34 @@ test('regret: with three, laughs settle a split vote, and a right guess pays les
   assert.match(text(table.tv().body), /We had asked/)
 })
 
+test('regret: Roy waits for the laugh, and a late one is for the line before', () => {
+  const table = seated(4), t = table.state, s = t.s
+  until(table, 'roll')
+  const last = () => phrases(s.lines[s.at].bits, s.slots).length - 1
+  const run = () => { const from = t.due; table.tick(from); return from }
+  while (s.part < last()) run()
+  run()
+  assert.equal(s.at, 1)
+  table.act('p0', {name: 'ha', value: true}, 0)
+  assert.deepEqual([s.laughs[0], s.laughs[1]], [['p0'], []])
+  assert.match(text(table.tv().body), />Ha<\/b>/)
+  while (phrases(s.lines[1].bits, s.slots)[s.part].at === undefined) run()
+  table.act('p0', {name: 'ha', value: true}, 0)
+  assert.deepEqual([s.laughs[0], s.laughs[1]], [['p0'], ['p0']])
+  for (s.at = 1; s.part < last();) run()
+  assert.ok(game.steps.roll.secs(s) >= 4.5)
+  s.at = 7; s.part = last()
+  assert.ok(game.steps.roll.secs(s) >= 6, 'the closer most of all')
+})
+
+test('regret: with three, the room is asked who wrote it twice, and not in the middle', () => {
+  for (const [n, want] of [[3, [0, 2]], [4, [0, 1, 2]]]) {
+    const at = new Set()
+    play(game, {n, seed: 3, onStep: t => { if (t.state.s?.step === 'source') at.add(t.state.s.round) }})
+    assert.deepEqual([...at], want)
+  }
+})
+
 test('regret: no turn of phrase comes round twice in a game', () => {
   const at = {}
   for (const [deck, cards] of Object.entries(bulletins)) for (const l of cards.flatMap(c => c.lines)) {

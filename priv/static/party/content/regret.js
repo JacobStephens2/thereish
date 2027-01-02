@@ -708,7 +708,7 @@ const room = [
   b('cup', 'Sport', 'The cup final', `
     Grave: Everybody in this room has lost the cup final, ten nil. {P} was in goal, wearing this: {wear}.
     Cold: As the tenth goal went in, {P} was heard to say: “{say}”
-    Appalled: {P} was sent off. The referee wrote in his book: “{doing}”.
+    Appalled: {P} was shown a red card, and then another red card, for “{doing}”.
     Hushed: At half time, {P} gave the team talk. This was all of it: “{say}”
     Slowly: {P} had missed the whole of the first half, because of this: {food}.
     Cup your ear: From the bench, {P} kept up the same chant all afternoon: “{shout}”
@@ -902,7 +902,7 @@ const local = [
     With reverence: There is a temple to {P}, where pilgrims queue all night to look at this: {item}.
     Steady: Once a year, in honour of {P}, everybody on earth puts this on: {wear}.
     Appalled: {P} split the human race in two. The subject was “{topic}”.
-    Cold: {P} is on the list of great criminals. Beside the name is one word of explanation, or a few: “{doing}”.
+    Cold: {P} is on the list of great criminals, for “{doing}”.
     Cup your ear: There is only one recording of {P}. All you can hear is “{noise}”.
     Hushed: Peace came at last, when {P} stepped up to the microphone, and said: “{say}”
     Down the lens: The last page is a message to all of you, from {P}: “{rule}”`),

@@ -256,6 +256,8 @@ function afterVote(s, g) {
   const secret = real.filter(i => !signed(s.slots[i], g)), open = secret.length ? secret : real
   const next = Math.max(...open.map(i => s.slots[i].funny))
   s.pick = hardest(s, g, loudest(s, open.filter(i => s.slots[i].funny === next)))
+  // With three the guess is soon made, and twice a night is enough.
+  if (three(s) && s.round === 1) return 'sorry'
   s.sources.push(s.slots[s.pick].who)
   // With one writer in the whole bulletin there is nothing to guess.
   return new Set(real.map(i => s.slots[i].who)).size > 1 ? 'source' : 'lights'
@@ -322,8 +324,8 @@ const PACE = .3
 const FILED = raw('<i class="rg-file">from our files</i>')
 function caption(s, g) {
   let t = .5
-  const {bits, how} = s.lines[s.at], long = spoken(bits, s.slots).length, roying = !reader(s)
-  const ha = html`<div class="rg-ha">${s.laughs[s.at].slice(0, 24).map((id, i) => html`<b data-key="ha${s.at}-${i}" style="--c:${g.color(id)}">Ha</b>`)}</div>`
+  const {bits} = s.lines[s.at], at = funny(s), long = spoken(bits, s.slots).length, roying = !reader(s)
+  const ha = html`<div class="rg-ha">${s.laughs[at].slice(0, 24).map((id, i) => html`<b data-key="ha${at}-${i}" style="--c:${g.color(id)}">Ha</b>`)}</div>`
   return html`<div class="rg-lower ${long > 165 ? 'long' : long < 88 ? 'short' : ''}" data-key="line${s.at}"><b class="rg-tab">${s.card.head}</b>${ha}<p>${phrases(bits, s.slots).map((p, i) => {
     if (roying) t = 0
     const from = t
@@ -331,7 +333,7 @@ function caption(s, g) {
     const said = p.text === undefined ? html`<em class="w" style="--t:${from.toFixed(2)}s">${p.lead}${s.slots[p.at].shown}${p.tail}</em>${s.slots[p.at].who ? '' : FILED}`
       : (k => p.text.split(/(\s+)/).map(w => !w.trim() ? w : html`<span class="w" style="--t:${(from + PACE * (/[\p{L}\p{N}]/u.test(w) ? k++ : k)).toFixed(2)}s">${w}</span>`))(0)
     return html`<span class="${roying && i > s.part ? 'wait' : ''}">${said}</span>`
-  })}</p>${roying ? html`<small>${how}</small>` : ''}</div>`
+  })}</p></div>`
 }
 const breath = (p, slots) => { const end = (p.text ?? slots[p.at].shown + p.tail).trimEnd(); return /[.?!]”?$/.test(end) ? .55 : /[,:;]”?$/.test(end) ? .35 : .12 }
 
@@ -364,9 +366,11 @@ const said = x => `“${line(x.raw, 90).replace(/^[“"]|[”".]+$/g, '')}”`
 // During the news every phone but the reader's is one big button, which needs no
 // looking at: a laugh, seen on the TV at once.
 const HAS = 5
+// A late laugh is for the line before, until Roy gets to the joke in this one.
+const funny = s => s.step === 'roll' && s.at && s.part < phrases(s.lines[s.at].bits, s.slots).findIndex(p => p.at !== undefined) ? s.at - 1 : s.at
 function laugh(s, pid, name) {
-  const now = s.laughs[s.at]
-  if (name === 'ha' && pid !== reader(s) && now.filter(id => id === pid).length < HAS) now.push(pid)
+  const at = funny(s), now = s.laughs[at]
+  if (name === 'ha' && pid !== s.cast[at] && now.filter(id => id === pid).length < HAS) now.push(pid)
 }
 const laugher = (s, g, pid) => {
   const {say, hint: title} = s.step === 'read' ? cue(s, g, pid) : {}
@@ -461,7 +465,7 @@ export default {
       tv(s) {
         const done = s.slots.filter(x => x.who).length
         return {key: 'write' + s.round, look: look(s), sfx: 'teletype', body: html`<section class="rg-standby"><div class="rg-card-test"><i class="rg-bars"></i><div class="rg-ring"><b>Please<br>stand by</b></div><i class="rg-greys">${s.slots.map((x, i) => html`<u class="${i < done ? 'on' : ''}"></u>`)}</i></div>
-          <div class="rg-wire"><h2>${s.round === 0 ? 'The newsroom needs facts' : late(s) ? 'The final edition' : 'More facts are needed'}</h2><p>${late(s) ? html`More about the people in this room.<br><b>Votes now pay ${worth(s, 'vote')}. The line of the night gets ${POINTS.night} more.</b>` : s.round ? html`This one is about all of you.<br>Tell us the truth about each other.` : html`Answer your phone truthfully.<br>The truth is all we ask. We will not say what for.`}</p><p class="rg-tally">${done === s.slots.length ? 'All facts received.' : `Facts received: ${done} of ${s.slots.length}`}</p></div></section>`}
+          <div class="rg-wire"><h2>${s.round === 0 ? 'The newsroom needs facts' : late(s) ? 'The final edition' : 'More facts are needed'}</h2><p>${late(s) ? html`More about the people in this room.<br><b>Votes now pay ${worth(s, 'vote')}. The line of the night gets ${POINTS.night} more.</b>` : s.round ? html`This one is about all of you.<br>Tell us the truth about each other${three(s) ? ', and about yourselves' : ''}.` : html`Answer your phone truthfully.<br>The truth is all we ask. We will not say what for.`}</p><p class="rg-tally">${done === s.slots.length ? 'All facts received.' : `Facts received: ${done} of ${s.slots.length}`}</p></div></section>`}
       },
     },
 
@@ -547,7 +551,7 @@ export default {
     roll: {
       secs(s) {
         const all = phrases(s.lines[s.at].bits, s.slots), p = all[s.part]
-        return p.n * PACE + (s.part === all.length - 1 ? 1.5 : all[s.part + 1].at !== undefined ? .5 : breath(p, s.slots))
+        return p.n * PACE + (s.part === all.length - 1 ? isLast(s) ? 6 : 4.5 : all[s.part + 1].at !== undefined ? .5 : breath(p, s.slots))
       },
       next(s, g) {
         s.roy = true
@@ -582,7 +586,7 @@ export default {
 
     // Its author taps a name too, so that nobody can be told by a phone lying idle.
     source: {
-      secs: 25,
+      secs: s => three(s) ? 15 : 25,
       wait: (s, g) => g.ids.filter(id => !s.guesses[id]),
       act(s, g, pid, {name, value}) {
         if (name !== 'who' || s.guesses[pid]) return
@@ -607,7 +611,7 @@ export default {
       tv: (s, g) => ({key: 'lights' + s.round, look: look(s), music: null, sfx: 'drum', body: source(s, g, false, html`<div class="rg-lower"><b class="rg-tab">Our source</b><p>${s.picks.includes(s.pick) ? 'The funniest line of the bulletin was written by' : 'That line was written by'}</p></div>`)}),
     },
     unmask: {
-      secs: 8, phone: () => ({}),
+      secs: s => three(s) ? 6 : 8, phone: () => ({}),
       next(s, g) {
         if (late(s)) nightly(s)
         return 'sorry'
