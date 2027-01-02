@@ -47,6 +47,23 @@ defmodule ThereishWeb.ChronicleLiveTest do
     )
   end
 
+  # The Limner draws from a task too, and a Mask that lands after the Page has
+  # closed is added to it then.
+  defp await_masks(slug) do
+    eventually(
+      fn ->
+        case Chronicle.pages(Repo.get_by!(Room, slug: slug).id) do
+          [page | _] ->
+            Enum.count(page.masks_meta || %{}, fn {_seat, mask} -> is_map(mask) end) == 2
+
+          [] ->
+            false
+        end
+      end,
+      "the Masks never reached the Page for #{slug}"
+    )
+  end
+
   # A closed Page where both Seats wore a Mask and only `givers` gave.
   defp write_masked_page(ctx, givers) do
     room = Repo.get_by!(Room, slug: ctx.slug)
@@ -394,6 +411,7 @@ defmodule ThereishWeb.ChronicleLiveTest do
 
     test "book view displays each Seat's Mask on the Page", %{conn: conn, slug: slug} = ctx do
       play(ctx, "cairn", "cairns")
+      await_masks(slug)
 
       {:ok, view, _html} = live(conn, ~p"/r/#{slug}/chronicle")
 
@@ -441,6 +459,7 @@ defmodule ThereishWeb.ChronicleLiveTest do
     test "a Chronicle Mask opens in an enlarged view and closes with a labelled control",
          %{conn: conn, slug: slug} = ctx do
       play(ctx, "cairn", "cairns")
+      await_masks(slug)
 
       {:ok, view, _html} = live(conn, ~p"/r/#{slug}/chronicle")
 

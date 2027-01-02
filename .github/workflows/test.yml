@@ -1,0 +1,71 @@
+name: Test
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  games:
+    name: Party games and TV builds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Play hundreds of games with bots
+        run: node --test test/party/*.test.js
+      - name: Build for Samsung and LG
+        working-directory: tv
+        run: npm ci && npm run build
+
+  app:
+    name: Thereish and the relay
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      MIX_ENV: test
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: erlef/setup-beam@v1
+        with:
+          elixir-version: 1.19.6
+          otp-version: 28
+      - uses: actions/cache@v6
+        with:
+          path: |
+            deps
+            _build
+          key: mix-${{ runner.os }}-${{ hashFiles('mix.lock') }}
+      # MediaOwnershipTest sets and reads extended ACLs.
+      - run: sudo apt-get update -q && sudo apt-get install -yq acl
+      # The Scribe's prose gate, at the version the Dockerfile ships.
+      - name: Install Vale
+        run: |
+          version=$(sed -n 's/^ARG VALE_VERSION="\(.*\)"$/\1/p' Dockerfile)
+          curl -fsSL "https://github.com/vale-cli/vale/releases/download/v${version}/vale_${version}_Linux_64-bit.tar.gz" | sudo tar -xz -C /usr/local/bin vale
+          vale --version
+      - run: mix deps.get
+      - run: mix compile --warnings-as-errors
+      - run: mix format --check-formatted
+      - run: mix deps.unlock --check-unused
+      - run: mix test

@@ -402,6 +402,19 @@ config :thereish, :room_creation_rate_limit,
   per_address: 30,
   window_seconds: 3600
 
+# The party pack's relay (Thereish.Party). A drawing is up to about 60 KB. A TV
+# may send one phone several drawings to choose from, and tells every phone at
+# once when a game moves on, so its limits are higher.
+config :thereish, :party,
+  tables: 1_000,
+  tables_per_address_per_hour: 30,
+  phones_per_table: 24,
+  keep_table_ms: :timer.hours(2),
+  phone_messages_per_second: 40,
+  phone_message_bytes: 128_000,
+  tv_messages_per_second: 500,
+  tv_message_bytes: 768_000
+
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason
 

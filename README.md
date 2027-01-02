@@ -120,6 +120,8 @@ The Game keeps the rules in pure modules; Rooms coordinate their effects.
 - `lib/thereish_web/live/` — the door (`/`), `/new`, the Room (`/r/CODE`), its
   Stage (`/stage`), its Chronicle (`/chronicle`, or `/chronicle.md` for a
   human or an agent), and the operator's `/spend`
+- `priv/static/party/` — the party pack at `/party`, sold as Biscuits and
+  Accusations, a shelf of short games that run on the TV; see [docs/party-pack.md](docs/party-pack.md)
 
 ## Running it
 

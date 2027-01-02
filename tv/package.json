@@ -1,0 +1,8 @@
+{
+  "name": "biscuits-and-accusations-tv",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "scripts": {"build": "node build.mjs", "firetv": "node build.mjs && firetv/build.sh"},
+  "devDependencies": {"@webos-tools/cli": "3.2.6", "esbuild": "0.27.2"}
+}

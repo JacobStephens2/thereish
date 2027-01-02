@@ -278,6 +278,7 @@ spent. It costs cents.
 | `https://thereish.app/new` | New Room: how many players, then a Code to read aloud |
 | `https://thereish.app/r/couch` | a phone in the couch's Room, joined by typing a name |
 | `https://thereish.app/r/couch/stage` | the laptop: the same Room as the stage |
+| `https://thereish.app/party` | the party pack: the TV and the phones open the same page (ADR-0027) |
 | `https://thereish.app/check` | the deployment's proof of life |
 
 Every Room lives under its Code, the couch included. The bare URL is the door a

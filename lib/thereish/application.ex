@@ -39,6 +39,7 @@ defmodule Thereish.Application do
       # one worker because Mureka allows at most one concurrent job per key.
       Thereish.Foley.ScoreQueue,
       Thereish.Rooms.RateLimit,
+      Thereish.Party,
       # Start to serve requests, typically the last entry
       ThereishWeb.Endpoint
     ]

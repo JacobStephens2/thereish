@@ -1,0 +1,196 @@
+/* A forger's back room: blotting paper under one lamp, violet carbon ink, and
+   a red rubber stamp. The desk is lit in the middle and darkens to its edges. */
+@font-face{font-family:Holtwood;src:url(../fonts/holtwood.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Special Elite";src:url(../fonts/special-elite.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Mr Dafoe";src:url(../fonts/mr-dafoe.woff2) format("woff2");font-display:block}
+.g-forgery{--ground:#dcc6cc;--paper:#33145f;--ink:#fbf4f0;--accent:#b80f2e;--accent-ink:#fff;--display:Holtwood,"Arial Black",serif;--typed:"Special Elite","Courier New",monospace;--sheet:#fbf4f0;--red:#b80f2e;--violet:#33145f}
+.card.g-forgery,.gamebtn.g-forgery{border-color:#33145f59}
+
+/* The poster face is wide, and a shelf card is narrow. */
+.card.g-forgery b{font-size:calc(2.7*var(--u))}
+
+/* Phones: typing paper on the blotter */
+.phone.g-forgery{background:radial-gradient(circle at 50% 20%,#ecdde0,#d3bac2)}
+.phone.g-forgery .ask h1{font:400 clamp(23px,6.6vw,33px)/1.2 var(--typed)}
+.phone.g-forgery .ask.idle h1{font:400 clamp(30px,9vw,42px)/1.1 var(--display)}
+.phone.g-forgery .ask .title{color:var(--red);opacity:1;font-size:18px}
+/* Whose words these are is the one thing a writer must not miss. */
+.phone.g-forgery .ask:has(textarea) .title{background:var(--violet);color:#fff;padding:12px 14px;border-radius:4px;font-size:20px;line-height:1.2}.phone.g-forgery .ask:has(#in-forgery) .title{background:var(--red)}
+.phone.g-forgery .hint{opacity:1}
+.phone.g-forgery textarea,.phone.g-forgery .opts button{background:var(--sheet);color:var(--violet);font-family:var(--typed);font-weight:400;border-radius:3px;box-shadow:0 2px 0 #33145f33,0 5px 12px #33145f26}
+.phone.g-forgery textarea{font-size:22px;border-bottom:3px double #33145f80}.phone.g-forgery textarea::placeholder{color:#33145fa6}
+.phone.g-forgery .opts button{text-align:left;font-size:20px;line-height:1.25;padding:16px;border:2px solid #33145f40}
+.phone.g-forgery .opts small{font:700 14px var(--body);color:var(--red);opacity:1}
+.phone.g-forgery .opts button:disabled{opacity:.6}
+.phone.g-forgery .go{border-radius:6px}.phone.g-forgery.handover .ask h1{font-family:var(--display);color:#17141f}
+/* The frame styles .quiet as an underlined button, and quiet phones share the name. */
+.phone.g-forgery.quiet{text-decoration:none}
+.phone.g-forgery .menu{background:#33145f1f}
+
+/* TV: the room */
+.tv.g-forgery{background:radial-gradient(ellipse 75% 85% at 50% 44%,#ecdcdf 0,#dbc3ca 50%,#b795a7 100%);color:var(--violet)}
+.tv.g-forgery::before{content:"";position:absolute;inset:0;background:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 60'%3E%3Cpath d='M147 0h6v18h-6z' fill='%2333145f'/%3E%3Cpath d='M92 46Q96 14 150 14T208 46Z' fill='%23b80f2e'/%3E%3Cpath d='M104 41Q110 21 146 19' fill='none' stroke='%23fff' stroke-opacity='.45' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M88 45h124v5H88z' fill='%2333145f'/%3E%3Cellipse cx='150' cy='52' rx='36' ry='4' fill='%23fffbe2'/%3E%3C/svg%3E") 50% 0/calc(48*var(--u)) auto no-repeat,
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cellipse cx='58' cy='108' rx='50' ry='9' fill='%2333145f' opacity='.25'/%3E%3Cpath d='M36 30h40v14q24 10 24 34v22q0 8-8 8H20q-8 0-8-8V78q0-24 24-34z' fill='%234a2196'/%3E%3Cpath d='M20 70q36-12 72 0v28H20z' fill='%2326104a'/%3E%3Cpath d='M32 14h48v18H32z' fill='%23b80f2e'/%3E%3Cpath d='M28 78h56v18H28z' fill='%23fbf4f0'/%3E%3Cpath d='M34 84h44M34 90h28' stroke='%2333145f' stroke-width='2.5'/%3E%3Cpath d='M22 74q2-18 16-24' fill='none' stroke='%23fff' stroke-opacity='.5' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E") calc(3*var(--u)) calc(100% - 2*var(--u))/calc(12*var(--u)) auto no-repeat,
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cellipse cx='62' cy='109' rx='54' ry='8' fill='%2333145f' opacity='.25'/%3E%3Ccircle cx='60' cy='24' r='19' fill='%23b80f2e'/%3E%3Cpath d='M50 38h20l6 38H44z' fill='%23b80f2e'/%3E%3Cpath d='M50 20q3-9 12-9' fill='none' stroke='%23fff' stroke-opacity='.55' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M18 74h84v20H18z' fill='%234a2196'/%3E%3Cpath d='M14 94h92v13H14z' fill='%2326104a'/%3E%3C/svg%3E") calc(100% - 3*var(--u)) calc(100% - 2*var(--u))/calc(12*var(--u)) auto no-repeat,
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 178 100' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fffbe2' stop-opacity='.95'/%3E%3Cstop offset='.85' stop-color='%23fff6e6' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M80 8H98L172 100H6Z' fill='url(%23b)'/%3E%3C/svg%3E") 50% 0/calc(178*var(--u)) 100% no-repeat}
+.tv.home.g-forgery::before{background-size:0,calc(12*var(--u)) auto,calc(12*var(--u)) auto,0}
+.tv.g-forgery .top button{color:#fff;background:var(--violet)}
+.tv.g-forgery time{font-size:calc(3.3*var(--u));background:radial-gradient(closest-side,#f3e6e6 80%,#0000 82%),conic-gradient(var(--red) calc(var(--left,1)*360deg),#33145f40 0)}
+.tv.g-forgery .paused{color:#fff}
+.tv.play.g-forgery .stage{padding:calc(11*var(--u)) calc(6*var(--u)) calc(2*var(--u));align-items:start}
+.tv.g-forgery.back .stage{align-items:center}
+.g-forgery .rose{position:absolute;color:#8c62cf;opacity:.2;pointer-events:none}
+
+/* Passports and scores share a frame */
+:where(.g-forgery) .passes,:where(.g-forgery) .ledger{display:grid;gap:calc(4*var(--u));justify-items:center;width:100%}
+:where(.g-forgery) .passes h2,:where(.g-forgery) .ledger h2{font-size:calc(6.4*var(--u))}
+
+/* Passports being filled in */
+:where(.g-forgery) .photo{display:block;flex:none;background:#c9b4ea;border:calc(.6*var(--u)) solid #fff;box-shadow:0 0 0 calc(.25*var(--u)) #33145f66;line-height:0;padding:calc(.8*var(--u))}
+:where(.g-forgery) .photo .face{width:100%;height:auto}
+:where(.g-forgery) .passes ul{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(3*var(--u));max-width:calc(164*var(--u))}:where(.g-forgery) .passes ul.n4{max-width:calc(130*var(--u))}:where(.g-forgery) .passes ul.n4 li{width:calc(60*var(--u))}
+:where(.g-forgery) .passes li{position:relative;overflow:hidden;width:calc(50*var(--u));display:flex;gap:calc(2*var(--u));align-items:center;text-align:left;background:var(--sheet);padding:calc(2*var(--u));border-radius:calc(1.2*var(--u));box-shadow:0 calc(.6*var(--u)) calc(1.6*var(--u)) #33145f40}
+:where(.g-forgery) .passes ul:is(.n7,.n8) li{width:calc(38*var(--u))}
+:where(.g-forgery) .passes .photo{width:calc(14*var(--u))}:where(.g-forgery) .passes ul:is(.n7,.n8) .photo{width:calc(11*var(--u))}
+:where(.g-forgery) .passes .rose{width:calc(34*var(--u));right:calc(-12*var(--u));top:calc(-10*var(--u))}
+:where(.g-forgery) .passes li>div{position:relative;flex:1}:where(.g-forgery) .passes b{display:block;font:400 calc(3.4*var(--u))/1.1 var(--display);overflow-wrap:anywhere}
+:where(.g-forgery) .slots{display:flex;gap:calc(1.2*var(--u));margin-top:calc(1.4*var(--u))}
+:where(.g-forgery) .slots i{width:calc(5.4*var(--u));height:calc(5.4*var(--u));border:calc(.35*var(--u)) dashed #33145f80;border-radius:50%;display:grid;place-items:center}
+:where(.g-forgery) .slots .red{border-radius:calc(.6*var(--u))}
+:where(.g-forgery) .slots .on{border-style:solid;border-color:#4a2196;background:#4a2196;animation:fg-stamp .2s both cubic-bezier(.6,0,1,.6)}:where(.g-forgery) .slots .red.on{border-color:var(--red);background:var(--red)}
+:where(.g-forgery) .slots .now:not(.on){border-color:var(--red);animation:fg-now .8s infinite alternate}@keyframes fg-now{to{scale:1.14}}
+:where(.g-forgery) .pay{font:400 calc(3.7*var(--u))/1.3 var(--typed)}
+:where(.g-forgery) .slots .on::after{content:"";width:40%;height:22%;border:solid #fff;border-width:0 0 calc(.6*var(--u)) calc(.6*var(--u));rotate:-45deg;translate:0 -20%}
+
+/* The desk */
+:where(.g-forgery) .desk{width:100%;display:grid;grid-template-columns:minmax(0,1fr);gap:calc(3*var(--u))}
+:where(.g-forgery) .desk header{display:flex;align-items:center;padding-inline:calc(3*var(--u));gap:calc(3*var(--u));min-height:calc(19*var(--u));text-align:left}
+:where(.g-forgery) .desk header .photo{width:calc(16*var(--u));rotate:-3deg}
+:where(.g-forgery) .desk header>div{max-width:calc(118*var(--u))}
+:where(.g-forgery) .desk header p{font:400 calc(3.4*var(--u))/1.25 var(--typed);margin-bottom:calc(1*var(--u))}
+:where(.g-forgery) .desk h2{font-size:calc(6*var(--u));line-height:1.08}:where(.g-forgery) .desk h2.long{font-size:calc(4.8*var(--u))}:where(.g-forgery) .desk h2.longer{font-size:calc(3.9*var(--u))}:where(.g-forgery) .desk h2.quote{color:var(--red);animation:fg-pop .3s both}
+:where(.g-forgery) .gain{flex:none;margin-left:auto;text-align:right;font:400 calc(6.4*var(--u))/1.05 var(--display);color:var(--red);animation:fg-pop .35s .5s both}:where(.g-forgery) .gain b{display:block;font:700 calc(3.2*var(--u))/1.2 var(--body);color:var(--violet)}
+:where(.g-forgery) .desk header .busy{flex:none;width:calc(27*var(--u));margin:0 0 0 auto;padding:calc(1*var(--u)) calc(1.5*var(--u));background:#4a2196;color:#fff;border-radius:calc(1*var(--u));font:700 calc(2.9*var(--u))/1.2 var(--body);text-align:center}:where(.g-forgery) .desk:has(.busy) header>div{max-width:calc(112*var(--u))}:where(.g-forgery) .desk:has(.busy):has(.n4,.grid) header p:not(.busy){font-size:calc(3*var(--u));white-space:nowrap}:where(.g-forgery) .desk:has(.gain):has(.n4,.grid) header p{font-size:calc(3*var(--u))}
+@keyframes fg-pop{from{scale:.3;opacity:0}60%{scale:1.12;opacity:1}}
+:where(.g-forgery) .sheets{display:flex;justify-content:center;gap:calc(3.4*var(--u))}
+:where(.g-forgery) .sheets>li{width:calc(53*var(--u));transition:opacity .4s}:where(.g-forgery) .sheets.n2>li{width:calc(66*var(--u))}:where(.g-forgery) .sheets.n1>li{width:calc(92*var(--u))}
+:where(.g-forgery) .sheets>li:nth-child(1){rotate:-1.2deg}:where(.g-forgery) .sheets>li:nth-child(3){rotate:1.1deg}
+:where(.g-forgery) .sheets article{position:relative;height:calc(43*var(--u));background:linear-gradient(#fff0,#fff0 96%,#33145f14),var(--sheet);box-shadow:0 calc(.3*var(--u)) 0 #33145f26,0 calc(1.2*var(--u)) calc(3*var(--u)) #33145f47;padding:calc(3*var(--u)) calc(3*var(--u)) calc(10.5*var(--u));display:grid;place-items:center}
+:where(.g-forgery) .sheets .rose{width:calc(38*var(--u));left:50%;top:calc(-1*var(--u));translate:-50%}
+:where(.g-forgery) .tab{position:absolute;z-index:2;top:calc(-2.6*var(--u));left:calc(1.6*var(--u));display:flex;background:var(--violet);color:#fff}
+:where(.g-forgery) .tab i{font:400 calc(4*var(--u))/1 var(--display);padding:calc(1*var(--u)) calc(1.5*var(--u))}
+:where(.g-forgery) .by{display:flex;flex-wrap:wrap;align-items:center;gap:0 calc(1.4*var(--u));padding-right:calc(1.5*var(--u));font-weight:700;font-size:calc(3*var(--u));line-height:1}
+:where(.g-forgery) .by>span,:where(.g-forgery) .fell li{display:inline-flex;align-items:center;gap:calc(.7*var(--u))}
+:where(.g-forgery) .by .face,:where(.g-forgery) .fell .face{width:calc(4.8*var(--u));height:calc(4.8*var(--u))}
+:where(.g-forgery) .by em{font:400 calc(3.4*var(--u)) var(--display);color:#ffd9df}:where(.g-forgery) .fell em{font:400 calc(3*var(--u)) var(--display);color:var(--red)}
+:where(.g-forgery) .fresh .by{animation:fg-pop .3s calc(.5s + var(--s,0)*.26s) both}
+:where(.g-forgery) .sheets article>p{position:relative;z-index:1;font:400 calc(var(--f)*var(--u))/1.16 var(--typed);overflow-wrap:anywhere;text-wrap:balance}
+:where(.g-forgery) .xl{--f:7.4}:where(.g-forgery) .l{--f:5.5}:where(.g-forgery) .m{--f:4.5}:where(.g-forgery) .s{--f:3.9}
+/* The bottom of a sheet is kept clear for ink, so no stamp lands on a joke. */
+:where(.g-forgery) .sheets footer{position:absolute;inset:auto calc(3*var(--u)) calc(1*var(--u));height:calc(11.5*var(--u));border-top:calc(.25*var(--u)) solid #33145f66;display:flex;align-items:center;justify-content:center}
+:where(.g-forgery) .sign{font:400 calc(6*var(--u))/1.2 "Mr Dafoe",cursive;color:#4a2196;rotate:-3deg;padding-inline:.15em;white-space:nowrap}
+:where(.g-forgery) .fell{margin-top:calc(1.6*var(--u))}:where(.g-forgery) .fell li{font-weight:700;font-size:calc(3*var(--u));line-height:1;margin:0 calc(.9*var(--u)) calc(1*var(--u))}
+:where(.g-forgery) .real .fell::before{content:"";float:right;width:calc(12*var(--u));height:calc(3.4*var(--u))}
+/* Four sheets lie two by two, each with its ink at the side. */
+:where(.g-forgery) .sheets.n4{display:grid;grid-template-columns:repeat(2,calc(81*var(--u)));gap:calc(8.4*var(--u)) calc(3.4*var(--u))}:where(.g-forgery) .sheets.n4>li{position:relative;width:auto;rotate:none}
+:where(.g-forgery) .sheets.n4 article{height:calc(22.5*var(--u));padding:calc(3.6*var(--u)) calc(30*var(--u)) calc(.4*var(--u)) calc(3*var(--u))}
+:where(.g-forgery) .sheets.n4 footer{inset:calc(2*var(--u)) calc(1.5*var(--u)) calc(2*var(--u)) auto;width:calc(26*var(--u));height:auto;border:0;border-left:calc(.25*var(--u)) solid #33145f66}
+:where(.g-forgery) .sheets.n4 .rose{width:calc(30*var(--u));left:auto;right:calc(-1*var(--u));top:calc(-4*var(--u));translate:none}:where(.g-forgery) .sheets.n4 article{overflow:visible}
+:where(.g-forgery) .sheets.n4 .xl{--f:7}:where(.g-forgery) .sheets.n4 .l{--f:5}:where(.g-forgery) .sheets.n4 .m{--f:4.2}:where(.g-forgery) .sheets.n4 .s{--f:3.6}
+:where(.g-forgery) .sheets.n4 .fell{position:absolute;top:100%;left:0;right:0;margin-top:calc(1*var(--u))}:where(.g-forgery) .sheets.n4 .fell .fav{position:absolute;right:calc(1.5*var(--u));bottom:calc(100% + (var(--h,22.5) - 1.6)*var(--u));margin:0;white-space:nowrap}
+:where(.g-forgery) .fell.many li{font-size:calc(2.6*var(--u));margin-inline:calc(.6*var(--u));gap:calc(.5*var(--u))}:where(.g-forgery) .fell.many .face{width:calc(3.8*var(--u));height:calc(3.8*var(--u))}
+:where(.g-forgery) .desk:has(.grid) header{min-height:calc(13*var(--u))}:where(.g-forgery) .desk:has(.grid) .photo{width:calc(11*var(--u))}
+/* The last vote has a sheet from everybody: two rows, each with its ink at the foot. */
+:where(.g-forgery) .sheets.grid{display:grid;grid-template-columns:repeat(3,calc(53*var(--u)));gap:calc(8.4*var(--u)) calc(3*var(--u))}:where(.g-forgery) .sheets.grid:is(.n7,.n8){grid-template-columns:repeat(4,calc(39.5*var(--u)))}
+:where(.g-forgery) .sheets.grid>li{position:relative;width:auto;rotate:none}
+:where(.g-forgery) .sheets.grid article{height:calc(23.5*var(--u));padding:calc(3*var(--u)) calc(1.6*var(--u)) calc(6*var(--u))}
+:where(.g-forgery) .sheets.grid footer{inset:auto calc(2*var(--u)) calc(.4*var(--u));height:calc(5.6*var(--u))}
+:where(.g-forgery) .sheets.grid .rose{width:calc(24*var(--u))}:where(.g-forgery) .sheets.grid .sign{font-size:calc(4.2*var(--u))}:where(.g-forgery) .sheets.grid .tab i{font-size:calc(3.2*var(--u))}
+:where(.g-forgery) .sheets.grid .xl{--f:5.4}:where(.g-forgery) .sheets.grid .l{--f:4.2}:where(.g-forgery) .sheets.grid .m{--f:3.2}:where(.g-forgery) .sheets.grid .s{--f:3}:where(.g-forgery) .desk:has(.grid) h2{font-size:calc(4.3*var(--u))}:where(.g-forgery) .desk:has(.grid) h2.longer{font-size:calc(3.6*var(--u))}:where(.g-forgery) .desk:has(.grid) header p{margin-bottom:calc(.4*var(--u))}
+:where(.g-forgery) .sheets.grid .stamp{font-size:calc(3.5*var(--u));rotate:-4deg;padding:calc(.3*var(--u)) calc(1*var(--u));border-width:calc(.5*var(--u));outline:0}
+:where(.g-forgery) .sheets.grid .seal{right:calc(-1.5*var(--u));bottom:calc(-.6*var(--u));width:calc(8.8*var(--u))}
+:where(.g-forgery) .sheets.grid .fell{position:absolute;top:100%;left:0;right:0;margin-top:calc(.8*var(--u))}:where(.g-forgery) .sheets.grid .fell li{font-size:calc(2.6*var(--u));margin:0 calc(.5*var(--u)) calc(.5*var(--u));gap:calc(.4*var(--u))}
+:where(.g-forgery) .sheets.grid .fell .face{width:calc(3.6*var(--u));height:calc(3.6*var(--u))}:where(.g-forgery) .sheets.grid .fell .fav{font-size:calc(3.3*var(--u));padding:calc(.6*var(--u)) calc(1.2*var(--u))}
+/* Everybody who voted, with room for two rows of names, or three when the table is full. */
+:where(.g-forgery) .sheets:is(.n4,.grid).counted{row-gap:calc(13.4*var(--u))}:where(.g-forgery) .sheets.n4 .fell::before,:where(.g-forgery) .sheets.grid .fell::before{display:none}
+:where(.g-forgery) .sheets.n4.crowd{--h:19;row-gap:calc(16.5*var(--u))}:where(.g-forgery) .sheets.n4.crowd .fell li:not(.fav){margin-bottom:calc(.2*var(--u))}:where(.g-forgery) .sheets.n4.crowd article{height:calc(19*var(--u));padding-block:calc(2.6*var(--u)) 0}:where(.g-forgery) .sheets.n4.crowd .xl{--f:6}:where(.g-forgery) .sheets.n4.crowd .l{--f:4.6}:where(.g-forgery) .sheets.n4.crowd .m{--f:3.8}:where(.g-forgery) .sheets.n4.crowd .s{--f:3.2}
+/* Two rows of paper need the whole desk, so the ink and the stamp are put away. */
+.tv.g-forgery:has(.desk .n4,.desk .grid)::before{background-size:calc(48*var(--u)) auto,0,0,calc(178*var(--u)) 100%}.tv.g-forgery.dusk:has(.desk .n4,.desk .grid)::before{background-size:calc(48*var(--u)) auto,0,0,0}
+:where(.g-forgery) .desk:has(.n4) header{min-height:calc(16*var(--u))}:where(.g-forgery) .desk:has(.n4) .photo{width:calc(13.5*var(--u))}
+:where(.g-forgery) .fell li{animation:fg-pop .3s calc(var(--k,0)*.12s) both}:where(.g-forgery) .hit .fell li:not(.fav){animation:none}
+:where(.g-forgery) .fell .fav{background:#4a2196;color:#fff;padding:calc(1*var(--u)) calc(1.6*var(--u));border-radius:9em;font-size:calc(3.4*var(--u));animation:fg-pop .3s .7s both}:where(.g-forgery) .fell .fav.no{background:var(--red);font-size:calc(2.8*var(--u))}
+:where(.g-forgery) .enter .sheets>li{animation:fg-slide .4s calc(.25s + var(--i)*.35s) both cubic-bezier(.2,.8,.3,1.1)}@keyframes fg-slide{from{translate:0 120%;rotate:9deg}}
+:where(.g-forgery) .enter .sheets article>p{animation:fg-type .7s calc(.5s + var(--i)*.35s) both linear}@keyframes fg-type{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+
+/* The stamps, which are the star */
+:where(.g-forgery) .stamp{rotate:-5deg;font:400 calc(6.2*var(--u))/1 var(--display);letter-spacing:.05em;text-transform:uppercase;color:var(--red);border:calc(.8*var(--u)) solid;outline:calc(.3*var(--u)) solid;outline-offset:calc(.4*var(--u));padding:calc(.7*var(--u)) calc(1.4*var(--u));filter:url(#fg-worn);mix-blend-mode:multiply;opacity:.9}
+:where(.g-forgery) .n4 .stamp{font-size:calc(4.6*var(--u));rotate:-9deg}
+:where(.g-forgery) .seal{position:absolute;right:calc(-5.5*var(--u));bottom:calc(-5.4*var(--u));width:calc(19*var(--u));rotate:9deg;display:grid;place-items:center;line-height:0}
+:where(.g-forgery) .n4 .real footer{align-items:end}:where(.g-forgery) .n4 .real .sign{font-size:calc(5*var(--u))}:where(.g-forgery) .n4 .seal{right:calc(1*var(--u));bottom:auto;top:calc(-6*var(--u))}
+:where(.g-forgery) .seal>*{grid-area:1/1;width:100%;height:auto}:where(.g-forgery) .seal .face{width:42%}
+:where(.g-forgery) .fresh .stamp,:where(.g-forgery) .fresh .seal{animation:fg-stamp .13s calc(var(--s,0)*.26s) both cubic-bezier(.6,0,1,.6)}@keyframes fg-stamp{from{scale:2.6;opacity:0}}
+:where(.g-forgery) .hit .sheets{animation:fg-thump .28s .12s both}@keyframes fg-thump{20%{translate:0 calc(1.3*var(--u))}50%{translate:calc(-.6*var(--u)) calc(-.5*var(--u))}75%{translate:calc(.4*var(--u)) 0}}
+:where(.g-forgery) .forged article{background:#efe0e1}:where(.g-forgery) .spent article>p{opacity:.8}
+:where(.g-forgery) .real article{outline:calc(.8*var(--u)) solid #4a2196}:where(.g-forgery) .real footer{justify-content:flex-start}
+
+/* The worked example: two sheets and what each would pay */
+:where(.g-forgery) .example .sheets>li{width:calc(78*var(--u))}:where(.g-forgery) .example .earns{font:400 calc(4*var(--u))/1.25 var(--typed);margin-top:calc(3.4*var(--u));min-height:2.5em;text-wrap:balance}
+:where(.g-forgery) .example .real .earns{color:#4a2196}:where(.g-forgery) .example .forged .earns{color:var(--red)}:where(.g-forgery) .example.hit .earns{animation:fg-pop .35s .6s both}
+:where(.g-forgery) .example header p{font-size:calc(4*var(--u))}:where(.g-forgery) .example .real .seal{right:calc(-2*var(--u))}
+
+/* The last vote is held in the dark */
+.tv.g-forgery.dusk{background:radial-gradient(circle at 50% 45%,#5b2bb0,#26104a);color:#fff}
+.tv.g-forgery.dusk::before{background-size:calc(48*var(--u)) auto,calc(12*var(--u)) auto,calc(12*var(--u)) auto,0}
+.tv.g-forgery.dusk time{color:var(--violet)}.tv.g-forgery.dusk article{color:var(--violet)}.tv.g-forgery.dusk .gain,.tv.g-forgery.dusk .gain b,.tv.g-forgery.dusk h2.quote{color:#ffd9df}.tv.g-forgery.dusk .tab{background:var(--red)}.tv.g-forgery.dusk .fell em{color:#ffd9df}
+:where(.g-forgery) .solo{width:100%;display:grid;gap:calc(3*var(--u));justify-items:center}
+:where(.g-forgery) .solo .ask{font:400 calc(3.8*var(--u))/1.2 var(--typed)}
+:where(.g-forgery) .solo article{position:relative;width:calc(104*var(--u));height:calc(40*var(--u));background:var(--sheet);display:grid;place-items:center;padding:calc(3*var(--u)) calc(5*var(--u)) calc(14*var(--u));rotate:-1deg;box-shadow:0 calc(1.2*var(--u)) calc(5*var(--u)) #0009;animation:fg-slide .45s both cubic-bezier(.2,.8,.3,1.1)}
+:where(.g-forgery) .solo.told article{animation:fg-thump .28s .12s both}:where(.g-forgery) .solo .real{outline:calc(1*var(--u)) solid #c9b4ea}
+:where(.g-forgery) .solo .rose{width:calc(52*var(--u));left:50%;top:50%;translate:-50% -50%}
+:where(.g-forgery) .solo article>p{position:relative;font:400 calc(var(--f)*1.15*var(--u))/1.15 var(--typed);overflow-wrap:anywhere;text-wrap:balance}
+:where(.g-forgery) .solo footer{position:absolute;inset:auto calc(5*var(--u)) calc(1.5*var(--u));height:calc(12*var(--u));border-top:calc(.3*var(--u)) solid #33145f66;display:flex;align-items:center;justify-content:space-between}
+:where(.g-forgery) .solo .stamp{font-size:calc(7*var(--u))}:where(.g-forgery) .solo .seal{width:calc(24*var(--u))}
+:where(.g-forgery) .solo h2{font-size:calc(6.4*var(--u));line-height:1.1}:where(.g-forgery) .solo h2.long{font-size:calc(4.8*var(--u))}:where(.g-forgery) .solo.told h2{animation:fg-pop .3s .4s both}
+:where(.g-forgery) .solo ul{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:calc(1*var(--u)) calc(3*var(--u))}:where(.g-forgery) .solo li{display:flex;align-items:center;gap:calc(1*var(--u));font-weight:700;font-size:calc(3.4*var(--u))}
+:where(.g-forgery) .solo li .face{width:calc(7*var(--u));height:calc(7*var(--u))}:where(.g-forgery) .solo em{font:400 calc(4*var(--u)) var(--display);color:#ffd9df}
+:where(.g-forgery) .solo .paid{background:var(--red);border-radius:9em;padding:calc(.6*var(--u)) calc(2.4*var(--u)) calc(.6*var(--u)) calc(1*var(--u));animation:fg-pop .3s .8s both}:where(.g-forgery) .solo .fav{background:#4a2196;border-radius:9em;padding:calc(1.4*var(--u)) calc(2.4*var(--u))}
+
+:where(.g-forgery) .ledger .double{font:400 calc(5*var(--u))/1 var(--display);color:var(--red);animation:fg-pop .35s 1.1s both}
+/* Word for word */
+.tv.g-forgery.word{background:radial-gradient(circle at 50% 45%,#5b2bb0,#26104a);color:#fff}
+.tv.g-forgery.word::before{background-size:calc(48*var(--u)) auto,calc(12*var(--u)) auto,calc(12*var(--u)) auto,0}
+.tv.g-forgery.word .stage{align-items:center}
+:where(.g-forgery) .twin{display:grid;gap:calc(5*var(--u));justify-items:center;width:100%}:where(.g-forgery) .twin h2{font-size:calc(14*var(--u));color:#ffd9df;animation:fg-stamp .16s both cubic-bezier(.6,0,1,.6)}
+:where(.g-forgery) .twin>div{display:flex;align-items:center;justify-content:center;gap:calc(4*var(--u));width:100%}
+:where(.g-forgery) .twin>div p{max-width:calc(84*var(--u));padding:calc(5*var(--u));background:var(--sheet);color:var(--violet);font:400 calc(var(--f)*1.25*var(--u))/1.15 var(--typed);overflow-wrap:anywhere;rotate:-1.5deg}
+:where(.g-forgery) .twin .face{width:calc(22*var(--u));height:auto;animation:cheer .5s infinite alternate}:where(.g-forgery) .twin figcaption{font-weight:700;font-size:calc(3.6*var(--u))}:where(.g-forgery) .twin em{display:block;font:400 calc(5*var(--u))/1.2 var(--display);color:#ffd9df}
+:where(.g-forgery) .twin .end{font:400 calc(4*var(--u)) var(--typed)}
+
+:where(.g-forgery) .best h2{font-size:calc(9*var(--u))}:where(.g-forgery) .best .ask{font:400 calc(4.4*var(--u))/1.2 var(--typed)}
+
+/* Between laps */
+:where(.g-forgery) .note{font:400 calc(4.2*var(--u))/1.25 var(--typed);color:var(--red);text-wrap:balance;animation:fg-pop .35s .7s both}
+:where(.g-forgery) .ledger ol{width:calc(120*var(--u));display:grid;gap:calc(1*var(--u))}
+:where(.g-forgery) .ledger li{display:grid;grid-template-columns:calc(6*var(--u)) calc(30*var(--u)) 1fr calc(16*var(--u));align-items:center;gap:calc(2*var(--u));text-align:left}
+:where(.g-forgery) .ledger .face{width:calc(6*var(--u));height:calc(6*var(--u))}:where(.g-forgery) .ledger b{font-size:calc(3.6*var(--u))}:where(.g-forgery) .ledger:has(li:nth-child(7)){gap:calc(2.4*var(--u))}:where(.g-forgery) .ledger li:nth-last-child(n+7),:where(.g-forgery) .ledger li:nth-last-child(n+7)~li{margin-block:calc(-.4*var(--u))}
+:where(.g-forgery) .ledger i{height:calc(3.4*var(--u));width:calc(var(--w)*100% + .5*var(--u));background:repeating-linear-gradient(90deg,#4a2196 0 calc(.5*var(--u)),#6d42bd 0 calc(1*var(--u)));transform-origin:0;animation:fg-ink .7s calc(var(--i)*.1s) both}@keyframes fg-ink{from{scale:0 1}}
+:where(.g-forgery) .ledger span{font:400 calc(4.4*var(--u))/1 var(--display);text-align:right}
+
+@container (max-aspect-ratio:1/1){
+  .tv.play.g-forgery .stage{padding:calc(20*var(--u)) calc(5*var(--u)) calc(8*var(--u))}
+  :where(.g-forgery) .desk header{align-items:center}:where(.g-forgery) .desk h2,:where(.g-forgery) .desk h2.long{font-size:calc(5.4*var(--u))}:where(.g-forgery) .desk header p{font-size:calc(3.6*var(--u))}
+  :where(.g-forgery) .sheets,:where(.g-forgery) .sheets.n4{display:flex;flex-direction:column;gap:calc(4.5*var(--u))}:where(.g-forgery) .sheets>li,:where(.g-forgery) .sheets.n2>li,:where(.g-forgery) .sheets.n1>li,:where(.g-forgery) .sheets.n4>li{width:calc(88*var(--u));margin-inline:auto}
+  :where(.g-forgery) .gain{font-size:calc(5*var(--u))}:where(.g-forgery) .desk header{padding:0;gap:calc(2.5*var(--u))}
+  :where(.g-forgery) .sheets article,:where(.g-forgery) .sheets.n4 article{height:auto;min-height:calc(28*var(--u));padding:calc(5*var(--u)) calc(30*var(--u)) calc(3*var(--u)) calc(3*var(--u))}
+  :where(.g-forgery) .sheets footer,:where(.g-forgery) .sheets.n4 footer{inset:calc(2*var(--u)) calc(1.5*var(--u)) calc(2*var(--u)) auto;width:calc(26*var(--u));height:auto;border:0;border-left:calc(.25*var(--u)) solid #33145f66}
+  :where(.g-forgery) .stamp{font-size:calc(4.6*var(--u));rotate:-9deg}:where(.g-forgery) .sheets .seal,:where(.g-forgery) .sheets.n4 .seal{right:calc(1*var(--u));bottom:auto;top:calc(-6*var(--u))}:where(.g-forgery) .real footer{align-items:end}:where(.g-forgery) .sheets .sign{font-size:calc(5*var(--u))}
+  :where(.g-forgery) .sheets.n4 .fell{position:static;white-space:normal}:where(.g-forgery) .sheets.n4 .fell .fav{position:static}:where(.g-forgery) .xl,:where(.g-forgery) .n4 .xl{--f:6}:where(.g-forgery) .l,:where(.g-forgery) .n4 .l{--f:4.8}:where(.g-forgery) .m,:where(.g-forgery) .n4 .m{--f:4.2}:where(.g-forgery) .s,:where(.g-forgery) .n4 .s{--f:3.8}
+  :where(.g-forgery) .sheets.grid,:where(.g-forgery) .sheets.grid:is(.n7,.n8){grid-template-columns:repeat(2,calc(43*var(--u)))}:where(.g-forgery) .sheets.grid>li{width:auto;margin-inline:0}:where(.g-forgery) .sheets.grid article{min-height:0;height:calc(25*var(--u));padding:calc(3*var(--u)) calc(2*var(--u)) calc(6.6*var(--u))}
+  :where(.g-forgery) .sheets.grid footer{inset:auto calc(2*var(--u)) calc(.4*var(--u));width:auto;height:calc(6.4*var(--u));border:0;border-top:calc(.25*var(--u)) solid #33145f66}:where(.g-forgery) .sheets.grid .seal{right:calc(-1.5*var(--u));top:auto;bottom:calc(-3.5*var(--u))}
+  :where(.g-forgery) .passes li,:where(.g-forgery) .passes ul:is(.n7,.n8) li{width:calc(43*var(--u))}:where(.g-forgery) .passes .photo,:where(.g-forgery) .passes ul:is(.n7,.n8) .photo{width:calc(11*var(--u))}
+  :where(.g-forgery) .solo article{width:calc(90*var(--u));height:calc(52*var(--u))}:where(.g-forgery) .solo .stamp{font-size:calc(7*var(--u))}
+  :where(.g-forgery) .twin>div{flex-direction:column}:where(.g-forgery) .twin h2{font-size:calc(9*var(--u))}
+  :where(.g-forgery) .ledger ol{width:100%}:where(.g-forgery) .ledger li{grid-template-columns:calc(6*var(--u)) calc(26*var(--u)) 1fr calc(15*var(--u))}
+}
+@media (max-aspect-ratio:1/1){.p-tv.tv.g-forgery::before{background-size:calc(48*var(--u)) auto,calc(12*var(--u)) auto,calc(12*var(--u)) auto,0}}

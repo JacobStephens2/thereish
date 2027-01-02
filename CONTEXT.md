@@ -243,3 +243,11 @@ _Avoid_: variant, bucket, group
 **Assignment**:
 The Arm an Experiment gives one Page, recorded blind when the Author is asked for it, and carried with the Page until its outcome is recorded. A Page whose Assignment could not be recorded plays under the default Arm and links no row.
 _Avoid_: allocation, bucket, variant
+
+**Pack**:
+The party pack, sold as Biscuits and Accusations: a shelf of short games for a TV and a phone each, separate from Thereish and played at a Table. Its games may keep points, which Thereish does not (ADR-0027).
+_Avoid_: Jackbox mode, minigames, bundle
+
+**Table**:
+A TV and the phones playing the Pack with it, known by a Code while it lasts. Unlike a Room it keeps nothing: the game is on the TV, and the server only passes messages.
+_Avoid_: Room (which has a Chronicle), lobby, session, server

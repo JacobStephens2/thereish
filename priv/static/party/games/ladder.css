@@ -1,0 +1,149 @@
+/* A wooden toy box in daylight. The ladder stands at --lx; everything else is
+   placed from it, so an upright phone only moves that one line. */
+@font-face{font-family:"Stardos Stencil";src:url(../fonts/stardos-stencil.woff2) format("woff2");font-weight:400 900;font-display:block}
+.g-ladder{--ground:#1f5c9e;--paper:#fff1cf;--ink:#2b1a10;--accent:#f5b91f;--accent-ink:#2b1a10;--display:"Stardos Stencil","Rockwell",serif;--wood:#dfa257;--dark:#9a5f2c;--red:#c22f22}
+.g-ladder h1,.g-ladder h2{font-weight:700}
+.g-ladder.phone{background:linear-gradient(#1f5c9e,#2f78bd)}
+.g-ladder.phone .ask:not(.idle) h1{background:var(--wood);color:var(--ink);text-transform:uppercase;font-size:clamp(25px,7.4vw,38px);padding:20px 18px 22px;border-radius:14px;box-shadow:inset 0 -9px 0 #0002,inset 0 5px 0 #fff4,0 7px 0 var(--dark);margin-bottom:6px}
+.g-ladder.phone .ask.idle h1{text-transform:uppercase}
+.g-ladder.phone textarea{text-transform:uppercase;font:700 28px/1.2 var(--display)}
+.g-ladder.phone .opts button{text-transform:uppercase;font:700 21px/1.1 var(--display);box-shadow:0 5px 0 #0004}
+.g-ladder.phone .go{font-family:var(--display);text-transform:uppercase}
+.g-ladder.card,.g-ladder.gamebtn{background:repeating-linear-gradient(0deg,#ffffff12 0 6px,#0000 6px 24px),linear-gradient(#1f5c9e,#1a4f8a)}
+.g-ladder.card b,.g-ladder.gamebtn b{text-transform:uppercase;font-weight:700}
+
+/* The top of the box holds the shell's name and clock. */
+.tv.play.g-ladder .stage{padding:0;display:block;text-align:left}
+.tv.play.g-ladder .top{inset:calc(1*var(--u)) calc(4*var(--u)) auto;height:calc(7*var(--u));text-transform:uppercase}
+.tv.play.g-ladder .top b{font-size:calc(3.6*var(--u));font-weight:700}
+.tv.play.g-ladder time{width:calc(7.6*var(--u));height:calc(7.6*var(--u));font-weight:700;font-size:calc(4*var(--u))}
+
+.g-ladder .ld{--walk:88;--lx:calc(152*var(--u));--step:11;--f:12;position:absolute;inset:0;overflow:hidden;color:var(--ink)}
+.g-ladder .ld.n6{--step:7.7;--f:10}.g-ladder .ld.n8{--step:6.1;--f:8.6}
+.g-ladder .ld .lid{position:absolute;inset:0 0 auto;height:calc(9.4*var(--u));background:linear-gradient(#d84434,#c22f22 22% 84%,#8f2016 84%)}
+.g-ladder .ld .world{position:absolute;left:calc(var(--lx) - 152*var(--u));bottom:0;width:calc(177.8*var(--u));height:0;translate:0 calc(var(--to)*60*var(--u))}
+.g-ladder .ld .world::before{content:"";position:absolute;left:-100vw;right:-100vw;top:0;height:calc(40*var(--u));background:#8a5226}
+.g-ladder .ld .slice{position:absolute;left:-100vw;right:-100vw;height:calc(60.6*var(--u));bottom:calc(var(--i)*60*var(--u))}
+.g-ladder .ld .slice svg{position:absolute;left:100vw;width:calc(177.8*var(--u));height:100%;overflow:visible}
+.g-ladder .ld .guest{position:absolute;left:calc(26*var(--u));width:calc(50*var(--u));height:calc(42*var(--u));bottom:calc(608*var(--u))}
+.g-ladder .puff{animation:ld-puff 5s infinite alternate ease-in-out}@keyframes ld-puff{to{transform:translate(24px,-20px)}}
+.g-ladder .bob{animation:ld-bob 4s infinite alternate ease-in-out}@keyframes ld-bob{to{transform:translateY(-26px)}}
+.g-ladder .fly{animation:ld-fly 3s infinite alternate ease-in-out}@keyframes ld-fly{to{transform:translate(26px,-12px)}}
+.g-ladder .drift{animation:ld-drift 9s infinite alternate linear}@keyframes ld-drift{to{transform:translateX(150px)}}
+.g-ladder .flap{transform-box:fill-box;transform-origin:100% 60%;animation:ld-flap .5s infinite alternate}@keyframes ld-flap{to{transform:rotate(38deg)}}
+.g-ladder .prop{transform-box:fill-box;transform-origin:center;animation:ld-prop .16s infinite alternate linear}@keyframes ld-prop{to{transform:scaleY(.2)}}
+.g-ladder .cock{transform-box:fill-box;transform-origin:50% 100%;animation:ld-cock 5s infinite ease-in-out}@keyframes ld-cock{45%,55%{transform:scaleX(-1)}}
+.g-ladder .kite{transform-box:fill-box;transform-origin:50% 100%;animation:ld-kite 2.6s infinite alternate ease-in-out}@keyframes ld-kite{from{transform:rotate(-9deg)}to{transform:rotate(11deg)}}
+.g-ladder .wave{transform-box:fill-box;transform-origin:0 100%;animation:ld-kite .5s infinite alternate}
+.g-ladder .flame{transform-box:fill-box;transform-origin:50% 0;animation:ld-prop .12s infinite alternate}
+
+/* Wind: more of it on every rung. */
+.g-ladder .ld .sway{position:absolute;inset:0;transform-origin:calc(var(--lx)) 130%;animation:ld-sway 4.2s infinite ease-in-out}
+@keyframes ld-sway{25%{rotate:calc(var(--wind)*var(--give,1)*1deg)}75%{rotate:calc(var(--wind)*var(--give,1)*-1deg)}}
+.g-ladder .ld .gusts i{position:absolute;left:-40%;top:58%;width:calc(34*var(--u));height:calc(.7*var(--u));border-radius:9em;background:#ffffffb0;animation:ld-gust 3.4s infinite linear}
+.g-ladder .ld .gusts i:nth-child(2){top:74%;animation-delay:1.1s;width:calc(20*var(--u))}.g-ladder .ld .gusts i:nth-child(3){top:49%;animation-delay:2.2s}
+@keyframes ld-gust{45%,to{left:120%}}
+
+.g-ladder .ld .rails{position:absolute;left:calc(var(--lx) - 8*var(--u));width:calc(16*var(--u));bottom:calc(-20*var(--u));height:calc(100% + 20*var(--u));
+  background:linear-gradient(90deg,#f0bd78 0 5%,var(--wood) 5% 12%,#b97a3c 12% 17%,#0000 17% 83%,#f0bd78 83% 88%,var(--wood) 88% 95%,#b97a3c 95%),
+  repeating-linear-gradient(0deg,#b97a3c 0 calc(.8*var(--u)),var(--wood) calc(.8*var(--u)) calc(2.2*var(--u)),#f0bd78 calc(2.2*var(--u)) calc(2.8*var(--u)),#0000 calc(2.8*var(--u)) calc(10*var(--u)))}
+
+/* Everyone clings on, left, right, left, right. */
+.g-ladder .ld .gang li{position:absolute;bottom:calc((2 + var(--k)*var(--step))*var(--u));width:calc(24*var(--u));margin-left:calc(-12*var(--u));display:grid;justify-items:center}
+.g-ladder .ld .gang .lf{left:calc(var(--lx) - 11.5*var(--u))}.g-ladder .ld .gang .rt{left:calc(var(--lx) + 11.5*var(--u))}
+.g-ladder .ld .gang li::before{content:"";position:absolute;top:calc(var(--f)*.5*var(--u));width:calc(9*var(--u));height:calc(1.7*var(--u));background:var(--c);filter:brightness(.8);border-radius:9em}
+.g-ladder .ld .gang .lf::before{left:50%;rotate:-14deg}.g-ladder .ld .gang .rt::before{right:50%;rotate:14deg}
+.g-ladder .ld .gang .face{position:relative;width:calc(var(--f)*var(--u));height:calc(var(--f)*var(--u));overflow:visible;transform-origin:50% 90%}
+.g-ladder .ld .gang b{position:relative;margin-top:calc(-.5*var(--u));background:var(--paper);color:var(--ink);border-radius:calc(.7*var(--u));padding:0 calc(1*var(--u));font-size:calc(2.7*var(--u));line-height:1.25;font-weight:800;box-shadow:0 calc(.4*var(--u)) 0 #0003;white-space:nowrap}
+.g-ladder .ld .busy .look{animation:look 2.4s infinite}.g-ladder .asking .gang li:not(.busy) .face,.g-ladder .roped .gang li:not(.busy) .face{animation:ld-nod .35s both}@keyframes ld-nod{50%{scale:1.2 .84}}
+.g-ladder .roped .gang .busy .face{animation:ld-shake .16s infinite alternate}@keyframes ld-shake{from{rotate:-4deg}to{rotate:4deg}}
+
+/* The next rung is the question. */
+.g-ladder .ld .plank{position:absolute;left:calc(4*var(--u));width:calc(var(--lx) + 18*var(--u));top:calc(12.4*var(--u));min-height:calc(24*var(--u));display:flex;align-items:center;gap:calc(3.4*var(--u));padding:calc(2*var(--u)) calc(5*var(--u)) calc(2.8*var(--u)) calc(3.4*var(--u));
+  background:repeating-linear-gradient(1.2deg,#0000 0 calc(3.4*var(--u)),#9a5f2c33 calc(3.4*var(--u)) calc(3.8*var(--u))),#e6ae66;border-radius:calc(1.6*var(--u));box-shadow:inset 0 calc(-1.6*var(--u)) 0 #9a5f2c,inset 0 calc(.8*var(--u)) 0 #f6cf98,0 calc(1.2*var(--u)) 0 #0000002e}
+.g-ladder .ld .plank::after{content:"";position:absolute;left:calc(var(--lx) - 11.4*var(--u));top:22%;width:calc(1.6*var(--u));height:calc(1.6*var(--u));border-radius:50%;background:#7b5a33;box-shadow:calc(13.6*var(--u)) 0 0 #7b5a33,0 calc(9*var(--u)) 0 #7b5a33,calc(13.6*var(--u)) calc(9*var(--u)) 0 #7b5a33}
+.g-ladder .ld .plank h2{flex:1;text-transform:uppercase;font-size:calc(9.4*var(--u));line-height:1;max-width:calc(126*var(--u));overflow-wrap:anywhere}.g-ladder .ld .plank h2.mid{font-size:calc(8.4*var(--u))}.g-ladder .ld .plank h2.sml{font-size:calc(7.2*var(--u))}
+.g-ladder .ld .disc{flex:none;display:grid;place-items:center;width:calc(15*var(--u));height:calc(15*var(--u));border-radius:50%;background:radial-gradient(circle at 34% 30%,#e8604f 0 12%,var(--red) 13% 62%,#9c2318 63%);color:var(--paper);font:700 calc(8.4*var(--u))/1 var(--display)}
+.g-ladder .asking .plank{animation:ld-hoist .7s both cubic-bezier(.3,1.5,.5,1)}@keyframes ld-hoist{from{translate:0 -160%;rotate:-5deg}}
+.g-ladder .roped .plank{rotate:-2.4deg;animation:ld-slip .9s both,ld-shudder .3s 1s infinite alternate}@keyframes ld-slip{from{rotate:0deg}40%{rotate:-5deg}}@keyframes ld-shudder{to{translate:0 calc(.4*var(--u))}}
+.g-ladder .roped .plank::before{content:"";position:absolute;left:calc(var(--lx) - 48*var(--u));bottom:100%;width:calc(1.6*var(--u));height:calc(30*var(--u));background:repeating-linear-gradient(45deg,#c98b4d 0 calc(.8*var(--u)),#f0cf9a calc(.8*var(--u)) calc(1.6*var(--u)))}
+
+.g-ladder .ld .front{position:absolute;left:calc(5*var(--u));right:calc(100% - var(--lx) + 26*var(--u));top:calc(41*var(--u));bottom:calc(4*var(--u));display:grid;align-content:center;justify-items:start}
+.g-ladder .ld .ld-sign{background:var(--paper);color:var(--ink);border-radius:calc(1.6*var(--u));padding:calc(1.6*var(--u)) calc(3*var(--u));box-shadow:inset 0 calc(-.9*var(--u)) 0 #d9be86,0 calc(1*var(--u)) 0 #0000002e;font-size:calc(4*var(--u));font-weight:700;line-height:1.2;max-width:100%}
+.g-ladder .ld .ld-sign b{font:700 1.45em/1 var(--display);text-transform:uppercase;color:#a8261b;overflow-wrap:anywhere}
+.g-ladder .ld .ld-sign h1{font-size:calc(11*var(--u));text-transform:uppercase}.g-ladder .ld .ld-sign h2{font-size:calc(8*var(--u));text-transform:uppercase;overflow-wrap:anywhere}
+.g-ladder .ld .ld-big{padding:calc(4*var(--u)) calc(5*var(--u));animation:ld-drop .6s both cubic-bezier(.3,1.5,.5,1)}
+.g-ladder .ld .tags{align-self:start;justify-self:start;display:flex;flex-wrap:wrap;gap:calc(2*var(--u));align-items:stretch}
+.g-ladder .ld .tag{position:relative;background:var(--accent);padding:calc(1.6*var(--u)) calc(2.4*var(--u));border-radius:0 0 calc(1.4*var(--u)) calc(1.4*var(--u));font-weight:800;font-size:calc(4*var(--u));line-height:1.15;box-shadow:0 calc(.9*var(--u)) 0 #0000002e;animation:ld-unroll .4s .5s both;transform-origin:top;display:flex;align-items:center;gap:calc(1*var(--u));flex-wrap:wrap}@keyframes ld-unroll{from{scale:1 0}}
+.g-ladder .ld .tag::before{content:"";position:absolute;bottom:100%;left:12%;right:12%;height:calc(5*var(--u));border-inline:calc(.6*var(--u)) solid var(--dark)}
+.g-ladder .ld .need,.g-ladder .ld .fell{display:grid;align-content:center}.g-ladder .ld .fell::before{height:calc(2*var(--u))}.g-ladder .ld .tag small{font-size:calc(2.9*var(--u));font-weight:700;width:100%}.g-ladder .ld .coils{background:var(--paper)}.g-ladder .ld .coils svg{width:calc(6*var(--u));height:calc(6*var(--u))}.g-ladder .ld .fell{background:var(--red);color:var(--paper)}
+
+.g-ladder .asking .front{align-content:start}
+
+/* Answers are blocks. */
+.g-ladder .ld .answers{display:grid;gap:calc(3*var(--u));justify-items:start;width:100%}
+.g-ladder .ld .blocks{display:flex;flex-wrap:wrap;gap:calc(2.2*var(--u)) calc(2*var(--u));--b:7.6}.g-ladder .ld .blocks.mid{--b:5.6}.g-ladder .ld .blocks.sml{--b:4.2}
+.g-ladder .ld .block{position:relative;display:inline-flex;flex-wrap:wrap;align-items:center;gap:0 calc(1.6*var(--u));background:var(--bg);color:var(--fg);border-radius:calc(1.2*var(--u));padding:calc(1.5*var(--u)) calc(2.4*var(--u)) calc(2.2*var(--u));font:700 calc(var(--b,7)*var(--u))/1 var(--display);text-transform:uppercase;box-shadow:inset 0 calc(-.9*var(--u)) 0 #0003,inset 0 calc(.5*var(--u)) 0 #fff5,0 calc(.8*var(--u)) 0 #0000002e;overflow-wrap:anywhere;animation:ld-thud .32s calc(var(--i,0)*.26s) both cubic-bezier(.5,0,.9,.6)}
+@keyframes ld-thud{from{translate:0 -100vh;rotate:9deg}85%{translate:0 0;rotate:0deg}92%{scale:1.05 .9}}
+.g-ladder .ld .block b{font-weight:700}.g-ladder .ld .c0{--bg:#f5b91f;--fg:#2b1a10}.g-ladder .ld .c1{--bg:#1f5c9e;--fg:#fff1cf}.g-ladder .ld .c2{--bg:#c22f22;--fg:#fff1cf}.g-ladder .ld .c3{--bg:#27733a;--fg:#fff1cf}.g-ladder .ld .c4{--bg:#fff1cf;--fg:#2b1a10}
+.g-ladder .ld .block small{font:700 calc(2.8*var(--u))/1.2 var(--body);text-transform:none}
+.g-ladder .ld .block em{font:800 calc(2.8*var(--u))/1.2 var(--body);text-transform:none;background:var(--paper);color:var(--ink);border-radius:9em;padding:calc(.3*var(--u)) calc(1.2*var(--u))}
+.g-ladder .ld .pegs{display:inline-flex;gap:calc(.8*var(--u))}.g-ladder .ld .pegs i{width:calc(3.4*var(--u));height:calc(3.4*var(--u));border-radius:50%;background:#0000004d;box-shadow:inset 0 calc(.6*var(--u)) 0 #0005}.g-ladder .ld .pegs .in{background:radial-gradient(circle at 34% 30%,#fff 0 14%,#fff1cf 15% 60%,#dcbf83 61%);box-shadow:0 calc(.4*var(--u)) 0 #0004}
+.g-ladder .ld .lit::after{content:"";position:absolute;inset:calc(-1*var(--u));border-radius:calc(2*var(--u));border:calc(.8*var(--u)) solid #fff;box-shadow:0 0 calc(5*var(--u)) #fff;animation:ld-light .5s 3s both}@keyframes ld-light{from{opacity:0;scale:1.3}}
+.g-ladder .roped .block,.g-ladder .still .block{animation:none}
+.g-ladder .ld .said{animation:ld-drop .5s 3s both cubic-bezier(.3,1.5,.5,1)}
+@keyframes ld-drop{from{scale:0;rotate:-8deg}}
+.g-ladder .ld .pair.few{--b:4.6}.g-ladder .ld .answers .pair .block{animation:none}
+.g-ladder .ld .pair{display:flex;flex-wrap:wrap;align-items:center;gap:calc(1.6*var(--u));--b:7.6}.g-ladder .ld .pair .ld-sign{font:700 calc(7*var(--u))/1.1 var(--display);text-transform:uppercase;margin-top:calc(2*var(--u));flex-basis:auto}
+.g-ladder .ld .join{width:calc(7*var(--u));height:calc(2.4*var(--u));border-radius:9em;background:var(--dark);animation:ld-shove 1s infinite alternate}@keyframes ld-shove{to{scale:.4 1}}
+.g-ladder .ld .pair::after{content:"";order:0}
+
+/* Up. */
+.g-ladder .climbing .world{animation:ld-world 2s 1.7s both cubic-bezier(.5,0,.3,1)}@keyframes ld-world{from{translate:0 calc(var(--from)*60*var(--u))}}
+.g-ladder .climbing .rails{animation:ld-rungs 2s 1.7s both cubic-bezier(.5,0,.3,1)}@keyframes ld-rungs{from{background-position:0 0}to{background-position:0 calc(60*var(--u))}}
+.g-ladder .climbing.quick .world,.g-ladder .climbing.quick .rails{animation-delay:.2s;animation-duration:3.4s}
+.g-ladder .climbing .plank{animation:ld-sink 2s 1.7s both cubic-bezier(.5,0,.3,1)}@keyframes ld-sink{to{translate:0 calc(var(--sink,110)*var(--u))}}
+.g-ladder .climbing .gang .face{animation:ld-hup .34s calc(1.6s + var(--k)*.05s) 6 alternate ease-in-out}@keyframes ld-hup{to{translate:0 calc(-2.4*var(--u));rotate:7deg}}
+.g-ladder .ld .held{position:absolute;top:calc(8*var(--u));left:0;border-left:calc(1.6*var(--u)) solid var(--accent);animation:ld-pop 2s both}
+@keyframes ld-pop{0%{scale:0;rotate:-8deg}14%{scale:1.08;rotate:2deg}20%,84%{scale:1;rotate:0deg;opacity:1}to{scale:.9;translate:0 60%;opacity:0}}
+.g-ladder .ld .arrive{position:absolute;left:0;top:calc(-28*var(--u));display:grid;grid-template-columns:auto 1fr;align-items:center;gap:0 calc(3*var(--u));animation:ld-drop .5s 3.5s both cubic-bezier(.3,1.5,.5,1)}.g-ladder .ld .arrive h2{grid-column:2;align-self:end}.g-ladder .ld .arrive p{grid-column:2;align-self:start}.g-ladder .ld .arrive .disc{grid-row:1/3;margin-block:calc(1*var(--u)) calc(1.8*var(--u))}
+.g-ladder .ld .arrive h2:first-child,.g-ladder .ld .arrive h2:first-child+p{grid-column:1/-1}
+.g-ladder .ld .disc.bad{background:radial-gradient(circle at 34% 30%,#6d9bd0 0 12%,#1f5c9e 13% 62%,#123d6e 63%)}
+.g-ladder .landed .front{align-content:start}.g-ladder .landed .rails{animation:ld-rungs 2s 1.7s both cubic-bezier(.5,0,.3,1),ld-gone .6s 3.4s both}@keyframes ld-gone{to{translate:0 calc(60*var(--u))}}
+.g-ladder .landed .late{animation:ld-light .5s 6s both}.g-ladder .landed .guest{animation:ld-peep 1s 5s both cubic-bezier(.3,1.4,.5,1)}@keyframes ld-peep{from{translate:0 calc(50*var(--u));opacity:0}1%{opacity:1}}
+/* Off the ladder and out for a walk on the moon. */
+.g-ladder .landed .gang li.lf,.g-ladder .landed .gang li.rt{animation:ld-stroll 1.2s calc(3.7s + var(--k)*.08s) both cubic-bezier(.4,0,.3,1)}@keyframes ld-stroll{to{left:calc((var(--walk) + var(--k)*10.6)*var(--u));bottom:calc((3 + var(--row)*14)*var(--u))}}.g-ladder .landed .gang li::before{animation:ld-off .1s 3.8s both}@keyframes ld-off{to{opacity:0}}
+
+/* Down. */
+.g-ladder .falling .world,.g-ladder .crashing .world{animation:ld-world 1.1s 1.9s both cubic-bezier(.5,0,.4,1.35)}
+.g-ladder .falling .rails{animation:ld-rungsdown 1.1s 1.9s both cubic-bezier(.5,0,.4,1.35)}@keyframes ld-rungsdown{from{background-position:0 0}to{background-position:0 calc(-60*var(--u))}}
+.g-ladder .ld .snap::after{display:none}.g-ladder .ld .one{clip-path:polygon(0 0,54% 0,49% 30%,56% 55%,50% 100%,0 100%);animation:ld-snapl 1.2s .7s both cubic-bezier(.6,0,.9,.6)}.g-ladder .ld .two{clip-path:polygon(54% 0,100% 0,100% 100%,50% 100%,56% 55%,49% 30%);animation:ld-snapr 1.2s .7s both cubic-bezier(.6,0,.9,.6)}
+@keyframes ld-snapl{12%{rotate:3deg;translate:0 calc(2*var(--u))}to{rotate:-34deg;translate:calc(-20*var(--u)) 130vh}}@keyframes ld-snapr{12%{rotate:-4deg;translate:0 calc(2*var(--u))}to{rotate:48deg;translate:calc(20*var(--u)) 130vh}}
+.g-ladder .falling .gang li{animation:ld-plunge 2.9s calc(.9s + var(--k)*.07s) both}
+@keyframes ld-plunge{0%{translate:0 0}8%{translate:0 calc(-5*var(--u));animation-timing-function:cubic-bezier(.7,0,1,.7)}30%{translate:0 130vh;rotate:50deg}31%{translate:0 -130vh;rotate:-30deg;animation-timing-function:cubic-bezier(.4,0,1,.6)}62%{translate:0 0;rotate:0deg;animation-timing-function:ease-out}72%{translate:0 calc(-9*var(--u))}84%{translate:0 0}91%{translate:0 calc(-3*var(--u))}to{translate:0 0}}
+.g-ladder .crashing .world{animation-duration:2s;animation-timing-function:cubic-bezier(.5,0,.4,1)}.g-ladder .crashing .rails{transform-origin:50% 100%;animation:ld-topple 1.7s 1s both cubic-bezier(.6,0,.9,.6)}@keyframes ld-topple{20%{rotate:4deg}to{rotate:-96deg;translate:0 40%}}
+.g-ladder .crashing .basket{position:absolute;left:calc(var(--lx) - 29*var(--u));width:calc(52*var(--u));bottom:calc(1*var(--u));z-index:6;animation:ld-slide .6s 2.2s both cubic-bezier(.3,1.4,.5,1)}@keyframes ld-slide{from{translate:calc(70*var(--u)) 0}}
+.g-ladder .ld.crashing .gang li.lf,.g-ladder .ld.crashing .gang li.rt{bottom:calc((14.5 + var(--heap)*12 + var(--row)*2)*var(--u));left:calc(var(--lx) + (var(--col)*15 - 3)*var(--u));z-index:calc(5 - var(--heap));animation:ld-tumble 3.2s calc(.9s + var(--k)*.1s) both}
+.g-ladder .crashing .gang li::before{display:none}
+@keyframes ld-tumble{0%{translate:0 -20vh}10%{translate:0 -25vh;animation-timing-function:cubic-bezier(.7,0,1,.7)}40%{translate:0 130vh;rotate:300deg}41%{translate:0 -130vh;rotate:-400deg;animation-timing-function:cubic-bezier(.4,0,1,.6)}70%{translate:0 0;rotate:0deg;animation-timing-function:ease-out}80%{translate:0 calc(-12*var(--u));rotate:14deg}90%,to{translate:0 0;rotate:0deg}}
+
+/* The words nobody else wrote. */
+.g-ladder .ld.album{background:repeating-linear-gradient(1.2deg,#0000 0 calc(7*var(--u)),#9a5f2c33 calc(7*var(--u)) calc(7.6*var(--u))),#e6ae66;display:grid;align-content:center;justify-items:center;gap:calc(4*var(--u));padding:calc(12*var(--u)) calc(6*var(--u)) calc(6*var(--u));color:var(--ink)}
+.g-ladder .album h1{font-size:calc(9*var(--u));text-transform:uppercase;text-align:center}.g-ladder .album ul{display:grid;gap:calc(3*var(--u));width:100%;max-width:calc(150*var(--u))}
+.g-ladder .album li{display:flex;flex-wrap:wrap;align-items:center;gap:calc(1*var(--u)) calc(3*var(--u));font-size:calc(4.6*var(--u));font-weight:700;animation:ld-rise .4s calc(var(--i)*2.2s + .3s) both}.g-ladder .album li span{flex:1 1 calc(60*var(--u))}.g-ladder .album li .block{animation:ld-drop .5s calc(var(--i)*2.2s + 1.3s) both cubic-bezier(.3,1.7,.5,1);--b:7}
+.g-ladder .album figure{display:grid;justify-items:center;font-size:calc(3.2*var(--u));font-weight:800;line-height:1.2}.g-ladder .album figure .face{width:calc(9*var(--u));height:calc(9*var(--u))}
+.g-ladder .album li figure{animation:ld-drop .5s calc(var(--i)*2.2s + 1.9s) both cubic-bezier(.3,1.7,.5,1);width:calc(20*var(--u))}
+.g-ladder .titles h1{text-wrap:balance}.g-ladder .titles ul{gap:calc(5*var(--u));max-width:calc(140*var(--u))}.g-ladder .titles li{flex-wrap:nowrap;gap:calc(5*var(--u))}.g-ladder .titles li h2{font-size:calc(7*var(--u));text-transform:uppercase}.g-ladder .crowned{display:flex;flex-wrap:wrap;justify-content:center;flex:0 0 auto;max-width:calc(68*var(--u))}
+.g-ladder .crown{width:calc(9*var(--u));height:calc(5.4*var(--u));margin-bottom:calc(-1.6*var(--u));position:relative;z-index:1}.g-ladder .album .crowned .face{width:calc(12*var(--u));height:calc(12*var(--u))}
+@keyframes ld-rise{from{opacity:0;translate:0 60%}}
+
+@container (max-aspect-ratio:1/1){
+  .g-ladder .titles li{flex-direction:column;text-align:center;gap:calc(2*var(--u))}
+  .g-ladder .ld{--walk:12;--give:.3;--sink:206;--lx:calc(76*var(--u))}.g-ladder .ld .arrive{top:calc(-40*var(--u))}.g-ladder .ld .guest{left:calc(80*var(--u));bottom:calc(619*var(--u))}
+  .g-ladder .ld .plank{top:calc(14*var(--u));width:calc(94*var(--u));min-height:calc(34*var(--u));padding-inline:calc(3*var(--u))}
+  .g-ladder .ld .plank h2{font-size:calc(8.6*var(--u))}.g-ladder .ld .plank h2.mid{font-size:calc(8*var(--u))}
+  .g-ladder .ld .plank .disc{width:calc(12*var(--u));height:calc(12*var(--u));font-size:calc(7*var(--u))}
+  .g-ladder .ld .front{left:calc(4*var(--u));right:calc(4*var(--u));top:calc(56*var(--u));bottom:auto;height:calc(100% - 128*var(--u));align-content:start}
+  .g-ladder .ld .ld-sign{font-size:calc(4.6*var(--u))}.g-ladder .ld .ld-sign h1{font-size:calc(12*var(--u))}
+  .g-ladder .ld .held{position:relative;top:0;grid-area:1/1}.g-ladder .ld .plank::after{display:none}.g-ladder .ld .tag:not(.need)::before{height:calc(2*var(--u))}
+}

@@ -20,10 +20,34 @@ defmodule ThereishWeb.Endpoint do
     websocket: [connect_info: [:peer_data, session: @session_options]],
     longpoll: [connect_info: [:peer_data, session: @session_options]]
 
+  # The party pack's TVs and phones. `check_origin` is off on purpose: that check
+  # stops another site from riding on a visitor's cookie, and this socket reads
+  # no cookie and no session. A Steam or TV app opens it from an origin that is
+  # not ours. The frame limit is above the largest message Thereish.Party lets
+  # through, so an honest message is refused with a reason and only a dishonest
+  # one costs the line.
+  socket "/party/socket", ThereishWeb.PartySocket,
+    websocket: [
+      connect_info: [:peer_data, :x_headers],
+      check_origin: false,
+      max_frame_size: 1_000_000
+    ],
+    longpoll: [connect_info: [:peer_data, :x_headers], check_origin: false]
+
   # MediaStatic halts the /media prefix before Plug.Static, including when it
   # sends no file, so Plug.Static does not serve that prefix. "media" stays in
   # static_paths. Removing it is not this fix.
   plug ThereishWeb.Plugs.MediaStatic
+
+  # The party pack's modules import each other by plain name, never by a digested
+  # one, so a browser must ask about each file every time. Otherwise a deploy
+  # leaves it running half the old pack and half the new.
+  plug Plug.Static,
+    at: "/",
+    from: :thereish,
+    gzip: not code_reloading?,
+    only: ~w(party),
+    cache_control_for_etags: "no-cache"
 
   # Serve at "/" the static files from "priv/static" directory.
   #
