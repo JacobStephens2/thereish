@@ -70,7 +70,7 @@ public class TvActivity extends Activity {
 
     // A small TV can run out of memory. The page saves itself, so open it again.
     @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
-      if (v == web) { web.destroy(); open(); }
+      if (v == web) { open(); v.destroy(); }
       return true;
     }
   }
