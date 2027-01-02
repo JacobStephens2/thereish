@@ -26,6 +26,11 @@
 .phone.g-knock .ctl-choose .lbl{margin:0 0 6px;opacity:1}
 .phone.g-knock .ctl-point~.ctl-choose .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.phone.g-knock .ctl-point~.ctl-choose .opts button{min-height:48px;padding:6px 10px;font-size:20px;border-width:4px}.phone.g-knock .opts button:last-child:nth-child(odd){grid-column:1/-1}
 .phone.g-knock .point .other{margin:-14px 0 0 -18px;width:22px;height:22px;border-radius:50%;text-align:center;background:var(--c);color:#10130f;font-size:16px;line-height:22px}
+/* A ring round the picture the other ghost has picked. */
+.phone.g-knock .point .ring{width:min(17cqw,23cqh);aspect-ratio:1;border-radius:50%;border:4px solid var(--c);background:color-mix(in srgb,var(--c) 22%,#0000);animation:kn-ring 1s infinite alternate ease-in-out}@keyframes kn-ring{to{scale:1.12}}
+.phone.g-knock .point:has(.show) i{opacity:0}
+.phone.g-knock .point .show{width:52px;height:52px;border-radius:50%;border:4px solid var(--accent);background:#f2bd5244;color:#fff6d2;font-size:20px;line-height:118px;text-align:center;text-shadow:0 2px 4px #000;animation:kn-show 5s infinite ease-in-out}
+@keyframes kn-show{0%,8%{left:50%;top:50%;scale:1}22%{left:30%;top:30%;scale:1}28%,44%{left:30%;top:30%;scale:.72}50%{left:30%;top:30%;scale:1}68%{left:70%;top:70%;scale:1}74%,92%{left:70%;top:70%;scale:.72}100%{left:70%;top:70%;scale:1}}
 .phone.g-knock .point .over{margin:calc(-3.6cqw - 12px) 0 0}.phone.g-knock .point .under{margin:calc(3.6cqw + 12px) 0 0}
 
 /* The parlour */
@@ -85,6 +90,8 @@
 .g-knock .wall .spooks{gap:calc(2*var(--u))}
 .g-knock .wall .spook{font-size:calc(3.2*var(--u));width:calc(15*var(--u))}.g-knock .wall .spook .face{width:calc(11*var(--u));height:calc(11*var(--u));margin:auto}
 .g-knock .wall .spook>svg:first-child{left:calc(2*var(--u));top:calc(7*var(--u));width:calc(11*var(--u));height:calc(8*var(--u))}.g-knock .wall .spook figcaption{padding-top:calc(4*var(--u))}
+.g-knock .calling .middle{gap:calc(2*var(--u))}.g-knock .calling .spook .face{width:calc(17*var(--u));height:calc(17*var(--u));margin:auto}.g-knock .calling .spook>svg:first-child{left:50%;translate:-50%;top:calc(10*var(--u));width:calc(17*var(--u));height:calc(13*var(--u))}.g-knock .calling .spook figcaption{padding-top:calc(6*var(--u))}
+.tv.g-knock .calling h2{font-size:calc(10*var(--u))}.g-knock .calling .say{font-size:calc(4.6*var(--u))}.g-knock .calling .alive .face{width:calc(9*var(--u));height:calc(9*var(--u))}.g-knock .calling .alive{text-align:center}.g-knock .alive em{display:block;font:400 calc(6*var(--u))/1 var(--display);color:var(--accent)}
 .g-knock .alive{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(2*var(--u)) calc(4*var(--u))}.g-knock .alive b{display:block;font-weight:400;font-size:calc(4*var(--u))}.g-knock .alive .face{width:calc(13*var(--u));height:calc(13*var(--u))}
 .g-knock .gains{display:grid;gap:calc(1.4*var(--u)) calc(3*var(--u))}.g-knock .gains.many{grid-template-columns:auto auto}.g-knock .many li{font-size:calc(3.4*var(--u))}.g-knock .many .face{width:calc(6.6*var(--u));height:calc(6.6*var(--u))}
 .g-knock .gains li{display:grid;grid-template-columns:auto 1fr auto;column-gap:calc(1.4*var(--u));align-items:center;text-align:left;font-size:calc(3.8*var(--u));line-height:1.05}.g-knock .gains .face{grid-row:1/3;width:calc(8*var(--u));height:calc(8*var(--u))}.g-knock .gains b{font-weight:400;grid-area:1/2}
@@ -92,12 +99,10 @@
 .g-knock .standing{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(1*var(--u)) calc(3*var(--u));font-size:calc(3.4*var(--u))}.g-knock .standing li{display:flex;align-items:center;gap:calc(1*var(--u))}.g-knock .standing b{font-weight:400}.g-knock .standing em{font:400 calc(4*var(--u))/1 var(--display);color:var(--accent)}.g-knock .standing .face{width:calc(5*var(--u));height:calc(5*var(--u))}
 
 /* The teaspoon and the table */
-.g-knock .lesson{position:relative;margin-bottom:calc(5*var(--u));width:calc(84*var(--u));height:calc(34*var(--u))}.g-knock .lesson .m{top:58%;width:calc(17*var(--u));height:calc(17*var(--u));--cut:#0c1812}.g-knock .lesson .one{left:16%}.g-knock .lesson .two{left:84%;animation:kn-found 4s infinite}
-.g-knock .lesson .spoon svg{top:calc(9*var(--u))}
-.g-knock .lesson .pull{top:58%;left:84%;opacity:1;translate:calc(-50% + 11*var(--u)) calc(-50% - 9*var(--u))}.g-knock .lesson .pull .face{width:calc(12*var(--u));height:calc(12*var(--u))}
-.g-knock .lesson .a{translate:calc(-50% - 11*var(--u)) calc(-50% - 9*var(--u));animation:kn-give 4s infinite}.g-knock .lesson .spoon{left:84%;top:58%;rotate:64deg;animation:kn-hang 4s infinite}
-@keyframes kn-give{0%,35%{left:16%}50%,100%{left:84%}}
-@keyframes kn-hang{0%,35%{left:68%;rotate:90deg;opacity:.55}8%,24%{left:65%;rotate:94deg}16%,32%{left:71%;rotate:86deg}50%{left:84%;rotate:90deg;opacity:.55}56%,100%{left:84%;rotate:64deg;opacity:1}}
+.g-knock .lesson{position:relative;margin-bottom:calc(3*var(--u));width:calc(92*var(--u));height:calc(32*var(--u))}.g-knock .lesson .m{top:58%;width:calc(15*var(--u));height:calc(15*var(--u));--cut:#0c1812}.g-knock .lesson .one{left:9%}.g-knock .lesson .two{left:91%;animation:kn-found 4s infinite}
+.g-knock .lesson .tugger{top:58%;--pull:14;--side:0}.g-knock .lesson .spoon{left:50%;top:58%;rotate:90deg;animation:kn-agree 4s infinite}.g-knock .lesson .spoon svg{animation:kn-strain 4s infinite}
+@keyframes kn-agree{0%,48%{left:50%;rotate:90deg}8%,24%,40%{left:49%;rotate:86deg}16%,32%{left:51%;rotate:94deg}58%,100%{left:91%;rotate:64deg}}
+@keyframes kn-strain{0%,46%{transform:translateY(-50%) scaleY(1.35)}58%,100%{transform:translateY(calc(6.4*var(--u))) scaleY(1)}}
 @keyframes kn-found{0%,50%{color:#dcca92;scale:1}56%{color:#fff0b8;scale:1.3}64%,100%{color:#fff0b8;scale:1.12}}
 .g-knock .plaque{position:absolute;z-index:2;bottom:calc(3*var(--u));left:calc(38*var(--u));font-size:calc(3.7*var(--u));line-height:1.1;color:var(--sick);white-space:nowrap}
 .g-knock .haunting .middle{inset:0;display:block}
@@ -115,14 +120,21 @@
 /* Adrift it means nothing, so it is only half there, and under the pictures. */
 .g-knock .adrift{opacity:.5;z-index:0}.g-knock .adrift svg{top:calc(-9.5*var(--u))}
 .g-knock .landed svg{animation:kn-land .32s cubic-bezier(.3,1.8,.5,1)}@keyframes kn-land{from{transform:translateY(calc(5*var(--u)))}}
-.g-knock .threads{position:absolute;inset:0;width:100%;height:100%;z-index:1;fill:none;stroke-width:.45;opacity:.6;stroke-dasharray:1.4 1}
-/* A ghost keeps to its own upper corner of a picture, clear of the drawing. */
-.g-knock .pull{position:absolute;translate:calc(-50% - 7.4*var(--u)) calc(-50% - 5*var(--u));transition:left .12s linear,top .12s linear;z-index:4;opacity:.75}.g-knock .pull.right{translate:calc(-50% + 7.4*var(--u)) calc(-50% - 5*var(--u))}.g-knock .pull.over{margin-top:calc(-2.4*var(--u))}.g-knock .pull .face{display:block;width:calc(5.6*var(--u));height:calc(5.6*var(--u))}
+/* Two ghosts have hold of it over the bare middle of the table. */
+.g-knock .spoon:is(.tugged,.landed){transition:left .22s cubic-bezier(.5,0,.3,1.3),top .22s cubic-bezier(.5,0,.3,1.3),rotate .22s}
+.g-knock .tugged svg{top:0;transform:translateY(-50%)}
+.g-knock .tugged.taut{animation:kn-shake .16s infinite alternate linear}.g-knock .tugged.taut svg{transform:translateY(-50%) scaleY(1.26) scaleX(.86);transition:transform .15s}
+@keyframes kn-shake{from{margin:calc(-.5*var(--u)) 0 0;transform:rotate(-4deg)}to{margin:calc(.5*var(--u)) 0 0;transform:rotate(4deg)}}
+.g-knock .tugger{position:absolute;z-index:4;top:50%;left:calc(50% + (var(--side)*4 - var(--pull,11))*var(--u));translate:-50% -50%;transition:left .18s}.g-knock .tugger.right{left:calc(50% + (var(--side)*4 + var(--pull,11))*var(--u))}
+.g-knock .tugger .face{display:block;width:calc(9*var(--u));height:calc(9*var(--u));rotate:0deg;transition:rotate .15s}
+.g-knock .tugger.taut{--pull:12.5}.g-knock .tugger.taut .face{rotate:-16deg;animation:kn-heave .22s infinite alternate}.g-knock .tugger.right.taut .face{rotate:16deg;animation-delay:-.11s}
+@keyframes kn-heave{to{transform:translateY(calc(-.9*var(--u))) scale(1.06,.94)}}
 .g-knock .claim{position:absolute;left:calc(88*var(--u));bottom:calc(1.6*var(--u));translate:-50% 0;z-index:4;background:var(--paper);color:var(--ink);font:400 calc(6.4*var(--u))/1 var(--display);padding:calc(1.4*var(--u)) calc(5*var(--u));white-space:nowrap;box-shadow:0 calc(1*var(--u)) calc(5*var(--u)) #000b;animation:slap .3s both}@keyframes slap{from{scale:1.5;opacity:0}}
 .g-knock .trail{position:absolute;z-index:4;left:calc(36*var(--u));top:calc(1.6*var(--u));width:calc(104*var(--u));height:calc(9*var(--u));display:flex;justify-content:center;align-items:center;gap:calc(5*var(--u))}
 .g-knock .trail li{position:relative;height:calc(7.4*var(--u));min-width:calc(7.4*var(--u));color:#a8ad84;--cut:#0b1410;display:grid;place-items:center}.g-knock .trail b{font:400 calc(5.4*var(--u))/1 var(--display)}
 .g-knock .trail svg{width:calc(7.4*var(--u));height:calc(7.4*var(--u))}
 .g-knock .trail li+li::before{content:"";position:absolute;left:calc(-4*var(--u));top:50%;width:calc(3*var(--u));height:calc(.4*var(--u));background:var(--brass)}
+.g-knock .trail .won::after{content:"";position:absolute;inset:auto 0 calc(-1.1*var(--u));height:calc(.9*var(--u));border-radius:9em;background:var(--c)}
 .g-knock .trail .last{color:var(--accent);animation:slap .3s both}
 
 /* One goes, or one settles in */
