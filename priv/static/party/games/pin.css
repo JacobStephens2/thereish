@@ -25,7 +25,7 @@
 /* Every trial of the night has to fit. */
 .g-pin.phone:has(.opts.wide) .ask h1{font-size:24px;line-height:1.1}.g-pin.phone .opts.wide{gap:8px}.g-pin.phone .opts.wide button{min-height:0;padding:7px 12px 9px;text-align:left}
 .g-pin .pad b.lit{background:var(--accent);z-index:3}
-.g-pin .pad .pin{box-shadow:0 0 0 2px var(--paper),-6px 6px 6px #0d3f4266;z-index:2}
+.g-pin .pad .pin{box-shadow:0 0 0 2px var(--paper),-6px 6px 6px #0d3f4266;z-index:4}
 .g-pin.phone .opts button small{opacity:.9}
 .g-pin.card{background:linear-gradient(90deg,#bd3a24 calc(.8*var(--u)),#0000 0 calc(1.1*var(--u)),#5fb3a3 0 calc(1.4*var(--u)),#0000 0) var(--ground);padding-left:calc(2.8*var(--u))}
 .g-pin.tv.home{background:linear-gradient(90deg,#bd3a24 calc(2*var(--u)),#0000 0 calc(2.8*var(--u)),#5fb3a3 0 calc(3.6*var(--u)),#0000 0 calc(100% - 3.6*var(--u)),#5fb3a3 0 calc(100% - 2.8*var(--u)),#0000 0 calc(100% - 2*var(--u)),#bd3a24 0) var(--ground)}
@@ -88,7 +88,7 @@
 .g-pin .hot .hd,.g-pin .star .hd{background:#ffd768}
 .g-pin .star .hd{border-color:var(--accent);border-width:calc(1.2*var(--p));scale:1.15}
 .g-pin .star .tag span{background:var(--accent);color:#fffaf0}.g-pin .star .tag em{border-left:calc(.4*var(--p)) solid #fffaf0}
-.g-pin .lone .hd{scale:1.5}.g-pin .lone .up{animation:pin-fret 1.3s infinite alternate ease-in-out}@keyframes pin-fret{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
+.g-pin .lone .hd{scale:1.2}.g-pin .lone .up{animation:pin-fret 1.3s infinite alternate ease-in-out}@keyframes pin-fret{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
 .g-pin .rings{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:1}
 .g-pin .ring{fill:#ffd76866;stroke:var(--accent);stroke-width:.9;stroke-dasharray:3 2;transform-box:fill-box;transform-origin:center;animation:pin-ring .5s 2.1s both cubic-bezier(.3,1.5,.5,1)}
 .g-pin .ropes{fill:none;stroke:#ffd768;stroke-linecap:round;animation:pin-ring .4s .2s both;transform-origin:50% 50%}.g-pin .thick{stroke-width:7}.g-pin .thin{stroke-width:1.4;stroke-dasharray:.1 2.6}@keyframes pin-ring{from{opacity:0;transform:scale(.6)}}
@@ -108,7 +108,8 @@
 .g-pin .feast .jaw{animation:pin-chew .26s .9s 14 alternate both}@keyframes pin-chew{to{transform:rotate(30deg)}}
 .g-pin .gulp .deep{transform:none}.g-pin .gulp .rise{animation:pin-rise 2.6s .3s both}.g-pin .gulp .jaw{animation:pin-jaw 2.6s .3s both}
 @keyframes pin-rise{from{transform:translateY(105px)}28%{transform:none}62%{transform:none}70%{transform:translateY(8px)}78%,to{transform:none}}@keyframes pin-jaw{from,24%{transform:none}34%,62%{transform:rotate(30deg)}68%,to{transform:none}}
-.g-pin .monster{clip-path:inset(-20% -20% 0)}
+/* Cut above the line that closes its neck, or that line is left on the sea. */
+.g-pin .monster{clip-path:inset(-20% -20% 2.6%)}
 .g-pin .pn.eaten{animation:pin-eaten .75s calc(1.25s + var(--wait)) both cubic-bezier(.5,0,.8,1)}@keyframes pin-eaten{45%{scale:1.1}to{translate:calc(var(--gx)*var(--p)) calc(var(--gy)*var(--p));rotate:-200deg;scale:0}}
 
 
@@ -125,6 +126,10 @@
 
 /* After every card, how it stands. */
 .g-pin .table .tally{grid-template-columns:1fr;border:0;padding:0;margin:0;gap:calc(1.1*var(--u))}.g-pin .table .tally li{gap:calc(1.6*var(--u));background:#fffaf0;color:#0d3f42;border:calc(.4*var(--u)) solid #0d3f42;border-radius:calc(1.4*var(--u));padding:calc(.5*var(--u)) calc(1.6*var(--u))}.g-pin .table .tally .face{width:calc(5.6*var(--u));height:calc(5.6*var(--u))}.g-pin .table .tally b{font-size:calc(4.2*var(--u))}.g-pin .table .tally span{margin:0;min-width:3ch;text-align:right;font-size:calc(5*var(--u))}.g-pin .table .tally em{margin-left:auto;font:400 calc(3.4*var(--u))/1 var(--signs);color:#0f7a6d}.g-pin .table .tally .down{color:#bd3a24}
+
+/* What the monster left on them, on the last screen too. */
+.g-pin .podium .marked{position:relative}.g-pin .podium .marked::before{content:"";position:absolute;z-index:1;inset:0 0 auto;margin:auto;width:min(100%,calc(12*var(--u)));aspect-ratio:1;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-10 -12 120 120'%3E%3Cg fill='none' stroke='%230d3f42' stroke-width='12' stroke-linecap='round'%3E%3Cpath d='M14 20q-12 14-2 28t-4 26M26 14q-8 12 0 22M86 20q12 14 2 28t4 20M73 14q9 10 1 20'/%3E%3C/g%3E%3Cpath d='M8 24Q8 4 28 6 38-8 52 1 68-8 76 6 94 6 93 25 72 14 50 17 28 14 8 24Z' fill='%232f9a55' stroke='%230d3f42' stroke-width='4' stroke-linejoin='round'/%3E%3Cg fill='none' stroke='%232f9a55' stroke-width='6.5' stroke-linecap='round'%3E%3Cpath d='M14 20q-12 14-2 28t-4 26M26 14q-8 12 0 22M86 20q12 14 2 28t4 20M73 14q9 10 1 20'/%3E%3C/g%3E%3Cpath d='M66-9l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z' fill='%23e8674c' stroke='%230d3f42' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat;scale:1.2}.g-pin .podium .best.marked::before{animation:cheer .5s infinite alternate}
+@media (max-aspect-ratio:1/1){.g-pin.p-tv .podium .marked::before,.p-tv .g-pin .podium .marked::before{margin:0;width:40px}}
 
 /* The way home: everything that was said, and the monster listening. */
 .g-pin .parade :is(.isle,.bogname,.boat,.light),.g-pin .ride :is(.bogname){display:none}

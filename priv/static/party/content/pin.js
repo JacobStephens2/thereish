@@ -177,7 +177,13 @@ export const endings = [
 // For anybody who goes blank when the whole room looks at them. {x} is whoever
 // the card was about.
 export const openers = ['“I once saw {x}…”', '“In my defence…”', '“You have not been on holiday with {x}…”', '“Look at {x}. Look…”', '“I have proof…”', '“Nobody else knows this about {x}…”', '“Ask anyone who was there…”', '“It started at breakfast…”', '“{x} told me never to say this…”', '“I have thought about this for years…”', '“Remember last summer…”', '“My finger slipped, but…”', '“{x} has done it before…”', '“I can explain, and it involves a goose…”']
-// From the truth to the dock.
+// From the truth to the dock, for a guess with nothing right in it.
 export const leads = ['And then there is {x}.', '{x}, a word.', 'Which brings us to {x}.', 'Somebody ask {x} about this.', 'And what was that, {x}?', 'Please stand up, {x}.', 'Nobody leaves until we hear from {x}.', 'Now look at {x}.']
-// Somebody else was further out, and is let off this once.
-export const spares = ['{x} {was} worse, but {has} only just sat down.', '{x} {was} worse, but the monster is still chewing.', '{x} {was} worse, but {has} a season ticket.', '{x} {was} worse, but we all need a rest.']
+// The same when the worst guess of all was half right.
+export const nearly = ['That was still the worst guess, {x}.', 'Nobody did worse, so up you get, {x}.', 'Half right is half wrong, {x}.']
+// Somebody else was further out, but was on trial a card ago.
+export const rested = ['{x} {was} worse, but {has} only just sat down.', '{x} {was} worse, but we have only just heard from {x}.']
+// Or has been on trial twice already.
+export const regulars = ['{x} {was} worse, but {has} a season ticket.', '{x} {was} worse, but {has} had plenty of trials.']
+// Everybody got it, so nobody has anything to explain. {x} is who it was about.
+export const solved = ['No trial. {x} has no secrets left.', 'No trial. The monster goes hungry.', 'No trial. You have all met {x} before.', 'No trial. {x} should try being mysterious.']

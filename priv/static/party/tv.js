@@ -46,7 +46,7 @@ export function tvScreen(el, {link, onCommand, onMenu, solo = false} = {}) {
     const g = table.games.find(x => x.id === r.game)
     return html`<section class="over">
       <h1>${r.title || (r.winners.length ? list(r.winners.map(id => r.names[id]?.name).filter(Boolean)) + (r.winners.length > 1 ? ' win' : ' wins') : 'All done')}</h1>
-      <ol class="podium">${rank.map(([id, n], i) => html`<li style="--i:${i};--h:${Math.max(.12, n / Math.max(1, rank[0][1]))};--c:${r.names[id].color}" class="${r.winners.includes(id) ? 'best' : ''}">${face(r.names[id].color, r.winners.includes(id) ? 'win' : 'calm', 110)}<b>${r.names[id].name}</b><span>${n}</span></li>`)}</ol>
+      <ol class="podium">${rank.map(([id, n], i) => html`<li style="--i:${i};--h:${Math.max(.12, n / Math.max(1, rank[0][1]))};--c:${r.names[id].color}" class="${r.winners.includes(id) ? 'best' : ''} ${r.marked?.includes(id) ? 'marked' : ''}">${face(r.names[id].color, r.winners.includes(id) ? 'win' : 'calm', 110)}<b>${r.names[id].name}</b><span>${n}</span></li>`)}</ol>
       ${(r.lines || []).map(l => html`<p class="line">${l}</p>`)}
       <nav>${g && !short(t, g) ? html`<button data-cmd="start" data-game="${r.game}">Play ${g.name} again</button>` : ''}<button data-cmd="lobby">Pick another game</button></nav></section>`
   }
