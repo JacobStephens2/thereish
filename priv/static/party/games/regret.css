@@ -10,6 +10,10 @@
 .phone.g-regret.quiet{text-decoration:none}
 .phone.g-regret .ask h1{font-size:clamp(26px,7.6vw,38px);line-height:1.1}
 .phone.g-regret textarea{border-radius:4px;font-family:var(--wire);font-size:21px;line-height:1.35}
+.phone.g-regret form:has([placeholder^=Like]){position:relative}.phone.g-regret [placeholder^=Like]{padding-inline:42px}
+.phone.g-regret form:has([placeholder^=Like])::before,.phone.g-regret form:has([placeholder^=Like])::after{position:absolute;z-index:1;color:var(--rust);font:400 46px/1 var(--display);pointer-events:none}
+.phone.g-regret form:has([placeholder^=Like])::before{content:"“";left:10px;top:9px}.phone.g-regret form:has([placeholder^=Like])::after{content:"”";right:10px;top:9px}
+.phone.g-regret .ask:has([placeholder^=Like]) .hint{font:400 22px/1.2 var(--wire);opacity:1;color:var(--accent)}
 .phone.g-regret .go,.phone.g-regret .opts button{border-radius:8px}
 .phone.g-regret .opts.wide button{text-align:left;font-family:var(--wire);font-size:17px;line-height:1.2;padding:9px 14px 6px;min-height:48px}
 .phone.g-regret .ask:has(.opts.wide) h1{font-size:clamp(23px,6.6vw,32px)}.phone.g-regret .opts.wide{gap:8px}
@@ -71,6 +75,7 @@
 .g-regret .rg-person.roy{animation:none}.g-regret .rg-plate{position:absolute;z-index:2;left:50%;bottom:calc(-1*var(--u));translate:-50%;background:#fbeed2;color:#2c150b;font:400 calc(4.4*var(--u))/1 var(--display);padding:calc(.8*var(--u)) calc(2.6*var(--u)) calc(1*var(--u))}
 .g-regret .rg-person:not(.roy) .rg-plate{bottom:calc(2.6*var(--u))}.g-regret .offer .roy .rg-plate{bottom:calc(4.5*var(--u))}
 .g-regret .offer .rg-set{justify-content:center;gap:0}.g-regret .offer .rg-person{animation:rg-seat .6s both cubic-bezier(.3,1.5,.5,1)}
+.g-regret .offer .rg-set:has(.rg-person:nth-child(4)) .rg-person{width:24%}.g-regret .offer .rg-set:has(.rg-person:nth-child(5)) .rg-person{width:16%}
 @keyframes rg-seat{from{translate:0 60%}}
 
 /* Captions */

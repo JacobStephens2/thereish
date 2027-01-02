@@ -134,7 +134,10 @@ test('regret: sloppy answers are tidied', () => {
     ['food', 'cold pizza', 'COLD PIZZA'],
   ]
   for (const [shape, typed, shown] of cases) assert.equal(fit(shape, typed), shown)
-  for (const [typed, shown] of [['now what was I doing', 'NOW WHAT WAS I DOING?'], ['how long do eggs last', 'HOW LONG DO EGGS LAST?'], ['is that my jumper', 'IS THAT MY JUMPER?'], ['have you got a coat', 'HAVE YOU GOT A COAT?'], ['who’s there', 'WHO’S THERE?'], ['is a tomato a fruit', 'IS A TOMATO A FRUIT?'],
+  for (const [typed, shown] of [['now what was I doing', 'NOW WHAT WAS I DOING?'], ['how long do eggs last', 'HOW LONG DO EGGS LAST?'], ['is that my jumper', 'IS THAT MY JUMPER?'], ['have you got a coat', 'HAVE YOU GOT A COAT?'], ['who’s there', 'WHO’S THERE?'], ['who ordered this', 'WHO ORDERED THIS?'], ['what you doing', 'WHAT YOU DOING?'], ['why me', 'WHY ME?'], ['what tiny hands', 'WHAT TINY HANDS.'], ['when pigs fly', 'WHEN PIGS FLY.'],
+    ['id better ring my mother', 'I’D BETTER RING MY MOTHER.'], ['shes not in', 'SHE’S NOT IN.'], ['im sure i dont', 'I’M SURE I DON’T.'], ['whats that', 'WHAT’S THAT?'], ['cant wont', 'CAN’T WON’T.'], ['its the dog', 'IT’S THE DOG.'], ['theyre here, ive seen them', 'THEY’RE HERE, I’VE SEEN THEM.'],
+    ['well it was in the shed', 'WELL IT WAS IN THE SHED.'], ['i lost my id card', 'I LOST MY ID CARD.'], ['it bit its tail', 'IT BIT ITS TAIL.'], ['i feel ill', 'I FEEL ILL.'], ['she says no way', 'NO WAY.'],
+    ['is a tomato a fruit', 'IS A TOMATO A FRUIT?'],
     ['what a day', 'WHAT A DAY.'], ['have a good one', 'HAVE A GOOD ONE.'], ['do not touch', 'DO NOT TOUCH.'], ['when we were kids', 'WHEN WE WERE KIDS.'], ['will do', 'WILL DO.']]) assert.equal(fit('say', typed), shown)
   assert.equal(fit('noise', 'no noise, it’s a detached house'), 'NO NOISE, IT’S A DETACHED HOUSE')
 })
@@ -235,7 +238,7 @@ test('regret: the reader turns the pages, then votes and guesses score by hand',
   const shown = text(table.tv().body)
   assert.match(shown, /knew: \+100 each/)
   assert.match(shown, new RegExp(`N0 fooled N${rest[2][1]}: \\+50`))
-  assert.match(shown, new RegExp(`N0 tried to blame N${rest[0][1]}`))
+  assert.match(shown, new RegExp(`N0 tried to pin it on N${rest[0][1]}, and N${rest[2][1]} believed it`))
   until(table, 'sorry')
   const page = shown + text(table.tv().body)
   assert.match(page, /3 votes: \+300/)
@@ -295,7 +298,7 @@ test('regret: the last votes pay more, and the line of the night is paid', () =>
   table.skip(0)
   assert.equal(s.points[author] - before[author], 150)
   until(table, 'sorry', 2)
-  assert.equal(s.night.who, author)
+  assert.deepEqual(s.nights.map(x => x.who), [author])
   assert.equal(s.points[author] - before[author], 250)
   assert.match(text(table.tv().body), /Line of the night/)
 })
@@ -390,6 +393,59 @@ test('regret: with three, laughs settle a split vote, and a right guess pays les
   assert.deepEqual(s.points, {p0: 150, p1: 150, p2: 100})
   until(table, 'unmask')
   assert.match(text(table.tv().body), /We had asked/)
+})
+
+test('regret: no turn of phrase comes round twice in a game', () => {
+  const at = {}
+  for (const [deck, cards] of Object.entries(bulletins)) for (const l of cards.flatMap(c => c.lines)) {
+    const w = l.text.toLowerCase().replace(/[“”.,?!:]/g, ' ').split(/\s+/).filter(Boolean)
+    for (let i = 0; i + 5 <= w.length; i++) (at[w.slice(i, i + 5).join(' ')] ??= new Set()).add(deck)
+    for (const said of ['charge sheet', 'dressed as follows', 'armed only with', 'asked to explain', 'silver lid', 'the whole world', 'in return for']) if (l.text.toLowerCase().includes(said)) (at[said] ??= new Set()).add(deck)
+  }
+  assert.deepEqual(Object.keys(at).filter(k => at[k].size > 1 && !k.includes('in this room')), [])
+  for (let seed = 1; seed <= 30; seed++) {
+    const table = seated(3, seed), s = table.state.s
+    until(table, 'write', 2)
+    assert.equal(new Set(s.pics).size, 3, 'nor does a goose')
+  }
+})
+
+test('regret: whoever would not read is asked once more, and no more', () => {
+  const table = seated(4), s = table.state.s
+  writeAll(table)
+  const [shy] = s.invited
+  table.act(shy, {name: 'no', value: true}, 0)
+  until(table, 'offer', 1)
+  assert.ok(s.invited.includes(shy))
+  assert.match(table.phone(shy, 0).say, /^One more chance/)
+  table.act(shy, {name: 'no', value: true}, 0)
+  until(table, 'offer', 2)
+  assert.ok(!s.invited.includes(shy))
+})
+
+test('regret: the line of the night goes by laughs when votes are level, and is shared when they are too', () => {
+  for (const [laughs, want] of [[[2, 5], ['p1']], [[3, 3], ['p0', 'p1']]]) {
+    const table = seated(4), s = table.state.s
+    until(table, 'unmask', 2)
+    s.best = laughs.map((n, i) => ({shown: 'X' + i, raw: 'x', who: 'p' + i, votes: 2, laughs: n}))
+    const before = {...s.points}
+    table.skip(0)
+    assert.deepEqual(s.nights.map(x => x.who), want)
+    for (const id of want) assert.equal(s.points[id] - before[id], 100 / want.length)
+    assert.match(text(table.tv().body), want.length > 1 ? /shared: <b>N0 and N1<\/b> \+50 each/ : /on 5 laughs: <b>N1/)
+  }
+})
+
+test('regret: what will be read out as a quotation has quotation marks round the box', () => {
+  const table = seated(4), s = table.state.s
+  until(table, 'write', 1)
+  let n = 0
+  for (const id of table.state.playing) {
+    const v = table.phone(id, 0), x = s.slots[Number(v.controls[0].name.slice(1))]
+    assert.equal(/^Like: /.test(v.controls[0].placeholder), ['say', 'shout', 'note', 'rule'].includes(x.shape))
+    if (['say', 'shout'].includes(x.shape)) { n++; assert.equal(v.hint, `N${x.about[1]} ${x.shape}s:`) }
+  }
+  assert.ok(n)
 })
 
 test('regret: nothing is asked or told twice in five games running', () => {

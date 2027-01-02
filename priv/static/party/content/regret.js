@@ -706,9 +706,9 @@ const opening = [
 // The second and the last are about the table and nobody else.
 const room = [
   b('cup', 'Sport', 'The cup final', `
-    Grave: Everybody in this room has lost the cup final, ten nil. {P} was in goal, dressed as follows: {wear}.
+    Grave: Everybody in this room has lost the cup final, ten nil. {P} was in goal, wearing this: {wear}.
     Cold: As the tenth goal went in, {P} was heard to say: “{say}”
-    Appalled: {P} was sent off. The referee wrote down the reason: “{doing}”.
+    Appalled: {P} was sent off. The referee wrote in his book: “{doing}”.
     Hushed: At half time, {P} gave the team talk. This was all of it: “{say}”
     Slowly: {P} had missed the whole of the first half, because of this: {food}.
     Cup your ear: From the bench, {P} kept up the same chant all afternoon: “{shout}”
@@ -717,20 +717,20 @@ const room = [
   b('medal', 'Sport', 'The Haddleford Games', `
     With pride: Everybody in this room has been entered for the Haddleford Games. The first gold medal goes to {P}. The event was “{doing}”.
     Fighting tears: On the podium, {P} wept, and said: “{say}”
-    Steady: {P} ran the hundred metres, dressed as follows: {wear}.
+    Steady: {P} ran the hundred metres, wearing this: {wear}.
     Appalled: {P} stopped halfway through the marathon, to eat this: {food}.
-    Cold: {P} threw the javelin. It was not a javelin. It was this: {item}.
+    Cold: {P} threw the javelin. It was not a javelin. Officials have now identified it: {item}.
     Cup your ear: All over the stadium, you could hear {P} shouting: “{shout}”
     Grave: {P} is accused of cheating, and told the judges: “{say}”
     Down the lens: {P} put out the flame, and left us with this thought for the future: “{rule}”`),
   b('gavel', 'Court Report', 'The trial of the century', `
-    Grave: In the trial of the century, {P} stands accused. The charge sheet says: “{doing}”.
-    Hushed: Asked to explain, {P} stood up slowly, and said: “{say}”
-    Slowly: The weapon had been hidden in the home of {P}. It was this: {item}.
+    Grave: In the trial of the century, {P} stands accused. The crime was read out to the whole court: “{doing}”.
+    Hushed: The judge asked for the truth. {P} rose slowly, and said: “{say}”
+    Slowly: The weapon had been hidden in the home of {P}, under the bed: {item}.
     Cold: The star witness was {P}, who pointed across the court at {1}, and said: “{say}”
     One eyebrow: Somebody had paid {P} to say nothing. The bribe: {food}.
     Turn a page: A letter was read out, in the handwriting of {P}. It says: “{note}”
-    Appalled: {P} came to court dressed as follows: {wear}.
+    Appalled: {P} came to court wearing this: {wear}.
     Look up: The judge gave the last word to {P}, who wants everybody here to go home and learn one thing: “{rule}”`),
   b('bus', 'Travel', 'The lost bus', `
     Grave: A bus that left Haddleford in March has been found in a wood. Everybody in this room is on it. {P} had been driving, and said: “{say}”
@@ -749,23 +749,23 @@ const room = [
     Like a doctor: {P} was struck by lightning, feels quite well, and can now say only “{noise}”.
     Shake your head: {P} was warned to stop, and did not. The warning said: “{doing}”.
     Weary: {P} is trying to fly to safety, in a balloon made out of this: {wear}.
-    Down the lens: {P} has the only dry house, and will let you in. There is one rule: “{rule}”`),
+    Down the lens: Stay indoors tonight, and keep to the one golden rule. It comes from {P}: “{rule}”`),
   b('cloche', 'Royal Report', 'The state banquet', `
-    With reverence: The king has asked everybody in this room to dinner. {P} came dressed as follows: {wear}.
+    With reverence: The king has asked everybody in this room to dinner. {P} came wearing this: {wear}.
     Hushed: The king bowed to {P}, who said: “{say}”
     Slowly: {P} had been asked to bring a dish. A silver lid was lifted, to reveal this: {food}.
-    Swallow hard: {P} gave the king a present: {item}. An interpreter was sent for.
+    Swallow hard: {P} had also brought the king a present: {item}.
     As a music critic: {P} sang the national anthem. It went “{noise}”, for nine minutes.
     Look at the desk: The king was stuck next to {P} all evening, and heard a great deal about “{topic}”.
     Do not blink: Over the coffee, the king asked {P} only one question: “Why?” The answer was: “{say}”
-    Fighting tears: {P} has been banned from the palace for life. The letter gives the reason: “{doing}”.`),
+    Fighting tears: {P} has been banned from the palace for life. The letter speaks only of “{doing}”.`),
   b('fork', 'Consumer Warning', 'Restaurant closed', `
     Grave: Everybody in this room has opened a restaurant, and it has been shut down. The head chef, {P}, told inspectors: “{say}”
     Slowly: They had lifted a lid, and found the dish of the day. {P} had made it out of this: {item}.
     Swallow hard: The only other dish on the menu is the invention of {P}: {food}.
     Appalled: A sign over the sink, put up by {P}, tells staff: “{rule}”
     Lean in: One diner did complain. {P} bent down to his ear, and said: “{say}”
-    Cold: {P} met the guests at the door, dressed as follows: {wear}.
+    Cold: {P} met the guests at the door, wearing this: {wear}.
     Cup your ear: Something in the cellar goes “{noise}”. Staff believe that it is {P}.
     Down the lens: It has had only one review. {P} wrote it. It says: “{note}”`),
   b('flask', 'Science Desk', 'The copying machine', `
@@ -774,23 +774,23 @@ const room = [
     Slowly: It will not go to sleep without something that belongs to {P}: {item}.
     Hushed: It has begun to cook for {P}. Every meal is the same: {food}.
     Cold: It was left alone with {P} for one minute, and came out saying “{noise}”.
-    Appalled: It has the strength of ten, and obeys only {P}. So far, it has been told: “{rule}”
+    Appalled: It has the strength of ten, and obeys only {P}, who has given it just one order: “{rule}”
     As a professor: {P} was in charge of the off switch, and ran down the corridor, shouting: “{shout}”
-    Down the lens: There is now a copy of everybody here. The real {P} is the one who keeps talking about “{topic}”.`),
+    Down the lens: There is now a copy of everybody here. The real {P} is the one who always comes back to “{topic}”.`),
   b('hall', 'Council Matters', 'Uproar at the town hall', `
     Grave: Haddleford has a new council, and everybody in this room is on it. {P} opened the first meeting with the words: “{say}”
     Read from the minutes: There has been a complaint about {P}. It says, in full: “{doing}”.
     Appalled: {P} has used the whole of the budget, on this: {item}.
     Steady: {P} spoke for two hours, without notes, on the subject of “{topic}”.
-    One eyebrow: {P} ordered lunch for all forty councillors. It was this: {food}.
-    Cold: {P} then climbed onto the table, and shouted: “{shout}”
-    Lower the voice: Somebody has written on the wall outside. It looks like the work of {P}. It says: “{note}”
+    One eyebrow: {P} ordered lunch for all forty councillors: {food}.
+    Cold: {P} then banged on the table, and shouted: “{shout}”
+    Lower the voice: Fresh paint has appeared on the wall outside. It looks like the work of {P}. It says: “{note}”
     Down the lens: From Monday, there is one new law for everybody. It comes from {P}: “{rule}”`),
   b('plane', 'Travel', 'All flights grounded', `
     Grave: Everybody in this room has been taken off a plane, after security staff stopped {P}, and found this inside a shoe: {item}.
-    Cold: Asked to explain, {P} said: “{say}”
+    Cold: {P} looked at it for some time, and said: “{say}”
     Shuffle the papers: {P} was taken to a small room, and has signed a confession: “{doing}”.
-    Hushed: The pilot was {P}, who had come out to reassure the passengers, and told them: “{say}”
+    Hushed: {P} had been trying to keep the other passengers calm, by telling them: “{say}”
     Steady: There was only one meal on board. {P} had already eaten it: {food}.
     Struggling to believe it: {P} asked for a life jacket, and was handed this: {wear}.
     Cup your ear: {P} left by the emergency slide, shouting: “{shout}”
@@ -802,70 +802,70 @@ const room = [
     Lower the voice: {P} came to the cage at midnight, with a bribe: {food}.
     Touch the earpiece: To keep it safe, {P} has hidden the parrot under this: {wear}.
     As a lawyer: {P} spoke up for the parrot in court, and said: “{say}”
-    Slowly: It wants only one thing from the home of {P}: {item}.
+    Slowly: It has asked for something to be fetched from the house of {P}: {item}.
     Fighting tears: Every night, at nine, it repeats the words that {P} taught it: “{rule}”`),
   b('placard', 'Business', 'Everybody out', `
-    Grave: Everybody in this room has gone on strike. It was started by {P}, over this: “{topic}”.
-    Stirring: {P} climbed onto a bin, and cried: “{shout}”
+    Grave: Everybody in this room has gone on strike. The trouble began when {P} brought up “{topic}”.
+    Stirring: {P} stood on a bin, and cried: “{shout}”
     Slowly: Every placard has the same words on it, painted by {P}: “{note}”
     Cold: The boss sent a car for {P}, who got out of it an hour later, and said only: “{say}”
     Read it as a very large sum: {P} has worked out what they are all owed: “{many}”.
     One eyebrow: {P} was seen to accept a present from the boss: {item}.
-    Appalled: {P} has gone back to work, in return for this: {food}.
-    Fighting tears: It is over. {P} shook hands with the boss, and said: “{say}”`),
+    Appalled: {P} has gone back to work, for just one plate of this: {food}.
+    Fighting tears: It is over. {P} signed the deal, threw down the pen, and said: “{say}”`),
 ]
 
 const local = [
   b('mask', 'Final Edition', 'The gang on the sofa', `
-    Grave: Good evening. A dangerous gang has been caught at last, and all of it is in this room. The leader is {P}. The charge sheet says: “{doing}”.
+    Grave: Good evening. A dangerous gang has been caught at last, and all of it is in this room. The leader is {P}, who is wanted in nine countries for “{doing}”.
     Cold: When the police came through the door, {P} looked up and said: “{say}”
-    Slowly: {P} was told to put down the weapon. It was this: {item}.
+    Slowly: {P} was told to put down the weapon: {item}.
     Cup your ear: The getaway car was driven by {P}, who shouted from the window: “{shout}”
-    Appalled: {P} tried to leave through the cat flap, dressed as follows: {wear}.
-    One eyebrow: How were they caught? Police followed {P}, who would not stop talking about “{topic}”.
-    Hushed: {P} has told police everything, in return for this: {food}.
+    Appalled: {P} tried to leave through the cat flap, in this disguise: {wear}.
+    One eyebrow: How were they caught? Police followed {P}, who went on and on about “{topic}”.
+    Hushed: {P} has told police everything. All it took was this: {food}.
     Down the lens: They plan to escape on Friday. {P} has had a note smuggled in. It says: “{note}”`),
   b('suspect', 'Final Edition', 'Do not turn round', `
-    Down the lens: A dangerous individual is sitting in this room. It is {P}. The charge sheet says: “{doing}”.
-    Steady: {P} was last seen dressed as follows: {wear}.
+    Down the lens: A dangerous individual is sitting in this room. It is {P}. The public has been warned about “{doing}”.
+    Steady: {P} was last seen in this outfit: {wear}.
     Cup your ear: In the dark, you can tell {P} by this cry: “{noise}”.
     Cold: It was {P} who rang the police, and said: “{say}”
-    Look over your shoulder: Police have put down some bait, and asked {P} not to eat it: {food}.
+    Look over your shoulder: Police have left some food on the doorstep, and asked {P} not to eat it: {food}.
     Lower the voice: Nobody feels safe. {P} now sleeps with this under the pillow: {item}.
     Hushed: In a moment, {P} will stand up, and say: “{say}”
-    Slow and clear: When that happens, everybody must get behind {P}, and remember one thing: “{rule}”`),
+    Slow and clear: When that happens, stay calm, and do what {P} always tells us to do: “{rule}”`),
   b('carriage', 'Final Edition', 'A new monarch', `
-    With reverence: The old king has stepped down. The crown has passed tonight to {P}, who came to the palace dressed as follows: {wear}.
+    With reverence: The old king has stepped down. The crown has passed tonight to {P}, who was crowned in this: {wear}.
     Hushed: {P} was asked to say a few words to the nation. They were: “{say}”
     Read out the decree: All laws will now be made by {P}. So far there is only one: “{rule}”
     With respect: {P} will lead the army. Under “experience”, the form says: “{job}”.
-    Swallow hard: At the banquet, {P} lifted a silver lid, to reveal this: {food}.
+    Swallow hard: To celebrate, {P} served the whole palace this: {food}.
     Grave: {P} has been sent to the tower. The crime was “{doing}”.
     Cup your ear: At midnight, {P} was heard on the palace roof, shouting: “{shout}”
     One eyebrow: {P} is next in line to the throne, and has sent a card to {1}. It says: “{note}”`),
   b('ship', 'Final Edition', 'Shipwrecked', `
     Urgent: Everybody in this room has been shipwrecked on a small island. {P} took charge at once, and said: “{say}”
-    Slowly: {P} had saved only one thing from the ship: {item}.
-    Appalled: {P} has already eaten the last of the food. It was this: {food}.
-    Struggling to believe it: {P} is engaged to a coconut. They met while talking about “{topic}”.
+    Slowly: {P} went back to the wreck for the one thing that mattered: {item}.
+    Appalled: {P} has already eaten the last of the food: {food}.
+    Struggling to believe it: {P} is engaged to a coconut. It all started with a long chat about “{topic}”.
     Steady: {P} has made new clothes for everybody, out of leaves. They look like this: {wear}.
     Cup your ear: At night, passing ships can hear {P} across the water: “{noise}”.
     Turn a page: {P} has sent us a letter in a bottle. It says: “{note}”
     Down the lens: A boat has found them. It has room for all but one. {P} stepped forward, and said: “{say}”`),
   b('house', 'Final Edition', 'This house is surrounded', `
-    Hushed: Police have surrounded the house that you are sitting in. They have come for {P}. The charge sheet says: “{doing}”.
-    Turn a page: They have a letter, in the handwriting of {P}. It says: “{note}”
+    Hushed: There are forty police officers outside the house that you are sitting in. They have come for {P}. The warrant says: “{doing}”.
+    Turn a page: They have been reading the private letters of {P}. The last one says: “{note}”
     Cold: They will go away if {P} hands over one thing: {item}.
     With respect: {P} will go out to talk to them. Under “experience”, the form says: “{job}”.
     Through a loudspeaker: {P} has already called out from the window: “{say}”
-    Whisper it: {P} will leave by the back door, dressed as follows: {wear}.
+    Whisper it: {P} will leave by the back door, in this disguise: {wear}.
     Swallow hard: {P} has made friends with the police dogs, by feeding them this: {food}.
     Down the lens: When it is time to run, {P} will give the signal. Listen for this: “{noise}”.`),
   b('statue', 'Final Edition', 'The statue in the square', `
     With reverence: A statue of {P} has gone up in the middle of Haddleford. One arm is raised, holding this: {item}.
     Whisper it: At midnight, it speaks, in the voice of {P}. It says: “{say}”
     Slowly: The words on the base were chosen by {P}, and will last a thousand years: “{rule}”
-    Cold: {P} tried to pull it down, and was arrested. The charge sheet says: “{doing}”.
+    Cold: {P} climbed it last night, and was arrested. The officer wrote down: “{doing}”.
     Do not blink: {P} was asked for a kind word about the statue, and said: “{say}”
     Appalled: Somebody has dressed it up. Police think that it was {P}, because of the clothes: {wear}.
     One eyebrow: Pigeons will not go near it. They all sit on {P}, who feeds them this: {food}.
@@ -874,37 +874,37 @@ const local = [
     Hushed: The visitors from space are back, and they want somebody from this room. It is {P}, who said: “{say}”
     Steady: {P} has packed a bag for space. There is only one thing in it: {item}.
     Cold: It was {P} who had told them where to come. The message said: “{note}”
-    As an expert: They have been watching {P} for years, and have one question. Why this? “{doing}”.
+    As an expert: They have been watching {P} for years. What puzzles them most is “{doing}”.
     Lower the voice: To catch {P}, they have left something on the lawn: {food}.
     Struggling to believe it: They think that {P} is the leader of the earth, because of the clothes: {wear}.
-    Cup your ear: {P} is the only one of you who speaks their language. It goes “{noise}”.
+    Cup your ear: {P} is the only one of you who speaks their language. In it, the word for hello is “{noise}”.
     Down the lens: At the door of the ship, they turned round, and gave us some advice. They had learned it from {P}: “{rule}”`),
   b('briefcase', 'Final Edition', 'The secret billionaire', `
     Grave: Somebody in this room is secretly a billionaire. It is {P}, who made it all from one simple idea: “{doing}”.
-    Lower the voice: {P} keeps just one thing in the family safe: {item}.
+    Lower the voice: In the family safe, under three locks, {P} keeps this: {item}.
     One eyebrow: {P} found out years ago, and has been paid to keep quiet, in this: {food}.
     Warmly: The whole fortune will one day go to {P}, who was told so tonight, and said: “{say}”
-    Cold: {P} will get nothing. The will gives the reason: “{topic}”.
+    Cold: {P} has been cut out of it, after an argument about “{topic}”.
     Appalled: {P} has already borrowed a million, and spent it on this: {wear}.
     Turn a page: {P} has sent a card to the tax office. It says: “{note}”
     Fighting tears: There is one condition. To see a penny, all of you must live by the words of {P}: “{rule}”`),
   b('goose', 'Final Edition', 'The goose has a list', `
     Grave: A goose has taken Haddleford town hall, and has made a list of everybody in this room. At the top is {P}. The crime: “{doing}”.
-    Touch the earpiece: Told of this by telephone, {P} said: “{say}”
-    With respect: {P} has been sent in to talk to it, armed only with this: {item}.
+    Touch the earpiece: {P} heard the news by telephone, and said: “{say}”
+    With respect: {P} has gone in to make peace, and has taken a gift: {item}.
     Struggling to believe it: The goose seems to like {P}. Through the door, we heard “{noise}”.
     Cold: {P} has tried to buy it off, with this: {food}.
     Appalled: It followed {P} all the way home. Neighbours heard shouts of: “{shout}”
-    One eyebrow: To make peace, it wants to see {P} dressed as follows: {wear}.
+    One eyebrow: It says that it will only talk to {P} in the proper clothes: {wear}.
     Down the lens: If it comes in while you are watching this, do as {P} says: “{rule}”`),
   b('clock', 'Final Edition', 'How they remember us', `
-    As history: A school book has come back to us from the year 2350. It calls {P} the greatest mind of our age, because of these words: “{say}”
-    With reverence: There is a temple to {P}. Under glass, it keeps one holy object: {item}.
-    Steady: Once a year, in honour of {P}, the whole world must dress as follows: {wear}.
-    Appalled: The great war was started by {P}, over this: “{topic}”.
+    As history: A school book has come back to us from the year 3000. It calls {P} the greatest mind of our age, because of these words: “{say}”
+    With reverence: There is a temple to {P}, where pilgrims queue all night to look at this: {item}.
+    Steady: Once a year, in honour of {P}, everybody on earth puts this on: {wear}.
+    Appalled: {P} split the human race in two. The subject was “{topic}”.
     Cold: {P} is on the list of great criminals. Beside the name is one word of explanation, or a few: “{doing}”.
-    Cup your ear: There is only one recording of {P}. It goes “{noise}”.
-    Hushed: The war ended when {P} walked out between the two armies, and said: “{say}”
+    Cup your ear: There is only one recording of {P}. All you can hear is “{noise}”.
+    Hushed: Peace came at last, when {P} stepped up to the microphone, and said: “{say}”
     Down the lens: The last page is a message to all of you, from {P}: “{rule}”`),
   b('curtain', 'Final Edition', 'There is a ghost in this room', `
     Hushed: There is a ghost in this room. It is standing behind {P}, and it is whispering “{noise}”.
@@ -919,7 +919,7 @@ const local = [
     Grave: Somebody in this room is a robot. Experts say that it is {P}. What gave it away was “{doing}”.
     Touch the earpiece: Asked if this was true, {P} said: “{say}”
     Slowly: Under the floorboards, {P} had hidden the spare part: {item}.
-    Cold: There is a switch on the back of {P}. If anybody presses it, you will hear “{noise}”.
+    Cold: Every robot has a switch on its back. {P} found it, and pressed it. It went “{noise}”.
     Steady: Robots can run on only one fuel. {P} has just had some: {food}.
     Turn a page: {P} drew the plans, on the back of an envelope. They say: “{note}”
     Appalled: There may be more of them. Everybody was asked one simple question, and {P} said: “{say}”

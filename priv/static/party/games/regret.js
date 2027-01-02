@@ -23,25 +23,44 @@ const HINT = {
   item: 'Just name the thing.',
   food: 'Name the food. The truth, not the polite version.',
   wear: 'Just the clothes.',
-  say: 'Your exact words.',
-  shout: 'Your exact words.',
-  note: 'Word for word.',
 }
-const ABOUT = {...HINT, food: 'Just name the food.', say: 'The exact words.', shout: 'The exact words.'}
+const ABOUT = {...HINT, food: 'Just name the food.'}
+// What somebody says is read aloud in quotation marks, so the phone shows the
+// same marks round the box. Otherwise people describe: SHE ALWAYS MOANS.
+const frame = (x, g) => x.shape === 'note' ? 'It says:' : x.shape === 'rule' ? /rule|law/.test(x.q) ? 'The rule is:' : 'The advice is:'
+  : `${x.about && x.about !== x.to ? `${g.name(x.about)} ${x.shape}s:` : /teacher|parent|family|people say/.test(x.q) ? `They ${x.shape}:` : `You ${x.shape}:`}`
 const hint = x => (x.about && x.about !== x.to ? ABOUT : HINT)[x.shape] || `Like: ${x.eg}`
 
 // People leave the question mark off, and "NOW WHAT WAS I DOING." is flat.
 const ASKS = /^(?:(?:now|so|and|but|oh|ok|well|sorry)[, ]+)*(?:(?:who|what|where|when|why|how|which)(?:['’](?:s|re|d)|(?: (?!i |you |we |he |she |it |they )[\w’']+)? (?:is|are|am|was|were|do|does|did|can|could|will|would|have|has|should))|(?:is|are|am|was|were|do|does|did|can|could|will|would|shall|should|has|have|had) (?:i|you|we|he|she|it|they|that|this|there|any\w+|some\w+)|(?:is|are|was|were|does) (?:an?|the|my|your)) .*$/i
 
+// "WHO ORDERED THIS" is a question too. WHAT A DAY and WHEN WE WERE KIDS are not.
+const WHY = /^(?:(?:now|so|and|but|oh|ok|well|sorry|hey|wait)[, ]+)*(?:(?:who|whose|which|why)\b|how\b(?! (?:lovely|nice|sweet|kind|funny|rude|cute|awful|embarrassing|wonderful|exciting|to)\b)|(?:what|where)\b(?! (?:an?|i|you|we|he|she|it|they|there|tiny|big|great|terrible|lovely|nice|beautiful|gorgeous|cute|fun|luck|cheek|nonsense|rubbish)\b)(?= )|(?:what|where|when) (?:i|you|we|he|she|it|they) (?:\w+ing\b|up to|on about))/i
+
+// Phones are typed on in a hurry: DONT, SHES, ID BETTER. Words that could be
+// another word (WELL, SHED, WERE, ITS, LETS) are left alone unless the next one
+// makes it certain.
+const SHORT = [
+  [/\b(do|does|did|is|are|was|were|have|has|had|could|should|would|must|ai|ca|wo)nt\b/gi, "$1n't"],
+  [/\b(he|she|that|what|where|who|there|here|how|when|why|everybody|everyone|somebody|someone|nobody)s\b(?!['’])/gi, "$1's"],
+  [/\b(you|they)(re|ve|ll|d)\b/gi, "$1'$2"], [/\bweve\b/gi, "we've"], [/\bi(m|ve)\b/gi, "i'$1"], [/\b(it|that)ll\b/gi, "$1'll"],
+  [/\b(could|should|would)ve\b/gi, "$1've"], [/\boclock\b/gi, "o'clock"],
+  [/\bid(?= (?:better|like|love|rather|have|never|say|go|be|prefer|hate|eat|give|want|probably)\b)/gi, "i'd"],
+  [/\bill(?= (?:let|be|have|go|get|do|just|see|take|call|ring|tell|never|try|come|give|make|put|bring|pay|eat|wait|find|ask|drive|help|start|stop|think|always|only)\b)/gi, "i'll"],
+  [/\bits(?= (?:an?|the|my|your|not|only|just|so|too|all|been|going|fine|ok|okay|raining|me|you|mine|yours|gone|what|here|there|never|always|really)\b)/gi, "it's"],
+  [/^lets(?= [a-z])/gi, "let's"],
+]
+const mended = v => SHORT.reduce((t, [from, to]) => t.replace(from, to), v)
+
 // Capitals everywhere, as on a real teleprompter: it marks the answer, and no
 // capital letter can then be in the wrong place.
 export function fit(shape, answer, names = []) {
   const bare = v => v.replace(/^'(.*)'([.!?]?)$/, '$1$2').trim()
-  let v = bare(line(answer, MAX[shape] || 60).replace(/[“”"]/g, "'"))
-  if (shape === 'say') v = bare(v.replace(/^i(?:'d|’d| would)?(?: just| usually| always)? say[:,]? +(?=\S)/i, ''))
+  let v = mended(bare(line(answer, MAX[shape] || 60).replace(/[“”"]/g, "'")))
+  if (shape === 'say') v = bare(v.replace(/^(?:i|he|she|they)(?:'d|’d| would)?(?: just| usually| always)? says?[:,]? +(?=\S)/i, ''))
   if (QUOTED.has(shape)) {
     v = v.replace(/[,;:\s]+$/, '')
-    return caps(/[.!?…)]$/.test(v) ? v : v + (ASKS.test(v) ? '?' : '.'))
+    return caps(/[.!?…)]$/.test(v) ? v : v + (ASKS.test(v) || shape !== 'rule' && WHY.test(v) ? '?' : '.'))
   }
   v = v.replace(/([^.]|^)\.$/, '$1').replace(/[,;:\s]+$/, '')
   if (shape === 'noise') return caps(v.replace(/(\S)[.!?]+$/, '$1'))
@@ -127,7 +146,10 @@ const size = v => v.split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length || 
 // that are easiest to be funny with: a plain HELLO or TOAST does it there.
 const EASY = {say: 0, shout: 0, food: 0, item: 0, doing: 0, note: 1, rule: 1, wear: 1, topic: 2, many: 2, job: 2, noise: 3}
 function commission(s, g) {
-  const card = g.deal(DECKS[s.round])[0]
+  // Not two shipwrecks in one night, nor two geese.
+  let card = g.deal(DECKS[s.round])[0]
+  for (let i = 0; i < 4 && s.pics.includes(card.pic); i++) card = g.deal(DECKS[s.round])[0]
+  s.pics.push(card.pic)
   const people = g.shuffle(g.players).sort((a, b) => s.starred[a.id] - s.starred[b.id])
   const lines = cut(starring(card.lines, people.map(({id, name}) => ({id, name}))))
   const slots = lines.flatMap(l => l.bits).filter(b => b.shape).map(({shape, about = null}) => ({shape, about, who: null, raw: '', shown: '', funny: 0}))
@@ -167,7 +189,7 @@ const words = s => spoken(s.lines[s.at].bits, s.slots).split(/\s+/).length
 const isLast = s => s.at === s.lines.length - 1
 const late = s => s.round === BULLETINS - 1
 const seated = s => Object.keys(s.points).length, three = s => seated(s) === 3
-const worth = (s, what) => POINTS[what] * (what === 'vote' && late(s) ? 1.5 : what === 'spotted' && three(s) || what === 'fooled' && seated(s) > 4 ? .5 : 1)
+const worth = (s, what) => POINTS[what] * (what === 'vote' && late(s) ? 1.5 : what === 'spotted' && three(s) || what === 'fooled' && seated(s) > 4 || what === 'night' && s.nights.length > 1 ? .5 : 1)
 function pay(s, id, what, n = 1) {
   if (!n) return
   s.points[id] += n * worth(s, what)
@@ -175,12 +197,15 @@ function pay(s, id, what, n = 1) {
 }
 const gained = (s, id) => Object.values(s.gains[id]).reduce((a, b) => a + b, 0)
 
-// Reading pays, so over the night everybody is invited exactly once. A big
-// table shares a bulletin between two or three.
+// Reading pays, so over the night everybody is invited once, and whoever says no
+// is asked again with the next bulletin. A big table shares one between several.
 function invite(s, g) {
   const upTo = round => Math.floor(Math.max(g.ids.length, BULLETINS) * round / BULLETINS)
   s.invited = g.shuffle(g.ids).sort((a, b) => s.offered[a] - s.offered[b]).slice(0, upTo(s.round + 1) - upTo(s.round))
   for (const id of s.invited) s.offered[id]++
+  s.again = s.refused.filter(id => g.ids.includes(id) && !s.aired.includes(id) && !s.invited.includes(id))
+  s.invited.push(...s.again)
+  s.refused = []
 }
 const reader = s => s.cast[s.at] ?? null
 
@@ -227,7 +252,7 @@ function afterVote(s, g) {
   s.picks = most ? loudest(s, level(most)) : []
   s.split = s.picks.length === 1 && level(most).length > 1
   for (const i of real) pay(s, s.slots[i].who, 'vote', s.slots[i].funny)
-  for (const i of s.picks) { const {shown, raw, who} = s.slots[i]; s.best.push({shown, raw, who, votes: most}) }
+  for (const i of s.picks) { const {shown, raw, who} = s.slots[i]; s.best.push({shown, raw, who, votes: most, laughs: roar(s, i)}) }
   const secret = real.filter(i => !signed(s.slots[i], g)), open = secret.length ? secret : real
   const next = Math.max(...open.map(i => s.slots[i].funny))
   s.pick = hardest(s, g, loudest(s, open.filter(i => s.slots[i].funny === next)))
@@ -259,9 +284,15 @@ function hardest(s, g, real) {
 // Laughs for the line an answer is in, without its writer's own.
 const laughs = (s, i) => s.laughs[s.lines.indexOf(lineOf(s, i))].filter(id => id !== s.slots[i].who).length
 
-// The line of the night has the most votes, and of equals it is the one whose
-// writer needs the points.
-const nightly = s => [...s.best].sort((a, b) => b.votes - a.votes || s.points[a.who] - s.points[b.who])[0] || null
+// The line of the night has the most votes, and of equals the most laughs. If
+// that does not settle it, it is shared, and nobody has to ask why.
+function nightly(s) {
+  const top = (list, by) => list.filter(x => x[by] === Math.max(...list.map(y => y[by])))
+  const level = top(s.best, 'votes'), won = top(level, 'laughs')
+  s.settled = won.length < level.length
+  s.nights = won.filter((x, i) => won.findIndex(y => y.who === x.who) === i)
+  for (const x of s.nights) pay(s, x.who, 'night')
+}
 
 // What a line earned, and why.
 const fee = (s, i) => s.slots[i].funny ? `${count(s.slots[i].funny, 'vote')}: +${s.slots[i].funny * worth(s, 'vote')}` : ''
@@ -387,7 +418,7 @@ export default {
 
   setup(g) {
     const zero = () => Object.fromEntries(g.ids.map(id => [id, 0]))
-    const s = {step: 'intro', round: 0, points: zero(), asked: zero(), starred: zero(), offered: zero(), best: [], night: null, sources: [], roy: false}
+    const s = {step: 'intro', round: 0, points: zero(), asked: zero(), starred: zero(), offered: zero(), best: [], nights: [], settled: false, sources: [], roy: false, pics: [], refused: [], again: [], aired: []}
     commission(s, g)
     return s
   },
@@ -422,8 +453,9 @@ export default {
         if (!x) return {say: 'Thank you. The newsroom has it.', hint: 'What they do with it is out of your hands.'}
         const head = {id: `w${s.round}-${x.i}`, title: all.length > 1 ? `Question ${all.filter(q => q.who).length + 1} of ${all.length}` : 'One question', say: x.q}
         return {
-          ...head, hint: hint(x),
-          controls: [{kind: 'text', name: 'q' + x.i, placeholder: hint(x).includes(x.eg) ? 'Your answer' : `e.g. ${x.eg}`, label: x.q, max: MAX[x.shape] || 60, button: 'Send it in'}],
+          ...head, hint: QUOTED.has(x.shape) ? frame(x, g) : hint(x),
+          // A box that begins LIKE has quotation marks round it: see the style sheet.
+          controls: [{kind: 'text', name: 'q' + x.i, placeholder: QUOTED.has(x.shape) ? `Like: ${x.eg}` : hint(x).includes(x.eg) ? 'Your answer' : `e.g. ${x.eg}`, label: x.q, max: MAX[x.shape] || 60, button: 'Send it in'}],
         }
       },
       tv(s) {
@@ -441,7 +473,7 @@ export default {
       act(s, g, pid, {name}) {
         if (s.yes.includes(pid) || s.no.includes(pid) || !s.invited.includes(pid)) return
         if (name === 'yes') s.yes.push(pid)
-        if (name === 'no') s.no.push(pid)
+        if (name === 'no') { s.no.push(pid); if (!s.again.includes(pid)) s.refused.push(pid) }
       },
       next(s, g) {
         s.shared = !s.yes.length && !g.passing
@@ -453,7 +485,7 @@ export default {
         if (s.no.includes(pid) || !s.invited.includes(pid)) return {}
         const partners = s.invited.filter(id => id !== pid).map(g.name)
         return {
-          id: `o${s.round}`, say: partners.length ? `Will you read the news with ${list(partners)}?` : ['You have the face for it. Will you read the news?', 'The newsreader has gone home. Will you step in?', 'One last bulletin. Will you read it?'][s.round],
+          id: `o${s.round}`, say: s.again.includes(pid) ? `One more chance. Will you read the news${partners.length ? ` with ${list(partners)}` : ''}?` : partners.length ? `Will you read the news with ${list(partners)}?` : ['You have the face for it. Will you read the news?', 'The newsreader has gone home. Will you step in?', 'One last bulletin. Will you read it?'][s.round],
           hint: `Out loud, and very gravely. Your phone has the words. It pays ${worth(s, 'reader')}.${g.passing ? ' Roy is made of wood.' : ''}`,
           controls: [{kind: 'button', name: 'yes', label: 'I will read it'}, {kind: 'button', name: 'no', label: g.passing ? 'Let Roy do it' : 'Not me', quiet: true}],
         }
@@ -496,7 +528,7 @@ export default {
         if (pid !== reader(s)) return laugh(s, pid, name)
         if (s.turned || name !== 'line' + s.at) return
         s.turned = true
-        if (!s.cast.includes(pid, s.at + 1) && !s.gains[pid].reader) pay(s, pid, 'reader')
+        if (!s.cast.includes(pid, s.at + 1) && !s.gains[pid].reader) { pay(s, pid, 'reader'); s.aired.push(pid) }
       },
       next: turnPage,
       share: true,
@@ -568,7 +600,7 @@ export default {
         return x.who === pid ? {title: x.shown, say: 'You wrote this. Who gets the blame?', hint: `You get ${worth(s, 'fooled')} for each person who guesses wrong.`, controls}
           : {title: x.shown, say: 'Who wrote that?', hint: `A right guess pays ${worth(s, 'spotted')}.`, controls}
       },
-      tv: (s, g) => ({key: 'source' + s.round, look: look(s), music: HUSH, sfx: 'boom', body: source(s, g, false, html`<div class="rg-lower"><b class="rg-tab">${verdict(s)}Who wrote it?</b>${three(s) ? '' : asked(s)}${inContext(s)}<small>A right guess pays ${worth(s, 'spotted')}. A wrong one pays the writer ${worth(s, 'fooled')}.</small></div>`)}),
+      tv: (s, g) => ({key: 'source' + s.round, look: look(s), music: HUSH, sfx: 'boom', body: source(s, g, false, html`<div class="rg-lower"><b class="rg-tab">${verdict(s)}Who wrote it?</b>${three(s) ? '' : asked(s)}${inContext(s)}<small>The writer is trying to pin it on somebody else.</small></div>`)}),
     },
     lights: {
       secs: 3, next: () => 'unmask', phone: () => ({}),
@@ -577,20 +609,21 @@ export default {
     unmask: {
       secs: 8, phone: () => ({}),
       next(s, g) {
-        if (late(s)) { s.night = nightly(s); if (s.night) pay(s, s.night.who, 'night') }
+        if (late(s)) nightly(s)
         return 'sorry'
       },
       tv(s, g) {
         const x = s.slots[s.pick], right = g.ids.filter(id => id !== x.who && s.guesses[id] === x.who), wrong = g.ids.filter(id => id !== x.who && s.guesses[id] && s.guesses[id] !== x.who)
+        const blamed = s.guesses[x.who], fell = wrong.filter(id => s.guesses[id] === blamed)
         return {key: 'unmask' + s.round, look: look(s), music: null, sfx: 'tada', body: source(s, g, true, html`<div class="rg-lower"><b class="rg-tab">${g.name(x.who)}</b>${three(s) ? asked(s) : ''}<p class="a"><em>${said(x)}</em></p>
-          ${fee(s, s.pick) ? html`<small>${fee(s, s.pick)}</small>` : ''}<small>${right.length ? `${list(right.map(g.name))} knew: +${worth(s, 'spotted')}${right.length > 1 ? ' each' : ''}.` : wrong.length ? '' : 'Nobody knew.'}${wrong.length ? ` ${g.name(x.who)} fooled ${right.length ? wrong.length > 3 ? count(wrong.length, 'person', 'people') : list(wrong.map(g.name)) : 'everybody'}: +${wrong.length * worth(s, 'fooled')}.` : ''}${s.guesses[x.who] ? ` ${g.name(x.who)} tried to blame ${g.name(s.guesses[x.who])}.` : ''}</small></div>`)}
+          ${fee(s, s.pick) ? html`<small>${fee(s, s.pick)}</small>` : ''}<small>${right.length ? `${list(right.map(g.name))} knew: +${worth(s, 'spotted')}${right.length > 1 ? ' each' : ''}.` : wrong.length ? '' : 'Nobody knew.'}${wrong.length ? ` ${g.name(x.who)} fooled ${right.length ? wrong.length > 3 ? count(wrong.length, 'person', 'people') : list(wrong.map(g.name)) : 'everybody'}: +${wrong.length * worth(s, 'fooled')}.` : ''}</small>${blamed ? html`<small>${g.name(x.who)} tried to pin it on ${g.name(blamed)}${fell.length ? `, and ${list(fell.map(g.name))} believed it` : ', and nobody believed it'}.</small>` : ''}</div>`)}
       },
     },
 
     // Who wrote every line that got a vote, and the scores. Last of all, the
     // line of the night.
     sorry: {
-      secs: s => 6 + Math.min(6, s.slots.filter(x => x.funny).length) + (s.night ? 3 : 0),
+      secs: s => 6 + Math.min(6, s.slots.filter(x => x.funny).length) + (s.nights.length ? 3 : 0),
       next(s, g) {
         if (late(s)) return 'end'
         s.round++
@@ -600,10 +633,10 @@ export default {
       phone: () => ({}),
       tv(s, g) {
         const won = s.slots.map((x, i) => i).filter(i => s.slots[i].funny || i === s.pick && !s.picks.length).sort((a, b) => s.slots[b].funny - s.slots[a].funny)
-        const read = g.players.filter(p => s.gains[p.id]?.reader).map(p => p.name), night = s.night
+        const read = g.players.filter(p => s.gains[p.id]?.reader).map(p => p.name), [night] = s.nights, shared = s.nights.length > 1
         return {key: 'sorry' + s.round, look: look(s), sfx: night ? 'tada' : 'teletype', body: html`<section class="rg-sorry ${won.length > 4 ? 'many' : ''}"><h2>${won.length ? 'Who wrote what' : 'Nobody wrote anything'}</h2>
           <ul>${won.map((i, n) => { const x = s.slots[i]; return html`<li class="${s.picks.includes(i) ? 'won' : ''}" style="--i:${n}">${face(g.color(x.who), s.picks.includes(i) ? 'win' : 'done', 60)}<div><b>${g.name(x.who)}</b><p class="a">${said(x)}</p></div>${x.funny ? html`<span class="fee">${count(x.funny, 'vote')}<br>+${x.funny * worth(s, 'vote')}</span>` : ''}</li>` })}</ul>
-          ${night ? html`<p class="night">Line of the night: <b>${g.name(night.who)}</b>, ${said(night)} +${POINTS.night}</p>` : ''}
+          ${night ? html`<p class="night">${shared ? html`Line of the night, shared: <b>${list(s.nights.map(x => g.name(x.who)))}</b> +${worth(s, 'night')} each` : html`Line of the night${s.settled ? `, on ${count(night.laughs, 'laugh')}` : ''}: <b>${g.name(night.who)}</b>, ${said(night)} +${worth(s, 'night')}`}</p>` : ''}
           <ol>${[...g.players].sort((a, b) => s.points[b.id] - s.points[a.id]).map(p => html`<li>${face(p.color, 'calm', 50)}<span>${p.name}</span> <b>${s.points[p.id]}</b>${gained(s, p.id) ? html`<i>+${gained(s, p.id)}</i>` : ''}</li>`)}</ol>
           ${read.length ? html`<p class="air">${list(read)} read the news: +${worth(s, 'reader')}${read.length > 1 ? ' each' : ''}</p>` : ''}</section>`}
       },
@@ -611,10 +644,10 @@ export default {
   },
 
   results(s, g) {
-    const top = s.night
-    const best = top && `Line of the night, from ${g.name(top.who)}: ${/[.!?]$/.test(top.shown) ? `“${top.shown}”` : top.shown}`
+    const best = s.nights.length > 2 ? [`Line of the night, shared by ${list(s.nights.map(x => g.name(x.who)))}`]
+      : s.nights.map(x => `Line of the night, from ${g.name(x.who)}: ${/[.!?]$/.test(x.shown) ? `“${x.shown}”` : x.shown}`)
     // Whoever came last has the last word, if they wrote anything that can be said.
-    const last = [...g.ids].sort((a, b) => s.points[a] - s.points[b])[0], word = s.slots.find(x => x.who === last && QUOTED.has(x.shape) && x.shown !== top?.shown)
-    return {points: s.points, lines: [best, word ? `And the last word goes to ${g.name(last)}: “${word.shown}”` : s.roy ? 'Roy has been put back in his box.' : ''].filter(Boolean)}
+    const last = [...g.ids].sort((a, b) => s.points[a] - s.points[b])[0], word = s.slots.find(x => x.who === last && QUOTED.has(x.shape) && !s.nights.some(y => y.shown === x.shown))
+    return {points: s.points, lines: [...best, word ? `And the last word goes to ${g.name(last)}: “${word.shown}”` : s.roy ? 'Roy has been put back in his box.' : ''].filter(Boolean)}
   },
 }
