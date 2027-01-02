@@ -243,7 +243,7 @@ const PROMPTS = [
   ["A friend's play was long and terrible. @ say~s to the friend:", "You were so loud!", "I can't believe you learned it all"],
   ["@ look~s at a painting that is all one colour. @ say~s:", "I think it's upside down", "We've got that in the bathroom"],
   ["@ survive~s a children's party. @ say~s:", "There's jelly in my ear", "I've been a horse for two hours"],
-  ["@ <is> on the front page. The headline:", "{name} denies everything", "Local hero finds matching socks"],
+  ["@ <is> on the front page. The headline:", "{name} denies everything", "Nobody hurt as {name} makes toast"],
   ["There is a care label sewn into @. It says:", "Do not wake. Do not iron", "Falls apart if left out overnight"],
 
   // What they come out with
@@ -303,7 +303,7 @@ export const examples = [
   ["{name} burns the dinner and says:", "It was like that in the shop", "Oh no. Shall we order pizza?"],
   ["{name} meets a king and says:", "Is that hat heavy?", "It is an honour, sir"],
   ["{name} drops a friend's phone in the sea and says:", "It wanted to be free", "I am so sorry, I will buy you a new one"],
-  ["{name} gets a parking ticket and says:", "Lovely handwriting", "I was only gone for five minutes!"],
+  ["{name} is given a speeding ticket and says:", "Lovely handwriting", "Was I really going that fast?"],
   ["{name} is asked for a few words and says:", "A few words", "Thank you all so much for coming"],
   ["{name} finds a snake in the kitchen and says:", "Are you here about the mice?", "Nobody move"],
   ["{name} wins a cake and says:", "I need one fork", "Who wants a slice?"],
@@ -431,7 +431,7 @@ export const last = {
   some: lines(`
     I know who my friends are
     Some of you may stay
-    Some of you were listening
+    Some of you have just been promoted
     I expected better from some of you
     I am writing names down
     We need to spend more time together
@@ -462,7 +462,7 @@ export const last = {
     This is going in the speech
     Some of you knew. Some of you know nothing
     I will be kind about it, in time
-    Let us all look at who got that wrong
+    Could the wrong ones please stand over there?
     I forgive you, in alphabetical order
     The correct ones may borrow my car
     I feel understood in places

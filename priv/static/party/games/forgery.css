@@ -71,6 +71,7 @@
 :where(.g-forgery) .desk header p{font:400 calc(3.4*var(--u))/1.25 var(--typed);margin-bottom:calc(1*var(--u))}
 :where(.g-forgery) .desk h2{font-size:calc(6*var(--u));line-height:1.08}:where(.g-forgery) .desk h2.long{font-size:calc(4.7*var(--u))}:where(.g-forgery) .desk h2.quote{color:var(--red);animation:fg-pop .3s both}
 :where(.g-forgery) .gain{flex:none;margin-left:auto;text-align:right;font:400 calc(6.4*var(--u))/1.05 var(--display);color:var(--red);animation:fg-pop .35s .5s both}:where(.g-forgery) .gain b{display:block;font:700 calc(3.2*var(--u))/1.2 var(--body);color:var(--violet)}
+:where(.g-forgery) .desk header .busy{flex:none;width:calc(27*var(--u));margin:0 0 0 auto;padding:calc(1*var(--u)) calc(1.5*var(--u));background:#4a2196;color:#fff;border-radius:calc(1*var(--u));font:700 calc(2.9*var(--u))/1.2 var(--body);text-align:center}:where(.g-forgery) .desk:has(.busy) header>div{max-width:calc(112*var(--u))}
 @keyframes fg-pop{from{scale:.3;opacity:0}60%{scale:1.12;opacity:1}}
 :where(.g-forgery) .sheets{display:flex;justify-content:center;gap:calc(3.4*var(--u))}
 :where(.g-forgery) .sheets>li{width:calc(53*var(--u));transition:opacity .4s}:where(.g-forgery) .sheets.n2>li{width:calc(66*var(--u))}:where(.g-forgery) .sheets.n1>li{width:calc(92*var(--u))}
@@ -97,7 +98,7 @@
 :where(.g-forgery) .sheets.n4 footer{inset:calc(2*var(--u)) calc(1.5*var(--u)) calc(2*var(--u)) auto;width:calc(26*var(--u));height:auto;border:0;border-left:calc(.25*var(--u)) solid #33145f66}
 :where(.g-forgery) .sheets.n4 .rose{width:calc(30*var(--u));left:auto;right:calc(-1*var(--u));top:calc(-4*var(--u));translate:none}:where(.g-forgery) .sheets.n4 article{overflow:visible}
 :where(.g-forgery) .sheets.n4 .xl{--f:7}:where(.g-forgery) .sheets.n4 .l{--f:5}:where(.g-forgery) .sheets.n4 .m{--f:4.2}:where(.g-forgery) .sheets.n4 .s{--f:3.6}
-:where(.g-forgery) .sheets.n4 .fell{position:absolute;top:100%;left:0;right:0;margin-top:calc(1*var(--u));white-space:nowrap}:where(.g-forgery) .sheets.n4 .fell .fav{position:absolute;right:calc(1.5*var(--u));top:calc(-25.4*var(--u));margin:0}
+:where(.g-forgery) .sheets.n4 .fell{position:absolute;top:100%;left:0;right:0;margin-top:calc(1*var(--u));white-space:nowrap}:where(.g-forgery) .sheets.n4 .fell .fav{position:absolute;right:calc(1.5*var(--u));top:calc(-26.4*var(--u));margin:0}
 :where(.g-forgery) .fell.many li{font-size:calc(2.6*var(--u));margin-inline:calc(.6*var(--u));gap:calc(.5*var(--u))}:where(.g-forgery) .fell.many .face{width:calc(3.8*var(--u));height:calc(3.8*var(--u))}
 :where(.g-forgery) .desk:has(.grid) header{min-height:calc(13*var(--u))}:where(.g-forgery) .desk:has(.grid) .photo{width:calc(11*var(--u))}
 /* The last vote has a sheet from everybody: two rows, each with its ink at the foot. */
@@ -110,10 +111,10 @@
 :where(.g-forgery) .sheets.grid .stamp{font-size:calc(3.5*var(--u));rotate:-4deg;padding:calc(.3*var(--u)) calc(1*var(--u));border-width:calc(.5*var(--u));outline:0}
 :where(.g-forgery) .sheets.grid .seal{right:calc(-1.5*var(--u));bottom:calc(-3.5*var(--u));width:calc(12*var(--u))}
 :where(.g-forgery) .sheets.grid .fell{position:absolute;top:100%;left:0;right:0;margin-top:calc(.8*var(--u))}:where(.g-forgery) .sheets.grid .fell li{font-size:calc(2.6*var(--u));margin:0 calc(.5*var(--u)) calc(.5*var(--u));gap:calc(.4*var(--u))}
-:where(.g-forgery) .sheets.grid .fell .face{width:calc(3.6*var(--u));height:calc(3.6*var(--u))}:where(.g-forgery) .sheets.grid .fell .fav{padding:calc(.6*var(--u)) calc(1.2*var(--u))}
+:where(.g-forgery) .sheets.grid .fell .face{width:calc(3.6*var(--u));height:calc(3.6*var(--u))}:where(.g-forgery) .sheets.grid .fell .fav{font-size:calc(3.3*var(--u));padding:calc(.6*var(--u)) calc(1.2*var(--u))}
 :where(.g-forgery) .desk:has(.n4) header{min-height:calc(16*var(--u))}:where(.g-forgery) .desk:has(.n4) .photo{width:calc(13.5*var(--u))}
 :where(.g-forgery) .fell li{animation:fg-pop .3s calc(var(--k,0)*.12s) both}:where(.g-forgery) .hit .fell li:not(.fav){animation:none}
-:where(.g-forgery) .fell .fav{background:#4a2196;color:#fff;padding:calc(1*var(--u)) calc(1.6*var(--u));border-radius:9em;font-size:calc(2.7*var(--u));animation:fg-pop .3s .7s both}:where(.g-forgery) .fell .fav.no{background:var(--red)}
+:where(.g-forgery) .fell .fav{background:#4a2196;color:#fff;padding:calc(1*var(--u)) calc(1.6*var(--u));border-radius:9em;font-size:calc(3.4*var(--u));animation:fg-pop .3s .7s both}:where(.g-forgery) .fell .fav.no{background:var(--red);font-size:calc(2.8*var(--u))}
 :where(.g-forgery) .enter .sheets>li{animation:fg-slide .4s calc(.25s + var(--i)*.35s) both cubic-bezier(.2,.8,.3,1.1)}@keyframes fg-slide{from{translate:0 120%;rotate:9deg}}
 :where(.g-forgery) .enter .sheets article>p{animation:fg-type .7s calc(.5s + var(--i)*.35s) both linear}@keyframes fg-type{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
 

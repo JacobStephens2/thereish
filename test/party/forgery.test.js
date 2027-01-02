@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {holds, play} from './harness.js'
-import game, {copy, close, stakeOf, near, plan, seconds, score, pays, running} from '../../priv/static/party/games/forgery.js'
+import game, {copy, close, stakeOf, near, plan, seconds, starOf, score, pays, running} from '../../priv/static/party/games/forgery.js'
 import {prompts, last, examples} from '../../priv/static/party/content/forgery.js'
 import {makeTable, newTable} from '../../priv/static/party/table.js'
 import {Nope, text} from '../../priv/static/party/kit.js'
@@ -44,7 +44,7 @@ test('every vote pays 100: finder and found, or forger', () => {
 })
 test('being known by more people never pays less', () => {
   const paid = votes => { const s = desk([REAL, ...FAKES], votes); score(s); return s.points.t }
-  assert.deepEqual([{a: 'C', c: 'B', d: 'B'}, {a: 'A', c: 'B', d: 'B'}, {a: 'A', c: 'A', d: 'B'}, {a: 'A', c: 'A', d: 'A'}].map(paid), [0, 100, 200, 300])
+  assert.deepEqual([{a: 'C', c: 'B', d: 'B'}, {a: 'A', c: 'B', d: 'B'}, {a: 'A', c: 'A', d: 'B'}, {a: 'A', c: 'A', d: 'A'}].map(paid), [100, 100, 200, 200])
 })
 test('word for word is worth 300, and an approved forgery 100', () => {
   const s = desk([{...REAL, by: ['t', 'a']}, {id: 'B', text: 'x', by: ['b']}], {c: 'A', d: 'B'}, {fav: 'B'})
@@ -55,7 +55,7 @@ test('word for word is worth 300, and an approved forgery 100', () => {
 test('two people with one forgery are both paid; the house never is', () => {
   const s = desk([REAL, {id: 'B', text: 'x', by: ['a', 'b']}, {id: 'C', text: 'z', by: ['house']}], {c: 'B', d: 'C'}, {fav: 'C'})
   score(s)
-  assert.deepEqual(s.points, {t: 0, a: 100, b: 100, c: 0, d: 0})
+  assert.deepEqual(s.points, {t: 100, a: 100, b: 100, c: 0, d: 0})
 })
 test('the order of the stamps follows the vote', () => {
   const beats = (votes, cases) => running(desk([REAL, ...FAKES, {id: 'D', text: 'z', by: ['house']}], votes, {cases}))
@@ -65,23 +65,36 @@ test('the order of the stamps follows the vote', () => {
   assert.deepEqual(beats({a: 'C', c: 'B', d: 'B'}, 1), [['D', 'C'], ['B'], ['A']])
 })
 test('the reasons add up to the points', () => {
-  const s = desk([REAL, ...FAKES], {a: 'A', b: 'B', c: 'B'}, {fav: 'B'})
-  assert.deepEqual(pays(s).filter(p => p.to === 'a').map(p => [p.kind, p.n]), [['spotted', 100], ['fooled', 200], ['approved', 100]])
+  const s = desk([REAL, ...FAKES], {a: 'A', c: 'B'}, {fav: 'B'})
+  assert.deepEqual(pays(s).filter(p => p.to === 'a').map(p => [p.kind, p.n]), [['spotted', 100], ['fooled', 100], ['approved', 100]])
 })
-test('the last vote has one price for everything but approval, and two sheets stay in doubt to the end', () => {
+test('the last vote has one price for everything, and two sheets stay in doubt to the end', () => {
   const s = desk([REAL, ...FAKES, {id: 'D', text: 'z', by: ['c']}, {id: 'E', text: 'w', by: ['d']}], {a: 'C', b: 'B', c: 'A', d: 'C'}, {act: 4, fav: 'B', stake: 500})
   score(s)
-  assert.deepEqual(s.points, {t: 500, a: 500 + 100, b: 1000, c: 500, d: 0})
+  assert.deepEqual(s.points, {t: 500, a: 500, b: 500, c: 500, d: 0})
   assert.deepEqual(s.beats, [['D', 'E'], ['B'], ['A', 'C']])
   for (const votes of [{a: 'A', b: 'A'}, {a: 'B', b: 'A'}, {a: 'C', b: 'B'}, {}]) assert.equal(running(desk([REAL, ...FAKES], votes, {act: 4, stake: 200})).at(-1).length, 2)
 })
-test('whoever shares the lead gets no second turn with four, last place is kept for the last vote, and three are all even', () => {
-  const g = ids => ({ids, shuffle: x => [...x].reverse()}), at = points => { const r = seconds({points}, g(Object.keys(points))); return [r.star, [...r.again].sort().join(''), [...r.drawn].sort().join('')] }
-  assert.deepEqual(at({a: 400, b: 400, c: 100, d: 300}), ['c', 'd', ''])
-  assert.deepEqual(at({a: 500, b: 100, c: 300, d: 100}), ['d', 'bc', 'bd'])
-  assert.deepEqual(at({a: 400, b: 400, c: 400, d: 100}), ['d', '', ''])
-  assert.deepEqual(at({a: 400, b: 400, c: 100}), ['c', 'ab', ''])
-  assert.deepEqual(at({a: 1, b: 1, c: 2, d: 3, e: 4}), ['b', '', 'ab'])
+test('the comeback round is for those behind, never for a leader, unless all are level', () => {
+  const g = ids => ({ids, shuffle: x => [...x].reverse()}), at = points => { const r = seconds({points}, g(Object.keys(points))); return [[...r.again].sort().join(''), r.tied.length, r.level] }
+  assert.deepEqual(at({a: 400, b: 400, c: 100, d: 300}), ['cd', 0, false])
+  assert.deepEqual(at({a: 500, b: 100, c: 300, d: 300}), ['bd', 2, false])
+  assert.deepEqual(at({a: 400, b: 400, c: 400, d: 100}), ['d', 0, false])
+  assert.deepEqual(at({a: 400, b: 400, c: 400}), ['bc', 3, true])
+})
+test('the last vote is about whoever is last when it comes, then whoever has had fewer turns, then a drawn name', () => {
+  const g = {ids: ['a', 'b', 'c', 'd'], shuffle: x => [...x].reverse()}, at = (points, again) => { const r = starOf({points, again}, g); return [r.star, r.tied.length, r.hat] }
+  assert.deepEqual(at({a: 500, b: 100, c: 300, d: 200}, ['b', 'd']), ['b', 0, false])
+  assert.deepEqual(at({a: 500, b: 100, c: 100, d: 200}, ['c', 'd']), ['b', 2, false])
+  assert.deepEqual(at({a: 500, b: 100, c: 100, d: 200}, []), ['c', 2, true])
+})
+test('one card pays two votes at most, and a subject nobody spotted is paid as a mystery', () => {
+  const s = desk([REAL, ...FAKES], {a: 'C', b: 'C', c: 'B', d: 'B'}, {fav: 'B'})
+  score(s)
+  assert.deepEqual(s.points, {t: 100, a: 200, b: 200, c: 0, d: 0})
+  const last = desk([REAL, ...FAKES], {b: 'A', c: 'B', d: 'B'}, {act: 4, stake: 400, fav: 'B'})
+  score(last)
+  assert.deepEqual(last.points, {t: 400, a: 400, b: 400, c: 0, d: 0})
 })
 test('last place passes the leader if every friend spots them, and nobody gains by voting wrong on purpose', () => {
   for (const n of [3, 4, 8]) for (const lead of [0, 300, 900, 1700]) {
@@ -96,6 +109,15 @@ test('of two forgeries that fooled as many, the one the subject approved is the 
   const s = desk([REAL, ...FAKES], {c: 'B', d: 'C'}, {fav: 'C'})
   score(s)
   assert.equal(s.best.text, 'y')
+})
+test('a table does not come back to the same subject in one evening', () => {
+  let twice = 0
+  for (let seed = 1; seed < 60; seed++) {
+    const asked = new Set()
+    play(game, {n: 4, seed, onStep: t => { for (const p of Object.values(t.state.s?.prompt || {})) asked.add(p.you) }})
+    if ([...asked].filter(p => /park/i.test(p)).length > 1) twice++
+  }
+  assert.ok(twice < 2, `${twice}`)
 })
 test('last words and examples are not heard again by the same table, and none expects a crowd', () => {
   const all = Object.values(last).flat()
@@ -152,8 +174,7 @@ test('everybody is voted on once, then second turns, then the last vote, always 
     }
     const turns = Object.values(Object.groupBy(seen, x => x[0])).map(x => x.length)
     assert.equal(turns.length, n)
-    assert.ok(turns.every(k => k < 3), `${n}: ${turns}`)
-    if (n === 3 && !passing) assert.deepEqual(turns, [2, 2, 2])
+    assert.ok(turns.every(k => k < 4), `${n}: ${turns}`)
     if (n > 4 || passing) assert.equal(seen.length, n + 1)
     assert.equal(new Set(seen.map(x => x[1])).size, seen.length)
   }
@@ -175,8 +196,8 @@ test('in the last vote everybody forges one person, and nobody else is asked for
     assert.deepEqual(truths, [star])
     write(id => `line by ${id}`)
     assert.equal(t.s.step, 'vote')
-    assert.equal(t.s.cards.length, n === 3 ? 5 : n)
-    assert.equal(t.s.cards.filter(c => c.by[0] === 'house').length, n === 3 ? 2 : 0)
+    assert.equal(t.s.cards.length, n === 3 ? 4 : n)
+    assert.equal(t.s.cards.filter(c => c.by[0] === 'house').length, n === 3 ? 1 : 0)
 
     for (let i = 0; i < 20 && t.phase === 'play'; i++) table.skip(1000)
     assert.notEqual(t.phase, 'play', 'and then it is over')
