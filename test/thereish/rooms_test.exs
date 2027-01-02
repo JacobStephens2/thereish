@@ -2320,6 +2320,59 @@ defmodule Thereish.RoomsTest do
       assert {:error, :not_found} = Rooms.voice_audio(slug, 1, :verdict)
     end
 
+    test "a refused Bookends request lets the next Speaker claim ask again", ctx do
+      room = GenServer.whereis(Server.via(ctx.slug))
+      Rooms.subscribe(ctx.slug)
+
+      refusing_steward_starts(fn ->
+        assert :ok = Rooms.claim_speaker(ctx.slug, ctx.token_a)
+        assert {:error, :not_found} = Rooms.voice_audio(ctx.slug, 1, :bookends)
+        refute_received {:bookends_ready, 1}
+      end)
+
+      assert :ok = Rooms.release_speaker(ctx.slug, ctx.token_a)
+      assert :ok = Rooms.claim_speaker(ctx.slug, ctx.token_a)
+      assert_receive {:bookends_ready, 1}, 2000
+      assert {:ok, _audio, :mp3} = Rooms.voice_audio(ctx.slug, 1, :bookends)
+      assert GenServer.whereis(Server.via(ctx.slug)) == room
+    end
+
+    test "a lost Verdict worker releases the closed Page to the Chronicle", ctx do
+      room = GenServer.whereis(Server.via(ctx.slug))
+      Rooms.subscribe(ctx.slug)
+      :ok = Rooms.claim_speaker(ctx.slug, ctx.token_a)
+      assert_receive {:bookends_ready, 1}, 2000
+
+      steward(voice_mode: {:hold, self()})
+      :ok = Rooms.commit_bridge(ctx.slug, ctx.mara.id, "cairn")
+      :ok = Rooms.commit_bridge(ctx.slug, ctx.jacob.id, "cairn")
+      assert_receive {:speaking, worker}, 2000
+      assert await_reveal(ctx.slug).phase == :closed
+      assert [] = page_rows(ctx.slug)
+
+      monitor = Process.monitor(worker)
+      Process.exit(worker, :kill)
+      assert_receive {:DOWN, ^monitor, :process, ^worker, :killed}
+
+      eventually(
+        fn -> page_rows(ctx.slug) != [] end,
+        "the closed Page never reached the Chronicle"
+      )
+
+      assert [%{attempts: [%{verdicts: [%{voice_meta: meta}]}]}] = page_rows(ctx.slug)
+
+      assert meta == %{
+               "provider" => "fake",
+               "voice" => "fake-voice",
+               "cost_usd" => 0.0,
+               "failure" => "process exited: :killed"
+             }
+
+      assert {:error, :not_found} = Rooms.voice_audio(ctx.slug, 1, :verdict)
+      refute_received {:voice_ready, 1}
+      assert GenServer.whereis(Server.via(ctx.slug)) == room
+    end
+
     test "when a speaker exists, broadcasts voice_ready and holds audio for attempt", ctx do
       Rooms.subscribe(ctx.slug)
       :ok = Rooms.claim_speaker(ctx.slug, ctx.token_a)

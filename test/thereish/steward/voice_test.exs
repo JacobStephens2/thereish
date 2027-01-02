@@ -247,7 +247,18 @@ defmodule Thereish.Steward.VoiceTest do
       Application.put_env(:thereish, :steward, Keyword.put(steward, :adapter, Live))
 
       assert {:ok, clip} = Thereish.Steward.speak("Meld. Two minds at once.")
-      failure = Thereish.Steward.voice_failure(:timeout)
+
+      Req.Test.stub(Hume, fn conn ->
+        conn |> Plug.Conn.put_status(400) |> Req.Test.json(%{"message" => "voice not found"})
+      end)
+
+      work = Thereish.Steward.Work.new()
+
+      assert :ok =
+               Thereish.Steward.start_voice(work, {:voice, make_ref()}, "Miss.", &{:spoken, &1})
+
+      assert_receive {:steward_work, _, {:completed, {:spoken, {:error, failure}}}}, 1000
+      assert failure["failure"] =~ "voice not found"
 
       assert reported({:ok, clip})["provider"] == "hume"
       assert reported({:error, failure})["provider"] == "hume"

@@ -71,6 +71,19 @@ defmodule Thereish.RoomFixtures do
     Application.put_env(:thereish, :steward, Keyword.put(steward, :fake, fake))
   end
 
+  @doc "Runs a serial Room test action while the Steward task supervisor refuses starts."
+  def refusing_steward_starts(action) do
+    :ok = Supervisor.terminate_child(Thereish.Supervisor, Thereish.Steward.Tasks)
+    {:ok, limited} = Task.Supervisor.start_link(name: Thereish.Steward.Tasks, max_children: 0)
+
+    try do
+      action.()
+    after
+      Supervisor.stop(limited)
+      {:ok, _} = Supervisor.restart_child(Thereish.Supervisor, Thereish.Steward.Tasks)
+    end
+  end
+
   @doc "The reveal beat for one test, in milliseconds."
   def beat(ms) do
     restore(:reveal_beat_ms)
