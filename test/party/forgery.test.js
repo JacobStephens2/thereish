@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {holds, play} from './harness.js'
-import game, {tidy, near, plan, pairOf, starOf, score, pays, running} from '../../priv/static/party/games/forgery.js'
+import game, {copy, close, boonOf, near, plan, pairOf, starOf, score, pays, running} from '../../priv/static/party/games/forgery.js'
 import {prompts} from '../../priv/static/party/content/forgery.js'
 import {makeTable, newTable} from '../../priv/static/party/table.js'
 import {Nope, text} from '../../priv/static/party/kit.js'
@@ -50,7 +50,7 @@ test('word for word is worth 300, and an approved forgery 100', () => {
   const s = desk([{...REAL, by: ['t', 'a']}, {id: 'B', text: 'x', by: ['b']}], {c: 'A', d: 'B'}, {fav: 'B'})
   score(s)
   assert.deepEqual(s.points, {t: 100, a: 300, b: 100 + 100, c: 100, d: 0})
-  assert.deepEqual(s.best, {worth: 1.5, text: 'x', by: ['b'], as: 't'})
+  assert.deepEqual(s.best, {worth: 1.5, text: 'x', by: ['b'], as: 't', votes: 1})
 })
 test('two people with one forgery are both paid; the house never is', () => {
   const s = desk([REAL, {id: 'B', text: 'x', by: ['a', 'b']}, {id: 'C', text: 'z', by: ['house']}], {c: 'B', d: 'C'}, {fav: 'C'})
@@ -69,18 +69,28 @@ test('the reasons add up to the points', () => {
   assert.deepEqual(pays(s).filter(p => p.to === 'a').map(p => [p.kind, p.n]), [['spotted', 100], ['fooled', 200], ['approved', 100]])
 })
 test('the last vote is worth double, and its forgeries fall one by one before the truth', () => {
-  const s = desk([REAL, ...FAKES, {id: 'D', text: 'z', by: ['c']}, {id: 'E', text: 'w', by: ['d']}], {a: 'B', b: 'C', c: 'A', d: 'C'}, {act: 4, fav: 'B'})
+  const s = desk([REAL, ...FAKES, {id: 'D', text: 'z', by: ['c']}, {id: 'E', text: 'w', by: ['d']}], {a: 'B', b: 'C', c: 'A', d: 'C'}, {act: 4, fav: 'B', boon: 500})
   s.votes.a = 'C'; s.votes.b = 'B'
   score(s)
-  assert.deepEqual(s.points, {t: 200, a: 200 + 200, b: 400, c: 200, d: 0})
+  assert.deepEqual(s.points, {t: 500, a: 200 + 200, b: 400, c: 200, d: 0})
   assert.deepEqual(s.beats, [['D', 'E'], ['B'], ['C'], ['A']])
-  assert.deepEqual(running(desk([REAL, ...FAKES], {a: 'A', b: 'A'}, {act: 4})), [['B', 'C'], ['A']])
+  assert.deepEqual(running(desk([REAL, ...FAKES], {a: 'A', b: 'A'}, {act: 4, boon: 200})), [['B', 'C'], ['A']])
 })
-test('the extra round and the last vote go to those behind, and nobody gets both', () => {
+test('the comeback round and the last vote go to those behind', () => {
   const g = {ids: ['a', 'b', 'c', 'd'], shuffle: x => [...x].reverse()}, points = {a: 500, b: 100, c: 300, d: 100}
   assert.deepEqual(pairOf({points}, g), ['d', 'b'])
-  assert.equal(starOf({points, again: ['d', 'b']}, g), 'c')
-  assert.equal(starOf({points, again: []}, g), 'd')
+  assert.equal(starOf({points}, g), 'd')
+})
+test('last place can win the last vote with one friend to spare', () => {
+  for (const ids of [['a', 'b', 'c', 'd'], ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']]) for (const lead of [0, 300, 900, 1700]) {
+    const points = Object.fromEntries(ids.map(id => [id, 0])); points.a = lead
+    const boon = boonOf({points, star: 'b'}, {ids})
+    assert.ok(boon >= 200 && boon * (ids.length - 2) > lead + 200, `${boon} against ${lead}`)
+  }
+})
+test('two ways of saying the same thing are close, two jokes are not', () => {
+  for (const [a, b] of [['Thank you', 'Thank you very much'], ["I'm on my way", 'on my way!'], ['GO AWAY', 'Please go away']]) assert.ok(close(a, b), a)
+  for (const [a, b] of [['No', 'No, you have it'], ['I do', 'I do not'], ['I hate mondays', 'Mondays are fine'], ['What?', 'Who?']]) assert.ok(!close(a, b), a)
 })
 test('lines nobody could tell apart are near', () => {
   for (const [a, b] of [['No thank you, please ask someone else', 'Oh no, please, anyone else'], ['Per my last email. And the one before', 'As I said in my last email'], ['Landed safely', 'Landed']]) assert.ok(near(a, b), a)
@@ -114,13 +124,13 @@ test('everybody is voted on, three or four people get two more votes, and the la
     const extra = n < 5 && !passing ? 2 : 0
     assert.equal(seen.length, n + extra + 1)
     assert.equal(new Set(seen.slice(0, n).map(x => x[0])).size, n)
-    assert.equal(new Set(seen.slice(n).map(x => x[0])).size, extra + 1)
+    if (extra) assert.equal(new Set(seen.slice(n, n + 2).map(x => x[0])).size, 2)
     assert.equal(new Set(seen.map(x => x[1])).size, seen.length, 'and every vote has a new prompt')
   }
 })
 test('the first vote comes within ninety seconds, after one truth and one forgery', () => {
-  const {letter, slam, write: w} = game.steps
-  assert.ok(letter.secs + slam.secs + 2 * w.secs({late: false}) <= 91)
+  const {example, told, write: w} = game.steps
+  assert.ok(example.secs + told.secs + 2 * w.secs({late: false}) <= 91)
   const {t, write} = sit(4), pages = []
   write((id, to, page) => { pages.push(page); return `${id} as ${to}` })
   assert.deepEqual([...new Set(pages)], [0, 1])
@@ -166,15 +176,46 @@ test('no last word is offered twice in a night', () => {
   for (let seed = 1; seed < 60; seed++) play(game, {n: 3 + seed % 6, seed, onStep(table) { const u = table.state.s?.used; if (u) assert.equal(new Set(u).size, u.length); assert.ok(!/\{\w\}/.test(JSON.stringify(table.state.s?.offer))) }})
 })
 
-test('typing habits do not give anyone away', () => {
-  for (const v of ['On my way', 'on my way', 'ON MY WAY', 'On My Way.', '  on  my way...', '"on my way"']) assert.equal(tidy(v), 'On my way')
-  assert.equal(tidy('im late , sorry!!! dont wait'), "I'm late, sorry! Don't wait")
-  assert.equal(tidy('tell marcus I am NOT coming', ['Marcus']), 'Tell Marcus I am NOT coming')
-  assert.equal(tidy('WHERE ARE YOU?!?!'), 'Where are you?')
-  assert.equal(tidy('...'), '…')
-  assert.equal(tidy('   '), '')
+test('words stay as they were typed', () => {
+  const {t, act} = sit(4), said = ['HOW DO I TURN THIS ON', 'G.H. 1962', 'OUTSIDE. NOW.', 'We have stopped.']
+  t.playing.forEach((id, i) => act(id, 'truth', `  ${said[i]} `))
+  act(t.playing[0], 'forgery', 'ok  cant talk...')
+  assert.deepEqual(t.playing.map(id => t.s.said[id][id]), said)
+  assert.equal(t.s.said[t.s.jobs[t.playing[0]][1]][t.playing[0]], 'ok cant talk...')
 })
-
+test('the game borrows the habits of somebody at the desk', () => {
+  assert.equal(copy("It's lovely", 'GO AWAY'), "IT'S LOVELY")
+  assert.equal(copy("It's lovely", 'cant talk'), 'its lovely')
+  assert.equal(copy("It's lovely", 'We have stopped.'), "It's lovely.")
+  assert.equal(copy('What now?', 'We have stopped.'), 'What now?')
+  assert.equal(copy("It's lovely", 'Hello'), "It's lovely")
+})
+test('a second writer is asked for another line, and the truth outranks a forgery', () => {
+  const {t, table, act} = sit(4)
+  t.playing.forEach((id, i) => act(id, 'truth', `truth ${i} here`))
+  const to = t.s.halves[0][0], [one, two] = t.playing.filter(id => t.s.jobs[id][1] === to)
+  act(one, 'forgery', 'Thank you')
+  assert.throws(() => act(two, 'forgery', 'Thank you very much'), Nope)
+  assert.throws(() => act(two, 'forgery', 'thank you'), Nope)
+  act(two, 'forgery', t.s.said[to][to])
+  const last = sit(4); while (last.t.s.act < 4) { last.write((id, x) => `${id} as ${x}`); last.pass() }
+  const star = last.t.s.star, quick = last.t.playing.find(id => id !== star)
+  last.act(quick, 'forgery', 'Thank you'); const before = last.table.phone(quick, 1000)
+  last.act(star, 'truth', 'Thank you very much')
+  assert.ok(last.table.waiting(1000).includes(quick))
+  assert.match(last.table.phone(quick, 1000).hint, /Try another/)
+  assert.notEqual(before.controls?.length, 1)
+})
+test('the last vote ends one sheet at a time, then the forgery of the night', () => {
+  const {t, table, write, pass, act} = sit(4), steps = []
+  while (t.s.act < 4) { write((id, x) => `${id} as ${x}`); pass() }
+  write(id => `line by ${id}`)
+  const star = t.s.star, mine = t.s.cards.find(c => !c.real)
+  for (const id of t.playing) if (id !== star) act(id, 'pick', (mine.by.includes(id) ? t.s.cards.find(c => c.real) : mine).id)
+  act(star, 'fav', 'none')
+  while (t.phase === 'play') { steps.push(t.s.step); if (t.s.step === 'tease') assert.match(text(table.tv().body), /believes? this is/); if (t.s.step === 'best') assert.match(text(table.tv().body), /Forgery of the night.*line by/s); table.skip(1000) }
+  assert.deepEqual(steps, ['stamp', 'tease', 'stamp', 'tease', 'last', 'said', 'best'])
+})
 test('you cannot vote for your own forgery, twice, or as the target', () => {
   const {t, write, act} = sit(4)
   write((id, to) => `${id} as ${to}`)
@@ -268,14 +309,6 @@ test('whoever is slow with the truth is voted on later, and asked for it again',
   write(say)
   assert.equal(t.s.step, 'vote')
 })
-test('each writer may shout once, briefly', () => {
-  const {t, act} = sit(4), [a, b, c] = t.playing
-  act(a, 'truth', 'KEEP OFF!!'); act(b, 'truth', 'PLEASE KEEP OFF MY GRASS'); act(c, 'truth', 'Keep OFF')
-  assert.deepEqual([a, b, c].map(id => t.s.said[id][id]), ['KEEP OFF!', 'Please keep off my grass', 'Keep OFF'])
-  act(t.playing[3], 'truth', 'fine')
-  act(a, 'forgery', 'GO AWAY')
-  assert.equal(t.s.said[t.s.jobs[a][1]][a], 'Go away')
-})
 test('a forgery must be written in the first person', () => {
   const {t, act} = sit(3), id = t.playing[0], name = to => NAMES[Number(to.slice(1))]
   for (const p of t.playing) act(p, 'truth', 'fine')
@@ -311,7 +344,5 @@ test('every question has two clean forms and two believable forgeries', () => {
     assert.ok(!/\b(you|your|they|their|them|themselves)\b/i.test(quiet(p.them)), p.them)
     assert.ok(p.them.length < 85 && !/["']/.test(p.you + p.them), p.them)
     assert.ok(p.house.length === 2 && !near(...p.house), p.house.join(' / '))
-    // An untidied house sheet would stand out from the ones people typed.
-    for (const h of p.house) assert.equal(tidy(h.replaceAll('{name}', 'Jo'), ['Jo']), h.replaceAll('{name}', 'Jo'))
   }
 })

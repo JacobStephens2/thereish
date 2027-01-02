@@ -296,5 +296,13 @@ const form = (t, you) => curl(t.replace(/\[([^|\]]*)\|([^\]]*)\]/g, you ? '$1' :
   .replace(/@('s)?/g, (_, own, at, all) => you ? (/(^|[.?!]"? )$/.test(all.slice(0, at)) ? 'Y' : 'y') + (own ? 'our' : 'ou') : '{name}' + (own ?? '')))
 export const prompts = PROMPTS.map(([t, one, two, adult]) => ({you: form(t, true), them: form(t, false), house: [one, two], ...(adult && {adult})}))
 
-// The opening joke: a sheet nobody here wrote, signed by somebody who is here.
-export const SAMPLES = ['Dinner is on me tonight', 'Please, sing it again', 'I will be there at nine sharp', 'No, you choose the film', 'I was wrong and you were right', 'Wake me any time, I don\'t mind']
+// The worked example at the start: {name} is somebody here, the truth is the odder of
+// the two, and the forgery is what anybody would have guessed.
+export const SAMPLES = [
+  {moment: '{name} is an hour late and texts:', truth: 'I am not late. You are all early', fake: 'So sorry! Nearly there'},
+  {moment: '{name} burns the dinner and says:', truth: 'It was like that in the shop', fake: 'Oh no. Shall we order pizza?'},
+  {moment: '{name} meets a king and says:', truth: 'Is that hat heavy?', fake: 'It is an honour, sir'},
+  {moment: '{name} drops a friend\'s phone in the sea and says:', truth: 'It wanted to be free', fake: 'I am so sorry, I will buy you a new one'},
+  {moment: '{name} gets a parking ticket and says:', truth: 'Lovely handwriting', fake: 'I was only gone for five minutes!'},
+  {moment: '{name} is asked to say a few words and says:', truth: 'A few words', fake: 'Thank you all so much for coming'},
+]

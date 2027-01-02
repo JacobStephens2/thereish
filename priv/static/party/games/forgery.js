@@ -1,8 +1,8 @@
 // Everyone answers once as themselves and forges a friend. The room then tries to
 // pick each person's real words out of the forgeries. Half the people are voted on
 // after one forgery each, the rest after another. Three or four people have time for
-// a round about two of them. In the last vote everybody forges the same person, for
-// double points.
+// a comeback round about the two behind. In the last vote everybody forges whoever is
+// last, for double points and a real chance to win.
 import {html, raw, line, same, plain, list, count, Nope} from '../kit.js'
 import {face} from '../faces.js'
 import {prompts, SAMPLES} from '../content/forgery.js'
@@ -12,32 +12,16 @@ const MAX = 90, LAST_MAX = 60
 // Every vote pays somebody the same: the finder and the found, or the forger.
 const EACH = 100, TWIN = 300
 
-// ---- Hiding how somebody types ----
+// ---- Words ----
 
-const SPELL = Object.fromEntries("I I'm I've I'll I'd OK TV don't can't won't didn't doesn't isn't wasn't aren't couldn't wouldn't shouldn't haven't hasn't you're they're that's what's there's".split(' ').flatMap(w => [[w.toLowerCase(), w], [w.toLowerCase().replace("'", ''), w]]))
-// These lose their apostrophe and become other words, so they are left alone.
-for (const w of ['ill', 'id']) delete SPELL[w]
-
-export function tidy(value, names = []) {
-  let t = line(value, MAX).replace(/[’‘`´]/g, "'").replace(/[“”„]/g, '"').replace(/[–—]/g, '-')
-    .replace(/^(["'])([^"]*)\1$/, '$2').replace(/\.{2,}/g, '…').replace(/([!?])[!?]+/g, run => run.includes('?') ? '?' : '!')
-    .replace(/\s+([,.!?;:…])/g, '$1').replace(/([,;!?])(?=\p{L})/gu, '$1 ')
-  const words = t.match(/[\p{L}\p{N}']+/gu) || []
-  const shouting = words.join('').length > 3 && t === t.toUpperCase() && t !== t.toLowerCase()
-  const title = words.length > 2 && words.filter(w => /^\p{Lu}/u.test(w)).length > words.length / 2
-  t = t.replace(/[\p{L}\p{N}']+/gu, w => {
-    const low = w.toLowerCase(), name = names.find(n => n.toLowerCase() === low)
-    if (name || SPELL[low]) return name || SPELL[low]
-    if (shouting || title) return low
-    return w.length > 3 && w === w.toUpperCase() ? low : w
-  })
-  t = t.replace(/(^[^\p{L}\p{N}]*|[.!?…]\s+)(\p{Ll})/gu, (_, before, c) => before + c.toUpperCase())
-  return t.replace(/[\s.,;:…]+$/, '') || (t && '…')
+// Everybody's words stay as they typed them: the capitals and the full stop are
+// often the joke. So that habits do not give a person away, the game's own line
+// takes on the habits of somebody at the desk.
+export function copy(text, like) {
+  const letters = like.replace(/[^\p{L}]/gu, '')
+  const t = letters.length > 2 && letters === letters.toUpperCase() && letters !== letters.toLowerCase() ? text.toUpperCase() : letters && like === like.toLowerCase() ? text.toLowerCase().replaceAll("'", like.includes("'") ? "'" : '') : text
+  return like.endsWith('.') && /[\p{L}\p{N}]$/u.test(t) ? t + '.' : t
 }
-// A short shout is a joke: KEEP OFF. Each writer may have one, so that somebody
-// who always types in capitals is not known by them.
-const shout = value => { const t = line(value, MAX).replace(/[.,;:…\s]+$/, ''); return /\p{Lu}{2}/u.test(t) && t === t.toUpperCase() && t.length < 17 && t.split(' ').length < 4 ? t.replace(/([!?])[!?]+/g, '$1') : '' }
-
 const alike = (a, b) => a === b || same(a, b)
 
 // Two lines a voter could not tell apart: enough of the same telling words.
@@ -45,6 +29,16 @@ const COMMON = new Set("a an the and or but so as at by for from in of on to up 
 const telling = t => new Set(plain(t).split(' ').filter(w => w && !COMMON.has(w)))
 const shared = (a, b) => [...telling(a)].filter(w => telling(b).has(w)).length
 export const near = (a, b) => { const n = shared(a, b); return n > 1 || (n === 1 && Math.min(telling(a).size, telling(b).size) < 3) }
+
+// Two lines that say the same thing in nearly the same words. The second writer is
+// asked for another.
+const FILLER = new Set('a an the and so oh ok okay very much really just please im i am it is its my me you your to well'.split(' '))
+const gist = t => new Set(plain(t.replace(/['’]/g, '')).split(' ').filter(w => w && !FILLER.has(w)))
+export function close(a, b) {
+  if (alike(a, b)) return true
+  const x = gist(a), y = gist(b), both = [...x].filter(w => y.has(w)).length
+  return both > 0 && both / (x.size + y.size - both) > .75
+}
 
 // ---- Who forges whom ----
 
@@ -63,17 +57,23 @@ export function plan(g, order) {
   return {jobs, halves: [first, second]}
 }
 const behind = (s, g, ids) => g.shuffle(ids).sort((a, b) => s.points[a] - s.points[b])
-// The extra round and the last vote go to those behind, because being spotted pays
-// however badly you forge. Nobody gets both.
+// The comeback round and the last vote go to those behind, because being spotted
+// pays however badly you forge.
 export const pairOf = (s, g) => behind(s, g, g.ids).slice(0, 2)
-export const starOf = (s, g) => behind(s, g, g.ids.filter(id => !s.again.includes(id)))[0]
+export const starOf = (s, g) => behind(s, g, g.ids)[0]
+// What each friend who finds the star is worth to them: enough to pass the leader
+// with one friend to spare.
+export function boonOf(s, g) {
+  const gap = Math.max(...g.ids.map(id => s.points[id])) - s.points[s.star]
+  return Math.max(EACH * 2, Math.ceil((gap + 3 * EACH) / Math.max(2, g.ids.length - 2) / 100) * 100)
+}
 function stage(s, g, act, order, jobs) {
   const cards = g.deal('prompts', order.length)
-  Object.assign(s, {act, page: 0, late: false, jobs, order, at: -1, cards: []})
+  Object.assign(s, {act, page: 0, late: false, redo: {}, jobs, order, at: -1, cards: []})
   order.forEach((id, i) => { s.said[id] = {}; s.prompt[id] = cards[i] })
   return 'write'
 }
-// In the extra round everybody writes twice: the two it is about tell the truth and
+// In the comeback round everybody writes twice: the two it is about tell the truth and
 // forge each other, and the rest forge them both.
 const extra = (s, g) => stage(s, g, AGAIN, s.again, Object.fromEntries(g.ids.map((id, i) => [id, s.again.includes(id) ? [id, ...s.again.filter(x => x !== id)] : i % 2 ? s.again : [...s.again].reverse()])))
 const finale = (s, g) => stage(s, g, FINAL, [s.star], Object.fromEntries(g.ids.map(id => [id, [s.star]])))
@@ -85,13 +85,12 @@ const called = (g, id) => id === HOUSE ? 'the game' : g.name(id)
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1)
 
 const target = s => s.order[s.at]
+const known = s => s.act === FINAL ? s.boon : EACH
 const each = s => s.act === FINAL ? EACH * 2 : EACH
 // The sheets somebody owes right now. Each has its own moment and its own clock, so
 // a slow writer loses one at most. A phone going round does two in its first visit.
-function owed(s, g, pid) {
-  const now = s.late ? s.order.filter(id => id === pid) : g.passing && s.act === 1 ? s.jobs[pid].slice(0, 2) : [s.jobs[pid][s.page]]
-  return now.filter(to => s.said[to][pid] === undefined)
-}
+const sheets = (s, g, pid) => s.late ? s.order.filter(id => id === pid) : g.passing && s.act === 1 ? s.jobs[pid].slice(0, 2) : [s.jobs[pid][s.page]]
+const owed = (s, g, pid) => sheets(s, g, pid).filter(to => s.said[to][pid] === undefined)
 const real = s => s.cards.find(c => c.real)
 const forgers = c => c.by.slice(c.real ? 1 : 0)
 const people = c => forgers(c).filter(id => id !== HOUSE)
@@ -103,6 +102,7 @@ const asked = (s, g) => !g.passing && !s.fav && s.cards.some(c => !c.real)
 const them = (s, g, id) => s.prompt[id].them.replaceAll('{name}', () => g.name(id))
 const add = (s, id, n) => { s.points[id] += n }
 
+const small = g => g.ids.length < 5
 function nextCase(s, g) {
   while (++s.at < s.order.length) {
     const id = target(s), said = s.said[id], cards = []
@@ -116,23 +116,26 @@ function nextCase(s, g) {
     // The game forges one too, except in the last vote, which belongs to the friends,
     // and more wherever a sheet is missing: with four on the desk, somebody who wrote one still has three to choose from. It holds back
     // a line that is close to one on the desk, unless there would be too few.
-    const full = Math.max(4, cards.length + (s.act < FINAL ? 1 : 0)), close = t => Math.max(...cards.map(c => shared(c.text, t)))
+    const full = Math.max(4, cards.length + (s.act < FINAL ? 1 : 0)), likeness = t => Math.max(...cards.map(c => shared(c.text, t)))
     if (cards.some(c => c.real)) {
-      const lines = g.shuffle(s.prompt[id].house).map(h => tidy(h.replaceAll('{name}', () => g.name(id)), g.players.map(p => p.name))).sort((a, b) => close(a) - close(b))
+      const lines = g.shuffle(s.prompt[id].house).map(h => h.replaceAll('{name}', () => g.name(id))).sort((a, b) => likeness(a) - likeness(b))
       for (const clash of [near, alike]) for (const text of lines) {
-        if (cards.length < full && !cards.some(c => alike(c.text, text) || clash(c.text, text))) cards.push({text, by: [HOUSE], real: false})
+        if (cards.length < full && !cards.some(c => alike(c.text, text) || clash(c.text, text))) cards.push({text: copy(text, g.pick(cards.filter(c => c.by[0] !== HOUSE)).text), by: [HOUSE], real: false})
       }
     }
-    Object.assign(s, {cards: g.shuffle(cards).map((c, i) => ({...c, id: 'ABCDEFGH'[i]})), votes: {}, fav: null, word: null, offer: null, beats: [], beat: -1})
+    Object.assign(s, {cards: g.shuffle(cards).map((c, i) => ({...c, id: 'ABCDEFGH'[i]})), votes: {}, fav: null, word: null, offer: null, beats: [], beat: -1, teased: false})
     if (!real(s)) { for (const c of s.cards) for (const f of c.by) add(s, f, each(s)); return 'blank' }
     s.cases++
     return voters(s, g).length ? 'vote' : 'read'
   }
-  if (s.act === FINAL) return 'end'
-  if (s.act === 2 && g.ids.length < 5 && !g.passing) { s.again = pairOf(s, g); return extra(s, g) }
-  if (s.act > 1) { s.star = starOf(s, g); return 'lap' }
-  Object.assign(s, {act: 2, page: 2, late: false, order: s.halves[1], at: -1})
-  return 'write'
+  if (s.act === FINAL) return s.best ? 'best' : 'end'
+  if (s.act === 1) {
+    Object.assign(s, {act: 2, page: 2, redo: {}, late: false, order: s.halves[1], at: -1})
+    return small(g) || g.passing ? 'write' : 'lap'
+  }
+  if (s.act === 2 && small(g) && !g.passing) s.again = pairOf(s, g)
+  else { s.star = starOf(s, g); s.boon = boonOf(s, g) }
+  return 'lap'
 }
 
 // Everything this case pays, and why. The score and the phones both read it.
@@ -143,7 +146,7 @@ export function pays(s) {
     const who = votesFor(s, c)
     if (c.real) {
       for (const to of who) out.push({to, n, kind: 'spotted'})
-      if (who.length) out.push({to: target(s), n: who.length * n, kind: 'known', who})
+      if (who.length) out.push({to: target(s), n: who.length * known(s), kind: 'known', who})
       for (const to of people(c)) out.push({to, n: TWIN * n / EACH, kind: 'twin'})
     } else for (const to of people(c)) {
       if (who.length) out.push({to, n: who.length * n, kind: 'fooled', who})
@@ -160,7 +163,7 @@ export function score(s) {
   for (const c of s.cards) {
     // The forgery the room will want read out again at the end.
     const worth = c.real ? 0 : votesFor(s, c).length + (s.fav === c.id ? .5 : 0)
-    if (people(c).length && worth > (s.best?.worth ?? 0)) s.best = {worth, text: c.text, by: people(c), as: target(s)}
+    if (people(c).length && worth > (s.best?.worth ?? 0)) s.best = {worth, text: c.text, by: people(c), as: target(s), votes: votesFor(s, c).length}
   }
   s.beats = running(s)
 }
@@ -193,7 +196,13 @@ export function running(s) {
 const lastStamp = s => s.beat === s.beats.length - 1
 // The last blow belongs to the target, whose phone asks for a word from the very
 // start of it: buttons that were redrawn halfway used to swallow the tap.
-const strike = (s, g) => { s.beat++; return lastStamp(s) && !g.passing ? 'last' : 'stamp' }
+function strike(s, g) {
+  const next = s.beats[s.beat + 1]
+  if (s.act === FINAL && !s.teased && next.length === 1 && votesFor(s, s.cards.find(c => c.id === next[0])).length) { s.teased = true; return 'tease' }
+  s.teased = false
+  s.beat++
+  return lastStamp(s) && !g.passing ? 'last' : 'stamp'
+}
 const after = (s, g) => people(real(s)).length ? 'twin' : nextCase(s, g)
 
 // The target answers the room, so what there is to say depends on the vote.
@@ -231,9 +240,15 @@ const LAMP = raw('<svg class="face" viewBox="0 0 100 100" aria-hidden="true"><pa
 
 const photo = (g, id, mood = 'calm') => html`<span class="photo">${face(g.color(id), mood, 90)}</span>`
 
-const letter = (s, g, caught) => html`${WORN}<section class="letter ${caught ? 'fresh' : 'typing'}"><h2>${g.name(s.sample.id)} never wrote this</h2><article>${ROSE}<p>${s.sample.text}</p><footer><span class="sign">${g.name(s.sample.id)}</span>${caught ? html`<span class="stamp">Forged</span>` : ''}</footer></article><p class="next">${caught ? 'Soon you will all be doing it' : ''}</p></section>`
+function example(s, g, told) {
+  const [who, friend] = s.sample.ids.map(g.name), {moment, truth, fake, flip} = s.sample
+  const sheet = (text, real) => html`<li data-key="${real ? 'real' : 'fake'}" class="${told ? real ? 'real fresh' : 'forged fresh' : ''}"><article>${ROSE}<p class="${size(text)}">${text}</p><footer>${told && !real ? html`<span class="stamp">Forged</span>` : html`<span class="sign">${who}</span>`}${told && real ? html`<span class="seal">${SEAL}${face(g.color(s.sample.ids[0]), 'win', 60)}</span>` : ''}</footer></article><p class="earns">${!told ? '' : real ? `Spot the real ${who}: ${EACH} for you, ${EACH} for ${who}` : `Fall for this one: ${EACH} for ${friend}, who wrote it`}</p></li>`
+  const both = [sheet(truth, true), sheet(fake, false)]
+  return html`${WORN}<section class="desk example ${told ? 'hit' : 'enter'}"><header>${photo(g, s.sample.ids[0], told ? 'win' : 'calm')}<div><p>${told ? `${friend} forged the other one` : `For example: ${moment.replaceAll('{name}', () => who)}`}</p><h2>${told ? `That is so ${who}` : `Which one is the real ${who}?`}</h2></div></header><ol class="sheets n2">${flip ? both.reverse() : both}</ol></section>`
+}
 const size = t => t.length < 19 ? 'xl' : t.length < 40 ? 'l' : t.length < 64 ? 'm' : 's'
 
+const approval = (s, g, c) => html`<li class="fav">${people(c).length ? `${g.name(target(s))} approves +${each(s)}${people(c).length > 1 ? ' each' : ''}` : `${g.name(target(s))} prefers the game`}</li>`
 const INSULTS = ['“How dare you”', '“Not in a hundred years”', '“The nerve”', '“Who, me?”']
 
 // The one picture the whole game turns on: a person's file and the sheets that
@@ -250,7 +265,7 @@ function desk(s, g, {kicker, head, mood = 'calm', gain = 0, now = [], enter = fa
           <p class="${size(c.text)}">${c.text}</p>
           <footer>${forged ? html`<span class="stamp">Forged</span>` : html`<span class="sign">${g.name(id)}</span>`}${genuine ? html`<span class="seal">${SEAL}${face(g.color(id), mood, 60)}</span>` : ''}</footer>
         </article>
-        <ul class="fell ${v.length > 3 ? 'many' : ''}">${faces ? html`${v.map((p, k) => html`<li data-key="${p}" style="--k:${k}">${face(g.color(p), forged ? 'sad' : genuine ? 'win' : 'calm', 40)}<b>${g.name(p)}</b>${genuine && v.length < 4 ? html`<em>+${each(s)}</em>` : ''}</li>`)}${genuine && v.length > 3 ? html`<li><em>+${each(s)} each</em></li>` : ''}${forged && s.fav === c.id && people(c).length ? html`<li class="fav">${g.name(id)} approves +${each(s)}${people(c).length > 1 ? ' each' : ''}</li>` : ''}${forged && s.fav === 'none' ? html`<li class="fav no">${g.name(id)}: ${INSULTS[i % INSULTS.length]}</li>` : ''}` : ''}</ul>
+        <ul class="fell ${v.length > 3 ? 'many' : ''}">${faces && (s.act !== FINAL || shown) ? html`${v.map((p, k) => html`<li data-key="${p}" style="--k:${k}">${face(g.color(p), forged ? 'sad' : genuine ? 'win' : 'calm', 40)}<b>${g.name(p)}</b>${genuine && v.length < 4 ? html`<em>+${each(s)}</em>` : ''}</li>`)}${genuine && v.length > 3 ? html`<li><em>+${each(s)} each</em></li>` : ''}${forged && s.fav === c.id ? approval(s, g, c) : ''}${forged && s.fav === 'none' ? html`<li class="fav no">${g.name(id)}: ${INSULTS[i % INSULTS.length]}</li>` : ''}` : ''}</ul>
       </li>`
     })}</ol></section>`
 }
@@ -267,11 +282,10 @@ function verdict(s, g) {
 function fooling(s, g, cards) {
   const hits = cards.filter(c => votesFor(s, c).length), who = c => list(c.by.map(f => called(g, f)))
   if (hits.length) return cap(hits.map((c, i) => `${who(c)} ${i ? '' : 'fooled '}${votesFor(s, c).length}`).join(', '))
-  if (cards.some(c => c.id === s.fav && people(c).length)) return `Nobody fell for it, but ${g.name(target(s))} approves`
-  if (s.fav === 'none') return `Nobody fell for it, and ${g.name(target(s))} is insulted`
-  if (cards.length > 3) return 'Nobody fell for any of these'
-  const names = [...new Set(cards.flatMap(c => c.by))].map(f => called(g, f)), last = names.pop()
-  return `Nobody fell for ${names.length ? `${names.join(', ')} or ` : ''}${last}`
+  const liked = cards.find(c => c.id === s.fav)
+  if (liked) return `Nobody believed it, but ${g.name(target(s))} ${people(liked).length ? 'approves' : 'prefers the game'}`
+  if (s.fav === 'none') return `Nobody believed it, and ${g.name(target(s))} is insulted`
+  return cards.length > 1 ? 'Nobody believed these' : 'Nobody believed this one'
 }
 // Stamps come quicker as the evening warms up.
 const brisk = (s, slow, fast) => Math.max(fast, slow - .25 * (s.cases - 1))
@@ -282,8 +296,20 @@ function stamped(s, g, now) {
   return desk(s, g, {
     kicker: s.step === 'said' ? verdict(s, g) : s.fav === 'none' && !out ? `${g.name(id)} says none of these will do` : them(s, g, id),
     head: s.step === 'said' ? s.word ? `“${s.offer[s.word]}”` : `${g.name(id)} has nothing to add` : truth || !cards.length ? verdict(s, g) : fooling(s, g, cards), quote: !!s.word,
-    mood: !out ? s.fav === 'none' ? 'sad' : 'calm' : found ? 'win' : 'sad', gain: out ? found * each(s) : 0, faces: true, now,
+    mood: !out ? s.fav === 'none' ? 'sad' : 'calm' : found ? 'win' : 'sad', gain: out ? found * known(s) : 0, faces: true, now,
   })
+}
+// The last reveal: one sheet at a time, alone under the lamp. First who believed
+// it, then who wrote it.
+const alone = s => { const b = s.beats[s.beat + (s.step === 'tease' ? 1 : 0)], c = b?.length === 1 && s.cards.find(x => x.id === b[0]); return s.act === FINAL && c && (c.real || votesFor(s, c).length) ? c : null }
+function solo(s, g, c) {
+  const id = target(s), name = g.name(id), v = votesFor(s, c), told = s.step !== 'tease', n = v.length
+  const head = !told ? `${n < 3 ? list(v.map(g.name)) : n} ${n === 1 ? 'believes' : 'believe'} this is ${name}`
+    : s.step === 'said' ? s.word ? `“${s.offer[s.word]}”` : `${name} has nothing to add`
+    : c.real ? verdict(s, g) : `${cap(list(c.by.map(f => called(g, f))))} wrote it`
+  return html`${WORN}<section class="solo ${told ? 'told' : ''}"><p class="ask">${them(s, g, id)}</p><article class="${told ? c.real ? 'real fresh' : 'forged fresh' : ''}">${ROSE}<p class="${size(c.text)}">${c.text}</p><footer><span class="sign">${name}</span>${!told ? '' : c.real ? html`<span class="seal">${SEAL}${face(g.color(id), n ? 'win' : 'sad', 60)}</span>` : html`<span class="stamp">Forged</span>`}</footer></article>
+    <h2 class="${s.step === 'said' && s.word ? 'quote' : ''} ${head.length > 34 ? 'long' : ''}">${head}</h2>
+    <ul>${told && c.real && n ? html`<li class="paid">${face(g.color(id), 'win', 60)}<b>${name}</b><em>+${n * known(s)}</em></li>` : ''}${told && !c.real ? people(c).map(f => html`<li class="paid">${face(g.color(f), 'win', 60)}<b>${g.name(f)}</b><em>+${n * each(s)}</em></li>`) : ''}${v.map(p => html`<li data-key="${p}">${face(g.color(p), !told ? 'calm' : c.real ? 'win' : 'sad', 60)}<b>${g.name(p)}</b>${told && c.real ? html`<em>+${each(s)}</em>` : ''}</li>`)}${told && s.fav === c.id ? approval(s, g, c) : ''}</ul></section>`
 }
 function lastWord(s, g, pid) {
   const got = receipt(s, g, pid)
@@ -295,10 +321,11 @@ function speak(s, g, pid, {name, value}) {
   s.word = value
 }
 
+const dark = s => s.act === FINAL ? 'dusk' : undefined
 function blow(s, g) {
   const now = s.beats[s.beat], fakes = s.cards.filter(c => now.includes(c.id) && !c.real), found = votesFor(s, real(s)).length
   const cry = now.includes(real(s).id) ? found ? ['tada'] : ['aww'] : s.fav === 'none' && fakes.length ? ['honk'] : fakes.some(c => votesFor(s, c).length) ? ['laugh'] : []
-  return {key: `stamp${s.act}-${s.at}-${s.beat}`, music: null, sfx: [...now.map(() => 'thunk'), ...cry], body: stamped(s, g, now)}
+  return {key: `stamp${s.act}-${s.at}-${s.beat}`, music: null, look: dark(s), sfx: [...now.map(() => 'thunk'), ...cry], body: alone(s) ? solo(s, g, alone(s)) : stamped(s, g, now)}
 }
 
 const MUSIC = {bpm: 92, swing: .3, voices: [
@@ -315,29 +342,36 @@ export default {
   setup(g) {
     const zero = () => Object.fromEntries(g.ids.map(id => [id, 0]))
     const order = g.shuffle(g.ids), cards = g.deal('prompts', order.length)
-    const s = {step: 'letter', act: 1, page: 0, late: false, at: -1, cases: 0, cards: [], star: null, again: [], points: zero(), fooled: zero(), spotted: zero(), known: zero(), shouted: [], used: [], best: null,
-      ...plan(g, order), said: Object.fromEntries(order.map(id => [id, {}])), prompt: Object.fromEntries(order.map((id, i) => [id, cards[i]])), sample: {id: g.pick(g.ids), text: g.pick(SAMPLES)}}
+    const s = {step: 'example', act: 1, page: 0, late: false, at: -1, cases: 0, cards: [], star: null, again: [], points: zero(), fooled: zero(), spotted: zero(), known: zero(), boon: 0, redo: {}, used: [], best: null,
+      ...plan(g, order), said: Object.fromEntries(order.map(id => [id, {}])), prompt: Object.fromEntries(order.map((id, i) => [id, cards[i]])), sample: {...g.pick(SAMPLES), ids: g.shuffle(g.ids).slice(0, 2), flip: g.rand() < .5}}
     s.order = s.halves[0]
     return s
   },
 
   steps: {
-    // The whole idea in one picture: words somebody here never wrote.
-    letter: {secs: 3.2, next: () => 'slam', phone: () => ({}), tv: (s, g) => ({sfx: ['whoosh', 'teletype'], look: 'back', body: letter(s, g, false)})},
-    slam: {secs: 3, next: () => 'write', phone: () => ({}), tv: (s, g) => ({sfx: 'thunk', look: 'back', body: letter(s, g, true)})},
+    // The whole idea in one picture, and what it pays.
+    example: {secs: 4.6, next: () => 'told', phone: (s, g) => ({say: `Which one is the real ${g.name(s.sample.ids[0])}?`}), tv: (s, g) => ({sfx: ['whoosh', 'teletype'], body: example(s, g, false)})},
+    told: {secs: 6, next: () => 'write', phone: () => ({say: 'Next, one about you'}), tv: (s, g) => ({sfx: ['thunk', 'thunk', 'laugh'], body: example(s, g, true)})},
 
     write: {
-      secs: s => s.late ? 30 : 42,
+      secs: s => s.late ? 30 : 40,
       wait: (s, g) => g.ids.filter(id => owed(s, g, id).length),
       act(s, g, pid, {name, value}) {
         const [to] = owed(s, g, pid)
         if (!to || name !== (to === pid ? 'truth' : 'forgery')) throw new Nope('That one is handed in. Look up.')
         if (typeof value !== 'string') throw new Nope('Type something first.')
-        const loud = s.shouted.includes(pid) ? '' : shout(value), v = loud || tidy(s.act === FINAL ? line(value, LAST_MAX) : value, g.players.map(p => p.name))
+        const v = line(value, s.act === FINAL ? LAST_MAX : MAX)
         if (!v) throw new Nope('Type something first.')
         const start = plain(g.name(to))
         if (to !== pid && start && new RegExp(`^${start} (would|always|says|d) `).test(plain(v) + ' ')) throw new Nope(`Write it as ${g.name(to)}, word for word.`)
-        if (loud) s.shouted.push(pid)
+        // Word for word with the truth is the best thing that can happen here.
+        const twin = pid !== to && s.said[to][to] !== undefined && alike(s.said[to][to], v)
+        for (const [by, text] of Object.entries(s.said[to])) {
+          if (by === pid || twin || !close(text, v) || (pid === to && alike(text, v))) continue
+          if (pid !== to) throw new Nope('Somebody has nearly that already. Try another.')
+          // The truth goes first, so a forger who was quicker writes again.
+          if (by !== to && sheets(s, g, by).includes(to)) { delete s.said[to][by]; s.redo[by] = (s.redo[by] || 0) + 1 }
+        }
         s.said[to][pid] = v
       },
       next(s, g) {
@@ -349,9 +383,10 @@ export default {
           if (!s.halves[0].every(has)) Object.assign(s, plan(g, [...all.filter(has), ...all.filter(id => !has(id))]))
           s.order = s.halves[0]
           s.page = 1
+          s.redo = {}
           return 'write'
         }
-        if (s.act === AGAIN && !s.page) { s.page = 1; return 'write' }
+        if (s.act === AGAIN && !s.page) { s.page = 1; s.redo = {}; return 'write' }
         // Without the truth there is nothing to vote on, so it is worth asking twice,
         // unless nobody is writing at all.
         if (!s.late && !g.passing && !s.order.every(has) && s.order.some(id => Object.keys(s.said[id]).length)) { s.late = true; return 'write' }
@@ -362,16 +397,16 @@ export default {
         if (!to) return {say: 'Look up', hint: s.act === 1 && !s.page ? '' : 'Look innocent.'}
         const own = to === pid, name = g.name(to)
         return {
-          id: `w${s.act}-${s.page}-${s.late}-${to}`,
+          id: `w${s.act}-${s.page}-${s.late}-${to}-${own ? 0 : s.redo[pid] || 0}`,
           title: own ? s.late ? 'Write as yourself. We need the truth.' : 'Write as yourself. Tell the truth.' : `Write as ${name}. Fool the others.`,
-          say: own ? s.prompt[to].you : them(s, g, to),
-          controls: [{kind: 'text', name: own ? 'truth' : 'forgery', placeholder: own ? 'Your very words' : `${name}'s very words`, max: s.act === FINAL ? LAST_MAX : MAX, rows: 3, button: `Sign it ${name}`}],
+          say: own ? s.prompt[to].you : them(s, g, to), hint: !own && s.redo[pid] ? 'Somebody wrote nearly that. Try another.' : '',
+          controls: [{kind: 'text', name: own ? 'truth' : 'forgery', placeholder: own ? 'Your very words' : `${name}'s very words`, max: s.act === FINAL ? LAST_MAX : MAX, rows: 3, button: 'Hand it in'}],
         }
       },
       tv(s, g) {
         const owing = g.ids.filter(id => owed(s, g, id).length).map(g.name), star = s.act === FINAL && g.name(s.star)
-        const head = s.late ? `Still waiting for the truth${owing.length ? ` from ${list(owing)}` : ''}` : star ? `Everybody writes as ${star}` : s.act === AGAIN ? s.page ? 'And now the other one' : `This round is about ${list(s.order.map(g.name))}` : g.passing && s.act === 1 ? 'Tell the truth, then forge a friend' : ['First, the truth about you', 'Now write as a friend', 'Now write as another friend'][s.page]
-        const pay = s.late ? '' : star ? `Double points. Fool a friend for ${each(s)}` : s.page || g.passing || s.act === AGAIN ? `Fool a friend for ${EACH}` : 'Write exactly what you would say'
+        const head = s.late ? `Still waiting for the truth${owing.length ? ` from ${list(owing)}` : ''}` : star ? `Everybody writes as ${star}` : s.act === AGAIN ? s.page ? 'One more forgery each' : `Comeback round: ${list(s.order.map(g.name))}` : g.passing && s.act === 1 ? 'Tell the truth, then forge a friend' : ['First, the truth about you', 'Now write as a friend', 'Now write as another friend'][s.page]
+        const pay = s.late ? '' : star ? `Double points: fool a friend for ${each(s)}` : g.passing || s.act === AGAIN ? `Fool a friend for ${EACH}. Be spotted for ${EACH}` : s.page ? `Fool a friend for ${EACH}` : `Every friend who spots yours: ${EACH} for you, ${EACH} for them`
         return {look: 'back', bare: true, body: html`${WORN}<section class="passes"><h2>${head}</h2><ul class="n${g.ids.length}">${g.players.map(p => { const done = !owed(s, g, p.id).length; return html`<li data-key="${p.id}">${ROSE}${photo(g, p.id, done ? 'done' : 'calm')}<div><b>${p.name}</b><span class="slots">${s.jobs[p.id].map((t, i) => html`<i class="${t === p.id ? '' : 'red'} ${s.said[t][p.id] !== undefined ? 'on' : ''} ${i === s.page ? 'now' : ''}"></i>`)}</span></div></li>` })}</ul><p class="pay">${pay}</p></section>`}
       },
     },
@@ -393,15 +428,15 @@ export default {
         if (c.by.includes(pid)) throw new Nope('You wrote that one.')
         s.votes[pid] = c.id
       },
-      next(s, g) { score(s); offer(s, g); return Object.keys(s.votes).length ? 'faces' : strike(s, g) },
+      next(s, g) { score(s); offer(s, g); return Object.keys(s.votes).length && s.act !== FINAL ? 'faces' : strike(s, g) },
       phone(s, g, pid) {
         const id = target(s), name = g.name(id)
-        if (pid === id) return asked(s, g) ? {say: 'Which forgery is most like you?', controls: [{kind: 'choose', name: 'fav', wide: true, options: [...s.cards.filter(c => !c.real).map(c => ({id: c.id, label: c.text})), {id: 'none', label: 'None of them. The nerve'}]}]} : {say: 'Keep a straight face', hint: 'They are looking for the real you.'}
+        if (pid === id) return asked(s, g) ? {say: 'Which forgery is most like you?', hint: `Its writer gets ${each(s)}.`, controls: [{kind: 'choose', name: 'fav', wide: true, options: [...s.cards.filter(c => !c.real).map(c => ({id: c.id, label: c.text})), {id: 'none', label: 'None of them. The nerve'}]}]} : {say: 'Keep a straight face', hint: 'They are looking for the real you.'}
         if (s.votes[pid]) return {}
         if (!voters(s, g).includes(pid)) return {say: 'You know too much', hint: 'Sit this vote out. You will see why.'}
         return {say: `Which one is the real ${name}?`, hint: them(s, g, id), controls: [{kind: 'choose', name: 'pick', wide: true, options: s.cards.map(c => ({id: c.id, label: `${c.id}. ${c.text}`, off: c.by.includes(pid), sub: c.by.includes(pid) ? 'Your forgery' : ''}))}]}
       },
-      tv: (s, g) => ({sfx: ['whoosh', 'teletype'], body: reading(s, g)}),
+      tv: (s, g) => ({look: dark(s), sfx: ['whoosh', 'teletype'], body: reading(s, g)}),
     },
 
     // Nobody can vote, because everybody wrote the same thing. The sheets still
@@ -413,13 +448,19 @@ export default {
       tv: (s, g) => ({sfx: ['tick', 'tick', 'tick'], music: null, body: desk(s, g, {kicker: them(s, g, target(s)), head: `The real ${g.name(target(s))}?`, faces: true})}),
     },
 
+    // Only in the last vote: who believed it, before who wrote it.
+    tease: {
+      secs: 3, next: strike, phone: () => ({}),
+      tv: (s, g) => ({key: `tease${s.beat}`, sfx: ['whoosh', 'tick', 'tick', 'tick'], music: null, look: dark(s), body: solo(s, g, alone(s))}),
+    },
+
     stamp: {
-      secs: s => brisk(s, 3.4, 2.6) + (lastStamp(s) ? 2 : 0), next: (s, g) => lastStamp(s) ? after(s, g) : strike(s, g), phone: () => ({}), tv: blow,
+      secs: s => alone(s) ? 4 : brisk(s, 3.4, 2.6) + (lastStamp(s) ? 2 : 0), next: (s, g) => lastStamp(s) ? after(s, g) : strike(s, g), phone: () => ({}), tv: blow,
     },
     last: {secs: (s, g) => g.ids.length > 5 ? 8 : 10, wait: s => s.word ? [] : [target(s)], act: speak, next: () => 'said', phone: lastWord, tv: (s, g) => ({...blow(s, g), bare: true})},
     said: {
       secs: s => s.word ? 5 : 3, next: after, phone: lastWord,
-      tv: (s, g) => ({key: `said${s.act}-${s.at}`, sfx: s.word ? 'pop' : [], music: null, body: stamped(s, g, [])}),
+      tv: (s, g) => ({key: `said${s.act}-${s.at}`, sfx: s.word ? 'pop' : [], music: null, look: dark(s), body: alone(s) ? solo(s, g, alone(s)) : stamped(s, g, [])}),
     },
 
     // Somebody wrote exactly what the target wrote. Nothing in this game is
@@ -437,14 +478,21 @@ export default {
       tv: (s, g) => ({sfx: s.cards.map(() => 'thunk'), music: null, body: desk(s, g, {kicker: them(s, g, target(s)), head: `${g.name(target(s))} was busy, so friends filled it in`, now: s.cards.map(c => c.id)})}),
     },
 
+    // The scores so far, and whose chance comes next.
     lap: {
-      secs: 7,
-      next: finale,
-      phone: (s, g, pid) => pid === s.star ? {say: 'The last vote is about you'} : {},
+      secs: s => s.act === 2 && !s.star && !s.again.length ? 5 : 8,
+      next: (s, g) => s.star ? finale(s, g) : s.again.length ? extra(s, g) : 'write',
+      phone: (s, g, pid) => pid === s.star ? {say: 'The last vote is about you', hint: `${s.boon} for every friend who spots you. You can still win.`} : !s.star && s.again.includes(pid) ? {say: 'This is your comeback round', hint: `${EACH} for every friend who spots you.`} : {},
       tv(s, g) {
-        const rank = [...g.players].sort((a, b) => s.points[b.id] - s.points[a.id]), top = Math.max(1, s.points[rank[0].id])
-        return {sfx: 'bell', look: 'back', body: html`<section class="ledger"><h2>Last vote. Everybody is ${g.name(s.star)}</h2><ol>${rank.map((p, i) => html`<li style="--i:${i};--w:${s.points[p.id] / top}">${face(p.color, i ? 'calm' : 'win', 50)}<b>${p.name}</b><i></i><span>${s.points[p.id]}</span></li>`)}</ol><p class="double">Double points</p></section>`}
+        const rank = [...g.players].sort((a, b) => s.points[b.id] - s.points[a.id]), top = Math.max(1, s.points[rank[0].id]), star = s.star && g.name(s.star)
+        const [head, note] = star ? [`Last vote: everybody is ${star}`, `${star} gets ${s.boon} from every friend who spots the real one`] : s.again.length ? [`Comeback round: ${list(s.again.map(g.name))}`, 'They are behind, so the next two votes are about them'] : ['The scores so far', '']
+        return {sfx: 'bell', look: 'back', body: html`<section class="ledger"><h2>${head}</h2><ol>${rank.map((p, i) => html`<li style="--i:${i};--w:${s.points[p.id] / top}">${face(p.color, i ? 'calm' : 'win', 50)}<b>${p.name}</b><i></i><span>${s.points[p.id]}</span></li>`)}</ol>${note ? html`<p class="note">${note}</p>` : ''}</section>`}
       },
+    },
+
+    best: {
+      secs: 7, next: () => 'end', phone: (s, g, pid) => s.best.by.includes(pid) ? {say: 'That was you'} : {},
+      tv: (s, g) => ({sfx: ['gavel', 'win'], music: null, look: 'word', body: html`${WORN}<section class="twin best"><h2>Forgery of the night</h2><div><p class="${size(s.best.text)}">${s.best.text}</p>${s.best.by.map(f => html`<figure>${face(g.color(f), 'win', 140)}<figcaption>${g.name(f)}</figcaption></figure>`)}</div><p class="end">${list(s.best.by.map(g.name))} as ${g.name(s.best.as)}${s.best.votes ? `, and it fooled ${s.best.votes}` : ''}</p></section>`}),
     },
   },
 
@@ -452,7 +500,6 @@ export default {
     const top = tally => { const n = Math.max(...g.ids.map(id => tally[id])), who = g.ids.filter(id => tally[id] === n); return n && who.length < 3 ? list(who.map(g.name)) : '' }
     const lines = [], prizes = [['Finest forger', top(s.fooled)], ['Sharpest eye', top(s.spotted)], ['Most like themselves', top(s.known)]].filter(p => p[1])
     if (prizes.length) lines.push(prizes.map(p => p.join(': ')).join('. ') + '.')
-    if (s.best) lines.push(`Forgery of the night: “${s.best.text}”, by ${list(s.best.by.map(g.name))} as ${g.name(s.best.as)}.`)
     return {points: s.points, lines}
   },
 }
