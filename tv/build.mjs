@@ -2,6 +2,7 @@
 // refuse to load modules, so here (and only here) the pack becomes one script.
 //   out/samsung  open in Tizen Studio, sign with your certificate -> .wgt
 //   out/*.ipk    LG, ready to install on a set in developer mode
+//   out/firetv   the page inside the Fire TV app; firetv/ makes the .apk
 // Needs Chromium 105 or later: Samsung 2024 and newer, LG webOS 24 and newer.
 import {build} from 'esbuild'
 import {cp, mkdir, readFile, rm, writeFile} from 'node:fs/promises'
@@ -23,6 +24,8 @@ async function app(dir) {
   for (const f of ['icon.png', 'largeIcon.png', 'splash.png']) await cp(`${here}art/${f}`, out + f)
   return out
 }
+
+await app('firetv')
 
 const samsung = await app('samsung')
 await writeFile(samsung + 'config.xml', `<?xml version="1.0" encoding="UTF-8"?>

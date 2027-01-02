@@ -7,7 +7,7 @@ import {tvNet} from './net/index.js'
 import {MAX_SEATS} from './table.js'
 import * as sound from './sound.js'
 
-const REMOTE = !!(globalThis.tizen || globalThis.PalmSystem)
+const REMOTE = !!(globalThis.tizen || globalThis.PalmSystem || globalThis.PartyApp)
 
 const THEME = {bpm: 108, swing: .22, voices: [
   {type: 'triangle', gain: .3, len: 2.2, cut: 900, notes: '43 . . 43 . . 50 . 48 . . 48 . . 47 . 45 . . 45 . . 52 . 50 . . 50 . 47 45 .'},
@@ -133,6 +133,7 @@ function remote(app, h) {
   }
   const leave = () => {
     if (globalThis.tizen) return tizen.application.getCurrentApplication().exit()
+    if (globalThis.PartyApp) return PartyApp.exit() // Fire TV, see tv/firetv
     globalThis.close()
   }
   // Back stops the clock and asks, because one wrong press should not end an evening.

@@ -10,7 +10,7 @@ Short games for three to eight people (Knock Once needs four), one TV and a phon
 | `priv/static/party/games/README.md` | how to write a game |
 | `lib/thereish/party.ex` | the relay between a TV and its phones |
 | `desktop/` | the Steam program, in Electron |
-| `tv/` | the Samsung and LG apps |
+| `tv/` | the Samsung, LG and Fire TV apps |
 | `test/party/` | the games' tests |
 | `tools/party/` | bots that photograph a game, checks on phones and the TV, and the cold-play kit |
 
@@ -41,8 +41,9 @@ The tests play hundreds of whole games with bots that lie, leave and send nonsen
 ```sh
 cd desktop && npm ci && npm run pack:win   # dist/win-unpacked
 cd tv && npm ci && npm run build           # out/samsung and an .ipk for LG
+cd tv && npm run firetv                    # the same, and an .apk for Fire TV; needs an Android SDK
 ```
 
-Both talk to `https://thereish.app`; set `PARTY_SERVER` for another server. The Steam upload, the Samsung signature and the store pages need the owner's accounts.
+All of them talk to `https://thereish.app`; set `PARTY_SERVER` for another server. The Steam upload, the Samsung signature and the store pages need the owner's accounts.
 
-Televisions need Chromium 105 or newer: Samsung sets from 2024, LG sets with webOS 24.
+Televisions need Chromium 105 or newer: Samsung sets from 2024, LG sets with webOS 24, and Fire TV with Fire OS 7.
