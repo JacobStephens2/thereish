@@ -14,6 +14,10 @@ function strokeSvg(s, i) {
   if (pts.length === 1) pts.push(pts[0])
   return html`<path style="--i:${i}" pathLength="1" d="M${pts.join('L')}" fill="none" stroke="${INK[s[0]] || INK[0]}" stroke-width="${Math.max(4, Math.min(80, Number(s[1]) || 12))}" stroke-linecap="round" stroke-linejoin="round"/>`
 }
+// Which of four signs a place leans to, as one or two of n, s, w and e in the
+// order they read aloud. A full turn is cut into eight equal slices, so a hair
+// to the side of one sign does not count as the next.
+export const lean = (x, y) => [Math.abs(y) > Math.abs(x) * .4142 || (!x && !y) ? (y < 0 ? 'n' : 's') : null, Math.abs(x) > Math.abs(y) * .4142 ? (x < 0 ? 'w' : 'e') : null].filter(Boolean)
 // What a phone sends is checked here before a game stores it.
 export const cleanDrawing = v => (Array.isArray(v) ? v : []).slice(0, 300).filter(Array.isArray)
   .map(s => [Number(s[0]) | 0, Math.max(4, Math.min(80, Number(s[1]) || 12)), ...s.slice(2, 802).map(num)]).filter(s => s.length >= 4)
@@ -114,13 +118,22 @@ const KINDS = {
   },
 
   // Drag a pin on a square with a word on each side. Sends {x, y} from 0 to 1,
-  // x growing east and y growing south.
+  // x growing east and y growing south. With `says` ({name, n, s, e, w, mid,
+  // bog}) the signs it stands by light up, and a line under the map reads out
+  // the sentence they make; within `bog` of the middle it reads `mid`.
   pad(box, c, send, draft) {
     const w = c.words
-    box.innerHTML = text(html`<div class="pad" tabindex="0" role="application" aria-label="Map. Drag the pin, or use the arrow keys."><b class="n">${w.n}</b><b class="s">${w.s}</b><b class="w">${w.w}</b><b class="e">${w.e}</b><i class="pin" style="--c:${c.color || '#ff5a4e'}"><em>${c.label || ''}</em></i></div><button type="button" class="go">${c.button || 'Drop the pin'}</button>`)
+    box.innerHTML = text(html`<div class="pad" tabindex="0" role="application" aria-label="Map. Drag the pin, or use the arrow keys."><b class="n">${w.n}</b><b class="s">${w.s}</b><b class="w">${w.w}</b><b class="e">${w.e}</b><i class="pin" style="--c:${c.color || '#ff5a4e'}"><em>${c.label || ''}</em></i></div>${c.says ? html`<p class="saying" aria-live="polite"></p>` : ''}<button type="button" class="go">${c.button || 'Drop the pin'}</button>`)
     const pad = box.querySelector('.pad'), pin = box.querySelector('.pin'), go = box.querySelector('.go')
     let at = draft.get()
-    const paint = () => { pin.hidden = !at; go.disabled = !at; if (at) { pin.style.left = at.x * 100 + '%'; pin.style.top = at.y * 100 + '%'; draft.set(at) } }
+    const paint = () => { pin.hidden = !at; go.disabled = !at; if (at) { pin.style.left = at.x * 100 + '%'; pin.style.top = at.y * 100 + '%'; draft.set(at) } read() }
+    const read = () => {
+      if (!c.says) return
+      const by = at ? Math.hypot(at.x - .5, at.y - .5) < c.says.bog ? [] : lean(at.x - .5, at.y - .5) : null
+      for (const k of ['n', 's', 'e', 'w']) pad.querySelector('.' + k).classList.toggle('lit', !!by?.includes(k))
+      const line = by ? `${c.says.name} ${by.map(k => c.says[k]).join(' and ') || c.says.mid}.` : `${c.says.name}…`, out = box.querySelector('.saying')
+      if (out.textContent !== line) out.textContent = line
+    }
     const move = e => { const r = pad.getBoundingClientRect(); at = {x: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))}; paint() }
     pad.onpointerdown = e => { pad.setPointerCapture(e.pointerId); move(e) }
     pad.onpointermove = e => { if (pad.hasPointerCapture(e.pointerId)) move(e) }

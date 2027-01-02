@@ -13,16 +13,18 @@
 .g-pin.phone.quiet{text-decoration:none}
 .g-pin .pad{background:var(--island) center/100% 100% no-repeat #8fd0c0;border:3px solid var(--paper);border-radius:18px;overflow:visible}
 .g-pin .pad::after{content:"The Bog";position:absolute;left:50%;top:50%;translate:-50% -50%;font:400 17px/1 var(--signs);letter-spacing:.06em;color:#fffaf0;text-shadow:0 1px 2px #0d3f42,0 0 3px #0d3f42;pointer-events:none}
+.g-pin .saying{font:400 18px/1.15 var(--signs);letter-spacing:.01em;min-height:2.3em;color:var(--accent)}
 .g-pin .pad b{font:400 20px/1 var(--signs);letter-spacing:.02em;text-transform:uppercase;background:var(--paper);color:var(--ink);border-radius:5px;padding:6px 8px}
 .g-pin .pad .n,.g-pin .pad .s{max-width:74%;white-space:nowrap}.g-pin .pad .w,.g-pin .pad .e{max-width:29%;font-size:18px}.g-pin .pad .w{left:-13px}.g-pin .pad .e{right:-13px}
 .g-pin .pad{container-type:inline-size;user-select:none;-webkit-user-select:none}
-/* The reach that pays: 22 hundredths of the map each way from the point. */
-.g-pin .pad .pin::before{content:"";position:absolute;left:-4px;bottom:-4px;width:44cqw;height:44cqw;translate:-50% 50%;border-radius:50%;background:#ffd76859;border:2px dashed #bd3a24;z-index:-1}
 /* Lettering follows the size of the map, and a long word widens its sign. */
 .g-pin .pad b{font-size:clamp(14px,5.6cqw,20px);padding:.28em .4em .32em}.g-pin .pad .n,.g-pin .pad .s{max-width:calc(100% - 8px)}.g-pin .pad .w,.g-pin .pad .e{min-width:min-content;font-size:clamp(13px,5cqw,18px)}
 @media (max-height:640px){.g-pin.phone .ask{gap:8px}.g-pin.phone .ask h1{font-size:21px}.g-pin.phone .title{font-size:18px;padding:4px 9px 6px}.g-pin .ctl-pad .go{min-height:50px;padding:10px}}
+/* While there is a map, the map gets the room. */
+.g-pin.phone:has(.pad) .ask h1{font-size:clamp(19px,5.8vw,23px);line-height:1.1}.g-pin.phone:has(.pad) .ask{gap:8px}.g-pin.phone:has(.pad) .title{font-size:18px;padding:4px 9px 6px}
+.g-pin .pad b.lit{background:var(--accent);z-index:3}
 .g-pin .pad .pin{box-shadow:0 0 0 2px var(--paper),-6px 6px 6px #0d3f4266;z-index:2}
-.g-pin.phone .opts button small{opacity:.9}.g-pin.phone .opts:has([data-id=tie]){grid-template-columns:repeat(3,1fr)}
+.g-pin.phone .opts button small{opacity:.9}
 .g-pin.card{background:linear-gradient(90deg,#bd3a24 calc(.8*var(--u)),#0000 0 calc(1.1*var(--u)),#5fb3a3 0 calc(1.4*var(--u)),#0000 0) var(--ground);padding-left:calc(2.8*var(--u))}
 .g-pin.tv.home{background:linear-gradient(90deg,#bd3a24 calc(2*var(--u)),#0000 0 calc(2.8*var(--u)),#5fb3a3 0 calc(3.6*var(--u)),#0000 0 calc(100% - 3.6*var(--u)),#5fb3a3 0 calc(100% - 2.8*var(--u)),#0000 0 calc(100% - 2*var(--u)),#bd3a24 0) var(--ground)}
 .g-pin.tv time{font-family:var(--signs);background:radial-gradient(closest-side,var(--ground) 80%,#0000 82%),conic-gradient(var(--accent) calc(var(--left,1)*360deg),#0d3f4230 0)}
@@ -93,8 +95,6 @@
 .g-pin .hush{align-self:center;opacity:0;pointer-events:none;animation:pin-hush 2.4s}@keyframes pin-hush{0%,92%{opacity:1}}.g-pin .hush .face{width:calc(17*var(--u));height:calc(17*var(--u));display:block;margin-bottom:calc(2*var(--u))}
 .g-pin .told{display:grid;gap:calc(2*var(--u));animation:pin-in .5s 2.5s both}
 
-/* A long table of scores needs the room. */
-.g-pin .many .panel>.kick{display:none}.g-pin .many .told,.g-pin .many .hush{grid-area:1/1}.g-pin .many .told{gap:calc(1.5*var(--u))}.g-pin .many .told h1{font-size:calc(var(--fs)*.84*var(--u))}
 
 /* Forgiven pins get a gull. Banished ones get the monster. */
 .g-pin .land{position:absolute;width:0;height:0;z-index:300}.g-pin .perch{position:absolute;width:calc(17*var(--p));left:calc(1*var(--p));top:calc(-17*var(--p));animation:pin-perch 1s .5s both ease-out}@keyframes pin-perch{from{translate:calc(-70*var(--p)) calc(-70*var(--p));rotate:-14deg}}
@@ -109,15 +109,28 @@
 .g-pin .monster{clip-path:inset(-20% -20% 0)}
 .g-pin .pn.eaten{animation:pin-eaten .75s calc(1.25s + var(--wait)) both cubic-bezier(.5,0,.8,1)}@keyframes pin-eaten{45%{scale:1.1}to{translate:calc(var(--gx)*var(--p)) calc(var(--gy)*var(--p));rotate:-200deg;scale:0}}
 
-/* The bog keeps nothing: a pin goes in, and comes out at the side. */
-.g-pin .spat.fall{animation:pin-spat .7s calc(var(--wait) + .3s) both cubic-bezier(.3,1.5,.5,1)}@keyframes pin-spat{from,35%{translate:calc(var(--fx)*var(--p)) calc(var(--fy)*var(--p));scale:1}30%{scale:.72}60%{scale:1.2}}
-.g-pin .faint .hd{opacity:.85}
+
+/* In the bog up to the eyes. */
+.g-pin .sunk .hd{border-color:#3c5a34;box-shadow:inset 0 calc(-3.6*var(--p)) 0 #527650,0 0 0 calc(1*var(--p)) #52765080}.g-pin .sunk .sh{display:none}.g-pin .sunk.fall .up{animation:pin-fall .24s var(--wait) both cubic-bezier(.5,0,.9,.6),pin-sink 1s calc(var(--wait) + .24s) both}@keyframes pin-sink{0%{transform:scale(1.15,.8)}30%{transform:translateY(calc(4*var(--p)))}55%{transform:translateY(calc(-2*var(--p)))}to{transform:none}}
 
 /* The lesson: at one sign, and then between two. */
 .g-pin .says{display:grid;align-items:center}.g-pin .says div{grid-area:1/1}.g-pin .show .one{animation:pin-one 7s both}.g-pin .show .two{animation:pin-two 7s both}@keyframes pin-one{from,9%{opacity:0}11%,54%{opacity:1}56%,to{opacity:0}}@keyframes pin-two{from,56%{opacity:0}59%,to{opacity:1}}
 .g-pin .demo{animation:pin-demo 7s both;z-index:20;font-size:0}.g-pin .demo .hd{scale:1.9}.g-pin .demo .sh{scale:1.8}@keyframes pin-demo{from{left:50%;top:-60%}10%,46%{left:50%;top:13%}58%,to{left:78%;top:23%}}
 .g-pin .show .n span{animation:pin-dark 7s both}.g-pin .show .e span{animation:pin-dusk 7s both}@keyframes pin-dark{from,10%{background:var(--paper)}12%,to{background:var(--accent)}}@keyframes pin-dusk{from,57%{background:var(--paper)}59%,to{background:var(--accent)}}
-.g-pin .strut .goose{position:absolute;width:calc(24*var(--p));left:calc(-27*var(--p));top:calc(-16*var(--p));animation:pin-strut 2.4s .2s both linear}@keyframes pin-strut{from{translate:calc(-60*var(--p)) 0;rotate:0deg}12%,37%,62%{rotate:-7deg}25%,50%,75%{rotate:7deg}87%,to{translate:0 0;rotate:0deg}}
+
+/* After every card, how it stands. */
+.g-pin .table .tally{grid-template-columns:1fr;border:0;padding:0;margin:0;gap:calc(1.1*var(--u))}.g-pin .table .tally li{gap:calc(1.6*var(--u));background:#fffaf0;color:#0d3f42;border:calc(.4*var(--u)) solid #0d3f42;border-radius:calc(1.4*var(--u));padding:calc(.5*var(--u)) calc(1.6*var(--u))}.g-pin .table .tally .face{width:calc(5.6*var(--u));height:calc(5.6*var(--u))}.g-pin .table .tally b{font-size:calc(4.2*var(--u))}.g-pin .table .tally span{margin:0;min-width:3ch;text-align:right;font-size:calc(5*var(--u))}.g-pin .table .tally em{margin-left:auto;font:400 calc(3.4*var(--u))/1 var(--signs);color:#0f7a6d}.g-pin .table .tally .down{color:#bd3a24}
+
+/* The way home: everything that was said, and the monster listening. */
+.g-pin .parade :is(.isle,.bogname,.boat,.light),.g-pin .ride :is(.bogname){display:none}
+.g-pin .quotes{position:absolute;z-index:4;left:-22%;right:-26%;top:-4%;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:calc(2*var(--u));text-align:left}
+.g-pin .quotes li{display:flex;align-items:center;gap:calc(2*var(--u));background:#fffaf0;color:#0d3f42;border-radius:calc(1.6*var(--u));padding:calc(1.4*var(--u)) calc(2.4*var(--u));animation:pin-in .4s both}.g-pin .quotes li:nth-child(even){margin-left:calc(5*var(--u))}.g-pin .quotes li:nth-child(odd){margin-right:calc(5*var(--u))}
+.g-pin .quotes li:nth-child(2){animation-delay:.5s}.g-pin .quotes li:nth-child(3){animation-delay:1s}.g-pin .quotes li:nth-child(4){animation-delay:1.5s}.g-pin .quotes li:nth-child(5){animation-delay:2s}.g-pin .quotes li:nth-child(6){animation-delay:2.5s}
+.g-pin .quotes .face{width:calc(9*var(--u));height:calc(9*var(--u))}.g-pin .quotes p{font:400 calc(4*var(--u))/1.08 var(--signs);letter-spacing:.01em}.g-pin .quotes b{display:block;font:400 calc(3.4*var(--u))/1.2 var(--display);color:#bd3a24}
+.g-pin .quotes.many{gap:calc(1*var(--u))}.g-pin .quotes.many li{padding-block:calc(.5*var(--u))}.g-pin .quotes.many .face{width:calc(6.5*var(--u));height:calc(6.5*var(--u))}.g-pin .quotes.many p{font-size:calc(3.3*var(--u))}.g-pin .quotes.many b{font-size:calc(2.8*var(--u))}
+.g-pin .parade .panel{bottom:calc(34*var(--u))}.g-pin .parade .monster{left:-118%;bottom:-16%;width:50%}
+.g-pin .ride .monster{left:-6%;bottom:2%;width:96%;z-index:5;animation:pin-sail 8s both linear}@keyframes pin-sail{from{transform:translateX(-26%)}to{transform:translateX(14%)}}.g-pin .ride .isle{translate:54% 0;scale:.5}
+.g-pin .riders{position:absolute;z-index:6;left:55%;top:58%;display:flex;animation:pin-hop .5s 1.5s both cubic-bezier(.3,1.5,.5,1),pin-sail2 8s both linear}.g-pin .riders .mug{margin-right:calc(-1*var(--u))}.g-pin .riders .face{width:calc(13*var(--u));height:calc(13*var(--u))}@keyframes pin-hop{from{opacity:0;translate:0 calc(-40*var(--p))}}@keyframes pin-sail2{from{transform:translateX(calc(-25*var(--p)))}to{transform:translateX(calc(13.4*var(--p)))}}
 
 /* The evening wears on. */
 .g-pin .dawn .wash{fill:#e9a98c}.g-pin .night .wash{fill:#16495a}.g-pin .doom .wash{fill:#4a9a97}
@@ -144,4 +157,4 @@
 }
 @container (max-aspect-ratio:1/1) and (min-aspect-ratio:3/5){.g-pin .trial .hero{display:none}}
 /* A shorter phone leaves the trial a near square: words and the monster, no map. */
-@container (min-aspect-ratio:1/1) and (max-aspect-ratio:5/4){.g-pin .trial .panel{right:calc(5*var(--u));width:auto}.g-pin .trial .panel h1{font-size:calc(11*var(--u))}.g-pin .trial .panel .deal{display:none}.g-pin .trial .map{left:auto;right:calc(-8*var(--u));top:calc(34*var(--u));z-index:-1}.g-pin .trial .map>:not(.monster){display:none}.g-pin .trial .monster{left:auto;right:12%;bottom:3%;width:62%}.g-pin .trial .wash{display:none}.g-pin .trial :is(.kick,.sub){max-width:calc(70*var(--u))}}
+@container (min-aspect-ratio:1/1) and (max-aspect-ratio:5/4){.g-pin .trial .panel{right:calc(5*var(--u));width:auto}.g-pin .trial .panel h1{font-size:calc(11*var(--u))}.g-pin .trial .panel .deal{display:none}.g-pin .trial .map{left:auto;right:calc(-8*var(--u));top:calc(34*var(--u));z-index:-1}.g-pin .trial .map>:not(.monster){display:none}.g-pin .trial .monster{left:auto;right:12%;bottom:3%;width:62%}.g-pin .trial .wash{display:none}.g-pin .trial :is(.kick,.sub){max-width:calc(70*var(--u))}.g-pin .parade .quotes{display:none}.g-pin .parade .panel{right:calc(5*var(--u));width:auto;bottom:calc(30*var(--u))}.g-pin .parade .map{left:auto;right:calc(4*var(--u));top:calc(34*var(--u))}.g-pin .parade .sea{display:none}.g-pin .parade .monster{left:auto;right:0;bottom:0;width:60%}}
