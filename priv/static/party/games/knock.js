@@ -1,55 +1,51 @@
-// Knock Once. Two ghosts share one teaspoon on a table of picture symbols and
-// lead the living, who shout, to a secret word. The room sees them tug, never
-// which picture either wants: only when both rest on the same one does the
-// spoon land, with a knock, and is the picture written down. So they have to
-// agree, without a sound, and neither can be made to say what they did not mean.
-// Late in the night, for one word, each ghost has a different word and they
-// fight for the spoon, tap against tap: only one word need be found.
+// Knock Once. Two ghosts share one teaspoon on a table of pictures and lead the
+// living to a secret word. The spoon lands only when both rest on the same
+// picture, so they have to agree without a sound. They never quite do: each has
+// a silly picture of its own to sneak in, which pays if the word is still found.
 //
-// One candle burns through the whole game. Every spirit costs it some wax,
-// least when the word is found. Once it is out, each word missed lets a freed
-// spirit back in, so the number of words never changes and everybody haunts
-// equally often.
+// The candle is what the word is worth. Every picture that lands burns it down,
+// and there are six at most, so every silly picture is paid for by everybody.
+//
+// The living tap, then shout. A tap stops the table and the ghosts say yes, no
+// or nearly. A wrong shout is out until the next picture lands.
 import {html, raw, list, count, Nope} from '../kit.js'
 import {face} from '../faces.js'
 import {symbols, things, moments, feelings} from '../content/knock.js'
 
 const DECKS = ['things', 'moments', 'feelings']
-const KINDS = ['A person, place or thing', 'Something that happens', 'A feeling or a mood']
-const PRIZE = 100, LATE = 50 // more for each word somebody else got to first
-const GRIP = 5, SPRING = 2 // taps ahead to win the spoon, and how far it then springs back
+const KINDS = ['It is a person, a place or a thing.', 'It is something that happens.', 'It is a feeling or a mood.']
+const WORTH = [300, 300, 250, 200, 150, 100, 50] // by how many pictures have landed
+const MOST = WORTH.length - 1, SNEAK = 100
 
-// Who haunts when, as seats. Everyone is a ghost equally often, and from five
-// players up never twice running. (With four that would fix the pairs for good.)
-// Three take it in turns: two ghosts and one to guess, then one ghost and two.
-// With five or six the sum only comes out if somebody haunts alone once.
+// Who haunts when, as seats: always two, everyone equally often, and from five
+// players up never twice running.
 const PAIRS = {
-  3: '01 2 12 0 20 1',
-  4: '01 23 02 13 03 12 01 23',
-  5: '01 23 04 12 34 02 3 14',
-  6: '01 23 45 0 12 5 34',
+  3: '01 12 20 01 12 20',
+  4: '01 23 02 13 03 12',
+  5: '01 23 40 12 34',
+  6: '01 23 45 02 14 35',
   7: '01 23 45 60 12 34 56',
   8: '01 23 45 67 02 13 46 57',
 }
-// One ghost at a time: one phone has room for one finger.
-const SOLO = {3: 6, 4: 8, 5: 5, 6: 6, 7: 7, 8: 8}
-
+// One phone has room for one finger, so there a ghost is alone.
 const shifts = g => {
   const n = g.ids.length
   if (!g.passing) return PAIRS[n].split(' ').map(p => [...p].map(i => g.ids[i]))
-  return Array.from({length: SOLO[n]}, (_, i) => [g.ids[i % n]])
+  return Array.from({length: n * Math.floor(8 / n)}, (_, i) => [g.ids[i % n]])
 }
+
+// A picture to sneak in should be daft beside almost any word.
+const DAFT = 'snail toilet sock trousers egg fish bath pram spider ear feet bread wheel ladder umbrella pot shoe snow pill fork dog cake cat hat'.split(' ')
 
 // Where everything lies on the table, as shares of its width and height. Phones
 // and the TV both read this, so a finger on the tooth is the spoon on the tooth.
-const FIXED = [['Yes', .08, .1], ['No', .92, .1], ['Nearly', .09, .9], ['Way off', .91, .9], ['Bigger', .09, .5], ['Smaller', .91, .5]]
-const SPOTS = [[.29, .1], [.5, .1], [.71, .1], [.1, .3], [.3, .3], [.5, .3], [.7, .3], [.9, .3], [.26, .5], [.74, .5], [.1, .7], [.3, .7], [.5, .7], [.7, .7], [.9, .7], [.29, .9], [.5, .9], [.71, .9]]
-const PLACES = [...FIXED.map(([, x, y]) => [x, y]), ...SPOTS]
+// The middle is bare: that is where the ghosts tug.
+const PLACES = [.11, .31, .69, .89].flatMap(y => [.1, .3, .5, .7, .9].map(x => [x, y]))
 const WIDE = 1.35 // the table is this much wider than it is high
 const far = (a, b) => Math.hypot((a[0] - b[0]) * WIDE, a[1] - b[1])
 const near = at => {
   const best = PLACES.reduce((b, p, i) => far(p, at) < far(PLACES[b], at) ? i : b, 0)
-  return far(PLACES[best], at) < .095 ? best : null
+  return far(PLACES[best], at) < .1 ? best : null
 }
 
 // ---- Rules
@@ -57,48 +53,60 @@ const near = at => {
 const job = s => s.jobs[s.i]
 const partner = (s, pid) => job(s).ghosts.find(id => id !== pid)
 const living = (s, g) => g.ids.filter(id => !job(s).ghosts.includes(id))
-const dark = s => s.wax <= 0
+const worth = s => WORTH[s.trail.length]
+const petOf = (s, id) => symbols[s.pets[id]]?.[0] ?? '' // as a phone writes it
+const spotOf = (s, symbol) => s.board.indexOf(symbol)
+const sneaked = (s, id) => s.trail.includes(spotOf(s, s.pets[id]))
+const over = s => s.trail.length >= MOST // no more pictures
+const canShout = (s, g, pid) => !g.passing && s.trail.length > 0 && !s.buzz && !job(s).ghosts.includes(pid) && !s.spent.includes(pid)
+const noise = (s, name) => { s.noise = [s.noise[0] + 1, name] }
 
 function deal(s, g) {
   s.i++
-  const {help: helps, bar} = job(s)
-  const others = g.shuffle(Object.keys(symbols).filter(k => !helps.includes(k) && !bar.includes(k)))
+  const {help, bar, ghosts} = job(s)
+  const spare = g.shuffle(Object.keys(symbols).filter(k => !help.includes(k) && !bar.includes(k)))
+  const pets = [...spare.filter(k => DAFT.includes(k)), ...spare].slice(0, ghosts.length)
+  const rest = spare.filter(k => !pets.includes(k)).slice(0, PLACES.length - help.length - pets.length)
   Object.assign(s, {
-    board: g.shuffle([...helps, ...others.slice(0, SPOTS.length - helps.length)]),
-    at: [.5, .5], pull: {}, pick: {}, from: {}, on: null, beats: 0, alone: {}, trail: [], whose: [], claim: null, done: false, ears: [], cameBack: false,
-    solo: job(s).ghosts.length < 2, taut: false, creaks: 0, lead: 0, before: null,
-    samples: 0, shown: null,
+    board: g.shuffle([...help, ...pets, ...rest]), pets: Object.fromEntries(ghosts.map((id, i) => [id, pets[i]])),
+    at: [.5, .5], pull: {}, pick: {}, from: {}, on: null, beats: 0, alone: {}, trail: [], solo: ghosts.length < 2, taut: false, samples: 0, shown: null,
+    buzz: null, spent: [], tries: [], said: null, ears: [], done: false, before: null, noise: [0, 'creak'],
   })
 }
 
 // Where a ghost is shown: on the picture once it has picked one, or its finger.
 const place = (s, id) => s.pick[id] == null ? s.pull[id] : PLACES[s.pick[id]]
 
-// A finger picks a picture by resting on it, which the phone reports, and lets
-// go of it by leaving. The spoon lands when every ghost has picked the same one.
+// A finger picks a picture by resting on it or lifting off it, which the phone
+// reports, and lets go of it by leaving. The spoon lands when every ghost has
+// picked the same one.
 function drag(s, g, pid, value) {
   const x = value?.x, y = value?.y
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Nope('Put a finger on the table.')
   const cut = v => Math.round(Math.max(0, Math.min(1, v)) * 1000) / 1000
-  const {ghosts, twin} = job(s), here = [cut(x), cut(y)], over = near(here), before = s.pick[pid] ?? null, first = !s.pull[pid]
+  const {ghosts} = job(s), here = [cut(x), cut(y)], under = near(here), before = s.pick[pid] ?? null, first = !s.pull[pid]
   s.pull[pid] = here
-  if (value.rest === true) s.pick[pid] = over
-  else if (over !== before) s.pick[pid] = null
-  if (twin) return wrestle(s, pid, value.rest === true && over)
+  if (value.rest === true) s.pick[pid] = under
+  else if (under !== before) s.pick[pid] = null
 
   // A partner who has left must not strike the other dumb. Their phone may say
   // so; if not, their silence does, sooner when they never touched the table.
-  if (value.rest === true && over !== before) for (const id of ghosts) if (id !== pid) s.alone[id] = (s.alone[id] || 0) + 1
+  if (value.rest === true && under !== before) for (const id of ghosts) if (id !== pid) s.alone[id] = (s.alone[id] || 0) + 1
   s.alone[pid] = 0
   const present = id => id === pid || (g.players.find(p => p.id === id)?.online && (s.alone[id] || 0) < (s.pull[id] ? 9 : 6))
   const need = ghosts.filter(present), pulls = need.filter(id => s.pull[id])
   for (const id of ghosts) if (!need.includes(id)) { delete s.pull[id]; delete s.pick[id] }
   const picks = need.map(id => s.pick[id] ?? null)
   const on = picks.every(p => p === picks[0]) ? picks[0] : null
-  if (on !== null && on !== s.on) land(s, on)
+  if (on !== null && on !== s.on) {
+    s.beats++
+    noise(s, 'knock')
+    // A new picture burns the candle down and gives everybody their go back.
+    if (!s.trail.includes(on)) { s.trail = [...s.trail, on]; s.spent = []; s.said = null }
+  }
   s.solo = need.length < 2
   const taut = picks.length > 1 && picks[0] !== null && picks[1] !== null && on === null
-  if (taut && (!s.taut || before !== s.pick[pid])) s.creaks++
+  if (taut && (!s.taut || before !== s.pick[pid])) noise(s, 'creak')
   s.taut = taut
   const news = first || on !== s.on || before !== s.pick[pid]
   s.on = on
@@ -108,35 +116,25 @@ function drag(s, g, pid, value) {
   if (s.samples++ % 4 === 0 || news || value.rest === true) s.shown = {at: s.at, pull: Object.fromEntries(pulls.map(id => [id, place(s, id)])), on, beats: s.beats}
 }
 
-function land(s, on, by = null) {
-  s.beats++
-  if (s.trail.at(-1) === on) return
-  s.trail = [...s.trail, on].slice(-7)
-  s.whose = [...s.whose, by].slice(-7)
+// Out until the next picture. After the last one, out for good.
+function spend(s, g, id) {
+  s.spent = [...s.spent, id]
+  if (over(s) && living(s, g).every(p => s.spent.includes(p))) s.done = true
 }
 
-// Two words, one spoon: every tap on a picture is a pull, and being five pulls
-// ahead lands it. Then it springs back the other way, so the slower thumb gets
-// its turn, and the picture it lies on is no use to anyone twice.
-function wrestle(s, pid, over) {
-  if (over === false || over === null || over === s.on || over === s.trail.at(-1)) return
-  const side = job(s).ghosts.indexOf(pid) ? 1 : -1
-  s.on = null
-  s.lead += side
-  s.creaks++
-  if (s.lead * side >= GRIP) { s.on = over; s.lead = -side * SPRING; land(s, over, pid) }
-  // Each phone sees the spoon near its own picture or being dragged off it.
-  const ahead = job(s).ghosts[s.lead > 0 ? 1 : 0], goal = PLACES[s.pick[ahead]] || [.5, .5], share = Math.abs(s.lead) / GRIP
-  s.at = s.on !== null ? PLACES[s.on] : [0, 1].map(k => .5 + (goal[k] - .5) * share)
-  s.shown = {at: s.at, pull: {}, on: s.on, beats: s.beats}
+// Either ghost may answer a shout, and the first answer stands.
+function answer(s, g, how) {
+  const id = s.buzz
+  s.buzz = null
+  if (how === 'yes') { s.ears = [id]; s.done = true; return }
+  s.said = {id, how}
+  s.tries = [...s.tries, {id, at: s.trail.length - 1}]
+  s.misses[id]++
+  noise(s, how === 'no' ? 'honk' : 'glint')
+  s.from = {...s.pull}
+  spend(s, g, id)
 }
-
-// One ghost asks to give up and the other agrees. A ghost alone needs nobody.
-function giveUp(s, pid) {
-  if (s.claim) { if (s.claim.by !== pid) s.done = true; return }
-  s.claim = {by: pid, what: 'pass'}
-  if (job(s).ghosts.length === 1) s.done = true
-}
+const verdict = (s, g, pid, name) => { only(s, pid); if (s.buzz && ['yes', 'nearly', 'no'].includes(name)) answer(s, g, name) }
 
 // Whoever the ghost named, as a list: one of them, or all of them at once.
 const named = (s, g, value) => {
@@ -145,33 +143,17 @@ const named = (s, g, value) => {
   return value === 'all' ? alive : [value]
 }
 
-// Wax is counted out of 100 for a game of any length. A game with every word
-// found ends on a stump of 40; two in three found ends about when it goes out.
-const burn = (s, n) => { s.was = s.wax; s.wax = Math.max(0, Math.round(s.wax - n * 10 / s.jobs.length)) }
-
-// What a word is worth to one of the living. It grows while others get there
-// first and starts again once they have said one.
-const worth = (s, id) => PRIZE + LATE * s.waits[id]
-
 function free(s, g) {
-  const {ghosts, twin} = job(s), {ears} = s, many = ears.length > 1
-  const {points, heard, waits, wax, was, freed} = s
-  s.before = structuredClone({points, heard, waits, wax, was, freed})
+  const {ghosts} = job(s), {ears, points, heard, sneaks, freed} = s, pot = worth(s)
+  s.before = structuredClone({points, heard, sneaks, freed})
   s.gains = [
-    ...ears.map(id => ({id, n: worth(s, id) / (many ? 2 : 1), why: many ? 'shared it' : s.waits[id] ? 'at last' : 'said it first'})),
-    ...(twin ? [{id: s.claim.by, n: PRIZE * 2, why: 'own word got out'}] : ghosts.map(id => ({id, n: PRIZE, why: 'was a ghost'}))),
+    ...ears.map(id => ({id, n: Math.round(pot / ears.length)})),
+    ...ghosts.map(id => ({id, n: pot / 2 + (sneaked(s, id) ? SNEAK : 0)})),
   ]
-  for (const id of living(s, g)) s.waits[id] = ears.includes(id) ? 0 : s.waits[id] + 1
-  if (!many) s.heard[ears[0]] = (s.heard[ears[0]] || 0) + 1
+  if (ears.length === 1) s.heard[ears[0]]++
+  for (const id of ghosts) if (sneaked(s, id)) s.sneaks[id]++
   for (const {id, n} of s.gains) s.points[id] += n
   s.freed++
-  // Found in the dark, a word lights the candle again.
-  if (dark(s)) burn(s, -12); else burn(s, 6)
-}
-
-function lose(s) {
-  if (dark(s) && s.freed) { s.freed--; s.cameBack = true }
-  burn(s, s.claim?.what === 'pass' ? 14 : 20)
 }
 
 const onward = (s, g) => {
@@ -179,6 +161,7 @@ const onward = (s, g) => {
   deal(s, g)
   return 'call'
 }
+const only = (s, pid) => { if (!job(s).ghosts.includes(pid)) throw new Nope('You are alive. Shout instead.') }
 
 // ---- Pictures
 
@@ -201,99 +184,90 @@ const maud = (look = [-.4, .5], mood = 'stern') => html`<div class="maud"><svg v
 
 const candle = (from, to, secs, cls = '') => html`<div class="candle ${to <= 0 && (from <= 0 || !secs) ? 'out' : ''} ${cls}" style="--from:${from / 100};--to:${to / 100};--secs:${secs || 1.4}s"><i class="glow"></i><i class="moth a">${raw(MOTH)}</i><i class="moth b">${raw(MOTH)}</i><i class="flame"></i><i class="wax"></i><i class="stick"></i></div>`
 
-const HATS = ['<path d="M34 22H66L63 2H37ZM24 22H76V28H24Z"/>', '<path d="M22 34C22 8 78 8 78 34C66 24 34 24 22 34Z"/><path d="M62 10L74 2 72 16Z"/>', '<path d="M26 26C34 4 62 0 90 22C76 20 72 20 72 28Z"/><circle cx="91" cy="24" r="5"/>', '<path d="M30 60Q40 52 50 60Q60 52 70 60Q62 70 50 64Q38 70 30 60Z"/>']
-const spirit = i => html`<svg class="spirit" viewBox="0 0 100 120" aria-hidden="true"><path class="sheet" d="M18 112V52C18 28 32 14 50 14S82 28 82 52V112L71 100 60 112 50 100 40 112 29 100Z"/><circle cx="39" cy="46" r="5"/><circle cx="61" cy="46" r="5"/><ellipse cx="50" cy="${i % 4 === 3 ? 74 : 62}" rx="4" ry="5"/><g class="hat">${raw(HATS[i % 4])}</g></svg>`
-
 const spook = (g, id, size = 90) => html`<figure class="spook" data-key="${id}" style="--c:${g.color(id)}"><svg viewBox="0 0 100 60" aria-hidden="true"><path d="M8 0H92C92 26 84 34 88 58C76 40 68 40 62 56C56 38 46 38 40 56C34 40 26 40 14 58C18 34 8 26 8 0Z"/></svg>${face(g.color(id), 'calm', size)}<figcaption>${g.name(id)}</figcaption></figure>`
 
-// Every point has a name, a reason and a running total beside it.
-const gained = (s, g) => html`<ul class="gains ${s.gains.length > 4 ? 'many' : ''}">${s.gains.map(({id, n, why}) => html`<li>${face(g.color(id), 'done', 60)}<b>${g.name(id)}</b><span>${why}</span><em>+${n}</em><small>${s.points[id]} in all</small></li>`)}</ul>`
-const standing = (s, g) => html`<ul class="standing">${[...g.ids].sort((a, b) => s.points[b] - s.points[a]).map(id => html`<li>${face(g.color(id), 'calm', 40)}<b>${g.name(id)}</b><em>${s.points[id]}</em></li>`)}</ul>`
-
-// The living, by name, for a ghost to press. The order never changes, so a
-// thumb can learn it.
-const shouters = (s, g, label) => {
-  const alive = living(s, g), one = alive.length === 1
-  return {kind: 'choose', name: 'who', label: one ? undefined : label, options: [
-    ...alive.map(id => ({id, label: one ? `${g.name(id)} said it` : g.name(id), color: g.color(id)})),
-    ...(one ? [] : [{id: 'all', label: alive.length === 2 ? 'Both at once' : 'All at once'}]),
-  ]}
+// The living, by name, for a ghost to press when one phone goes round.
+const shouters = (s, g) => {
+  const alive = living(s, g)
+  return {kind: 'choose', name: 'who', label: 'Who said it?', options: [...alive.map(id => ({id, label: g.name(id), color: g.color(id)})), {id: 'all', label: alive.length === 2 ? 'Both at once' : 'All at once'}]}
 }
 
 // The parlour itself: candle on the left, Aunt Maud on the right, and whatever
 // is happening in between.
 const parlour = (middle, {light, side = '', look, mood, cls = ''} = {}) => html`<div class="room ${cls}">${light}<div class="middle">${middle}</div><aside class="wall">${maud(look, mood)}${side}</aside></div>`
-const still = s => candle(s.wax, s.wax)
 
-const WINDOW = '<path class="night" d="M10 10H130V150H10Z"/><circle class="moon" cx="100" cy="42" r="17"/><path class="frame" d="M4 4H136V156H4ZM12 12V74H66V12ZM74 12V74H128V12ZM12 82V148H128V82Z"/><path class="frame" d="M0 154H140V166H0Z"/>'
-const CHAIR = '<path class="wing" d="M14 160V84C6 82 2 70 8 62C14 56 24 58 26 66V30C26 8 114 8 114 30V66C116 58 126 56 132 62C138 70 134 82 126 84V160H112V150H28V160Z"/><path class="seat" d="M32 98H108V128H32Z"/>'
+// The candle is the price: it burns down with every picture.
+const price = (s, cls) => html`${candle(worth(s) / 3, worth(s) / 3, 0, cls)}<p class="worth">Worth<b>${worth(s)}</b></p>`
 
-// With two words on the table, the one that counts is that of the ghost who
-// heard it.
-const wordOf = (s, pid) => job(s).twin && pid === job(s).ghosts[1] ? job(s).twin.word : job(s).word
-const word = s => wordOf(s, s.claim?.by)
-const size = s => job(s).twin ? 'two different words' : ['', 'one word', 'two words', 'three words', 'four words', 'five words'][word(s).split(/[ -]/).length]
+const word = s => job(s).word
 const names = (g, ids) => list(ids.map(g.name))
+
 // Adrift it lies along the row; once it lands it lies beside its picture, in the gap between two rows.
-// A word is wider than a picture, so the other ghost's mark sits above it.
-const onWord = at => { const i = near(at); return i !== null && i < FIXED.length }
 const lie = (x, y) => (x > .5 ? 1 : -1) * (y > .8 ? 116 : 64)
 const hung = ([x, y], on) => html`<i class="spoon ${on ? 'landed' : 'adrift'}" style="left:${x * 100}%;top:${y * 100}%;rotate:${on ? lie(x, y) : 90 + Math.round((x - .5) * 30)}deg">${SPOON}</i>`
 
 // Two ghosts hold the spoon over the bare middle of the table. Nothing here may
 // say which picture either of them wants: only who pulls, and whether they agree.
 function tug(s, g) {
-  const {ghosts, twin} = job(s), pulling = ghosts.filter(id => s.pull[id]), landed = s.on !== null
-  const taut = twin ? s.lead !== 0 && !landed : s.taut
-  const side = twin ? s.lead / GRIP : pulling.length === 1 ? (pulling[0] === ghosts[0] ? -.5 : .5) : landed || !s.at ? 0 : Math.round((s.at[0] - .5) * 2) * .6
-  const mood = i => landed ? (twin && s.whose.at(-1) !== ghosts[i] ? 'sad' : 'win') : !taut ? 'calm' : twin && (i ? 1 : -1) * s.lead > 0 ? 'done' : 'wow'
-  const [x, y] = landed ? s.at : [.5 + side * .05, .5]
-  return html`${ghosts.map((id, i) => html`<i class="tugger ${i ? 'right' : ''} ${taut ? 'taut' : ''}" data-key="${id}" style="--side:${landed ? 0 : side}">${face(g.color(id), mood(i), 80)}</i>`)}
+  const {ghosts} = job(s), pulling = ghosts.filter(id => s.pull[id]), landed = s.on !== null, {taut} = s
+  const side = landed || !pulling.length ? 0 : pulling.length === 1 ? (pulling[0] === ghosts[0] ? -.6 : .6) : Math.round((s.at[0] - .5) * 2) * .6
+  const [x, y] = landed ? s.at : [.5 + side * .08, .5]
+  return html`${ghosts.map((id, i) => html`<i class="tugger ${i ? 'right' : ''} ${taut ? 'taut' : ''}" data-key="${id}" style="--side:${side}">${face(g.color(id), landed ? 'win' : taut ? 'wow' : 'calm', 80)}<b>${g.name(id)}</b></i>`)}
     <i class="spoon ${landed ? 'landed' : 'tugged'} ${taut ? 'taut' : ''}" style="left:${x * 100}%;top:${y * 100}%;rotate:${landed ? lie(x, y) : 90}deg">${SPOON}</i>`
 }
 
-function table(s, g) {
-  const {twin} = job(s), lit = s.on ?? (twin ? s.trail.at(-1) : null)
-  return html`<div class="board">
-    ${FIXED.map(([label, px, py], i) => html`<b class="m ${lit === i ? 'lit' : ''}" style="left:${px * 100}%;top:${py * 100}%">${label}</b>`)}
-    ${s.board.map((id, i) => html`<i class="m ${lit === i + FIXED.length ? 'lit' : ''}" style="left:${SPOTS[i][0] * 100}%;top:${SPOTS[i][1] * 100}%">${svg[id]}</i>`)}
+const table = (s, g) => html`<div class="board">
+    ${s.board.map((id, i) => html`<i class="m ${s.on === i ? 'lit' : ''}" style="left:${PLACES[i][0] * 100}%;top:${PLACES[i][1] * 100}%">${svg[id]}</i>`)}
     ${s.solo ? hung(s.at, s.on !== null) : tug(s, g)}
   </div>
-  <ol class="trail">${s.trail.map((n, i) => html`<li class="${i === s.trail.length - 1 ? 'last' : ''} ${s.whose[i] ? 'won' : ''}" style="--c:${s.whose[i] ? g.color(s.whose[i]) : 'none'}">${n < FIXED.length ? html`<b>${FIXED[n][0]}</b>` : svg[s.board[n - FIXED.length]]}</li>`)}</ol>`
-}
+  <ol class="trail">${Array.from({length: MOST}, (_, i) => i < s.trail.length ? html`<li class="${i === s.trail.length - 1 ? 'last' : ''}">${svg[s.board[s.trail[i]]]}</li>` : html`<li class="empty"></li>`)}</ol>`
 
 // Two pictures, two ghosts tugging, and what happens when they agree.
 const lesson = (g, [a, b]) => html`<div class="lesson" aria-hidden="true"><i class="m one">${svg.moon}</i><i class="m two">${svg.bed}</i><i class="tugger taut">${face(g.color(a), 'wow', 60)}</i><i class="tugger right taut">${face(g.color(b), 'wow', 60)}</i><i class="spoon tugged">${SPOON}</i></div>`
 
-const newcomer = (s, pid) => !s.jobs.slice(0, s.i).some(j => j.ghosts.includes(pid))
-
-// What moves on a ghost's phone: the spoon, and the other ghost, with a ring
-// round the picture it has picked.
+// What moves on a ghost's phone: the spoon, its own silly picture, and the
+// other ghost, with a ring round the picture it has picked.
 function live(s, g, pid) {
   const {at, pull, on, beats} = s.shown || {at: s.at, pull: {}, on: null, beats: 0}
   const others = job(s).ghosts.filter(id => id !== pid && pull[id])
   const spot = ([x, y]) => ({x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100})
   return {
     dots: [
+      ...(g.passing ? [] : [{...spot(PLACES[spotOf(s, s.pets[pid])]), kind: sneaked(s, pid) ? 'pet got' : 'pet'}]),
       {...spot(at), kind: on === null ? 'tip' : `tip landed ${at[0] > .5 ? '' : 'left'}`},
-      // The first time, an idle board shows what a finger does on it.
-      ...(!s.pull[pid] && !job(s).twin && newcomer(s, pid) ? [{x: .5, y: .5, kind: 'show', label: 'hold'}] : []),
       ...others.filter(id => PLACES.some(([x, y]) => x === pull[id][0] && y === pull[id][1])).map(id => ({...spot(pull[id]), kind: 'ring', color: g.color(id)})),
-      ...others.map(id => ({...spot(pull[id]), kind: onWord(pull[id]) ? pull[id][1] < .3 ? 'other under' : 'other over' : 'other', label: [...g.name(id)][0], color: g.color(id)})),
+      ...others.map(id => ({...spot(pull[id]), kind: 'other', label: [...g.name(id)][0], color: g.color(id)})),
     ],
     lit: on, beat: beats,
   }
 }
 
-// The table, the room round it and one line underneath.
-function seance(s, g, light, banner) {
+// One line under the table: the last answer, or what there is to know.
+const news = (s, g) => {
+  if (s.said) return `${s.said.how === 'no' ? 'Not that' : 'Nearly'}, ${g.name(s.said.id)}. ${over(s) ? 'That was your last go.' : 'Wait for the next picture.'}`
+  if (over(s)) return 'That was the last picture. One go each.'
+  if (!s.trail.length) return 'Wait for the spoon to land.'
+  return s.trail.length > 2 ? KINDS[job(s).level] : g.passing ? 'Shout it.' : 'Know it? Tap your phone, then shout.'
+}
+
+// The table, the room round it, and whoever is shouting in front of it all.
+function seance(s, g) {
   // Aunt Maud must not look at a picture before the spoon lies on it.
   const [x, y] = s.solo || s.on !== null ? s.at : [.5, .5]
-  return html`${banner ? html`<p class="claim">${banner}</p>` : html`<p class="plaque">${KINDS[job(s).level]}, ${size(s)}.${job(s).twin ? ' Shout either.' : ''}</p>`}${parlour(table(s, g), {
-    light, look: [x * .9 - 1, y * 1.6 - .5], cls: 'haunting', mood: s.taut ? 'cross' : 'stern',
-    side: html`<div class="spooks">${job(s).ghosts.map(id => spook(g, id, 50))}</div>`,
-  })}`
+  return html`<p class="plaque">${news(s, g)}</p>${parlour(table(s, g), {
+    light: price(s), look: [x * .9 - 1, y * 1.6 - .5], cls: 'haunting', mood: s.taut ? 'cross' : 'stern',
+    side: html`<ul class="goes">${living(s, g).map(id => html`<li class="${s.spent.includes(id) ? 'spent' : ''}" data-key="${id}">${face(g.color(id), s.spent.includes(id) ? 'sad' : 'calm', 50)}<b>${g.name(id)}</b></li>`)}</ul>`,
+  })}${s.buzz ? html`<div class="shout">${face(g.color(s.buzz), 'wow', 200)}<h2>${g.name(s.buzz)} says</h2></div>` : ''}`
 }
+
+// The way there, big: every picture in turn, whose silly idea it was, and who
+// shouted what nobody will let them forget.
+const replay = (s, g) => html`<ol class="replay">${s.trail.map((n, i) => {
+  const owner = job(s).ghosts.find(id => s.pets[id] === s.board[n])
+  return html`<li style="--i:${i}" class="${owner ? 'daft' : ''}"><i>${svg[s.board[n]]}</i>${owner ? html`<span>${face(g.color(owner), 'win', 40)}${g.name(owner)}’s silly one</span>` : ''}${s.tries.filter(t => t.at === i).map(t => html`<small>${face(g.color(t.id), 'sad', 40)}${g.name(t.id)} tried</small>`)}</li>`
+})}</ol>`
+const ending = (s, g, found) => html`<div class="ending ${found ? '' : 'missed'}"><p class="say">${found ? `${names(g, s.ears)} got it` : 'Nobody got it. It was'}</p><h2 class="word" style="--n:${word(s).length}">${word(s)}</h2>${replay(s, g)}
+  <ul class="gains">${found ? s.gains.map(({id, n}) => html`<li>${face(g.color(id), 'done', 50)}<b>${g.name(id)}</b><em>+${n}</em></li>`) : ''}</ul></div>`
 
 function house(s) {
   const n = s.jobs.length, cols = Math.ceil(n / 2), gap = 200 / cols
@@ -304,18 +278,25 @@ function house(s) {
     ${Array.from({length: s.freed}, (_, i) => html`<g transform="translate(${(196 - i * 15.5).toFixed(1)} ${8 + (i * 7) % 17})"><path class="flying" style="--i:${i}" d="M-5 14V4C-5 -4 5 -4 5 4V14L2 11 0 14 -2 11Z"/></g>`)}</svg>`
 }
 
-const verdict = s => {
-  const left = s.jobs.length - s.freed
-  if (!left) return 'Aunt Maud has the house to herself at last.'
-  if (!s.freed) return 'They are all staying. They would like supper at seven.'
-  return left === 1 ? 'One stayed behind, in the good chair.' : `${left} stayed behind, and there is only one good chair.`
+// Whoever did something most, if anybody did it at all.
+const most = (g, tally) => {
+  const top = Math.max(...Object.values(tally)), who = g.ids.filter(id => tally[id] === top)
+  return top && who.length < 3 ? [names(g, who), top, who.length > 1 ? ' each' : ''] : null
 }
-const last = s => s.i + 1 >= s.jobs.length
-const only = (s, pid) => { if (!job(s).ghosts.includes(pid)) throw new Nope('You are alive. Shout instead.') }
+const honours = (s, g) => {
+  const sly = most(g, s.sneaks), wild = most(g, s.misses)
+  return [sly && `Slyest ghost: ${sly[0]}, ${count(sly[1], 'silly picture')}${sly[2]}.`, wild && `Most wrong: ${wild[0]}, ${count(wild[1], 'bad shout')}${wild[2]}.`].filter(Boolean)
+}
+
+const question = (s, g, pid) => ({
+  title: word(s).toUpperCase(), say: `Did ${g.name(s.buzz)} say it?`, hint: 'Close enough counts. You decide.',
+  controls: [{kind: 'button', name: 'yes', label: 'Yes'}, {kind: 'button', name: 'nearly', label: 'Nearly'}, {kind: 'button', name: 'no', label: 'No'}],
+})
+const shouting = (s, g, pid) => s.buzz === pid ? {say: 'Shout it now'} : {say: `${g.name(s.buzz)} is shouting`}
 
 export default {
   id: 'knock', name: 'Knock Once', tagline: 'Two silent ghosts share one teaspoon',
-  min: 3, max: 8, minutes: 8,
+  min: 3, max: 8, minutes: 10,
   music: {bpm: 58, voices: [
     {type: 'sine', gain: .3, len: 14, attack: .4, notes: '33 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 32 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .'},
     {type: 'triangle', gain: .16, len: 5, cut: 1500, notes: '. . . . 69 . 72 . . . . . . . . . . . . . . . . . 76 . . . . . . . . . . . 68 . 71 . . . . . . . . . . . . . 65 . 64 . . . . . . . . . . . . .'},
@@ -324,19 +305,13 @@ export default {
   decks: {things, moments, feelings},
 
   setup(g) {
-    const turns = shifts(g), n = turns.length
-    const levels = turns.map((_, i) => Math.floor(i * 3 / n))
-    const twist = turns.findLastIndex((ghosts, i) => levels[i] === 1 && ghosts.length > 1)
-    const cards = DECKS.map((d, l) => g.deal(d, levels.filter(x => x === l).length + (l === 1 && twist >= 0 ? 1 : 0)))
+    const turns = shifts(g), zero = () => Object.fromEntries(g.ids.map(id => [id, 0]))
+    // The first is a thing, and after that nobody can tell what is coming.
+    const levels = [0, ...g.shuffle(turns.slice(1).map((_, i) => (i + 1) % 3))]
+    const cards = DECKS.map((d, l) => g.deal(d, levels.filter(x => x === l).length))
     const s = {
-      step: 'intro', i: -1, wax: 100, was: 100, freed: 0, gains: [], heard: {}, waits: Object.fromEntries(g.ids.map(id => [id, 0])),
-      points: Object.fromEntries(g.ids.map(id => [id, 0])),
-      jobs: turns.map((ghosts, i) => {
-        const level = levels[i], card = () => { const {word, help, bar} = cards[level].pop(); return {word, help, bar} }
-        if (i !== twist) return {...card(), ghosts, level, twin: null}
-        const [a, b] = [card(), card()], bar = [...new Set([...a.bar, ...b.bar])], ok = ({help}) => help.filter(id => !bar.includes(id)).slice(0, 6)
-        return {word: a.word, help: [...new Set([...ok(a), ...ok(b)])], bar, ghosts, level, twin: {word: b.word}}
-      }),
+      step: 'intro', i: -1, freed: 0, gains: [], heard: zero(), sneaks: zero(), misses: zero(), points: zero(),
+      jobs: turns.map((ghosts, i) => { const {word, help, bar} = cards[levels[i]].pop(); return {word, help, bar, ghosts, level: levels[i]} }),
     }
     deal(s, g)
     return s
@@ -344,31 +319,28 @@ export default {
 
   steps: {
     intro: {
-      secs: 8, next: s => job(s).ghosts.length > 1 ? 'lesson' : 'call', phone: () => ({}),
-      tv: s => ({sfx: 'ghost', body: parlour(html`<h2 class="huge">Every ghost has a secret word</h2><p class="say">Shout the word, and the ghost is free to leave. It cannot speak. It points at pictures with a teaspoon.</p>`, {light: still(s), cls: 'opening'})}),
+      secs: 7, next: s => job(s).ghosts.length > 1 ? 'lesson' : 'call', phone: () => ({}),
+      tv: s => ({sfx: 'ghost', body: parlour(html`<h2 class="huge">Guess the secret word</h2><p class="say">The ghosts know it. They cannot speak, only point at pictures with a teaspoon.</p>`, {light: price(s), cls: 'opening'})}),
     },
     lesson: {
-      secs: 7, next: () => 'call', phone: () => ({}),
-      tv: (s, g) => ({sfx: 'knock', body: parlour(html`${lesson(g, job(s).ghosts)}<h2>Two ghosts, one spoon</h2><p class="say">It lands only when they agree on a picture.</p>`, {light: still(s), look: [-.8, .8]})}),
+      secs: 8, next: () => 'call', phone: () => ({}),
+      tv: (s, g) => ({sfx: 'knock', body: parlour(html`${lesson(g, job(s).ghosts)}<h2>It lands when both agree</h2><p class="say">But each ghost also has a silly picture to sneak in.</p>`, {light: price(s), look: [-.8, .8]})}),
     },
 
     call: {
-      secs: s => job(s).twin ? 8 : 7, next: (s, g) => g.passing ? 'peek' : 'haunt',
+      secs: s => s.i ? 5 : 8, next: (s, g) => g.passing ? 'peek' : 'haunt',
       phone(s, g, pid) {
-        const {ghosts, twin, level} = job(s)
-        if (!ghosts.includes(pid)) return {title: 'You are alive', say: 'Get ready to shout', hint: `Say it first for ${worth(s, pid)} points.`}
-        if (twin) return {title: 'Your own word is', say: wordOf(s, pid).toUpperCase(), hint: `${g.name(partner(s, pid))} has a different word. Only one gets out.`}
-        return {title: 'You are a ghost. The word is', say: word(s).toUpperCase(), hint: level ? 'Not a sound. Close enough counts, and you decide.' : 'Not a sound. Next, touch pictures that lead them to it.'}
+        if (!job(s).ghosts.includes(pid)) return {title: 'You are alive', say: 'Tap, then shout', hint: 'One go for each picture that lands.'}
+        if (g.passing) return {}
+        return {title: 'You are a ghost. The word is', say: word(s).toUpperCase(), hint: `Not a sound. Lead them to it, and sneak in ${petOf(s, pid)} on the way.`}
       },
       tv(s, g) {
-        const {ghosts, twin, level} = job(s), who = names(g, ghosts), alive = living(s, g)
-        return {sfx: 'knock', look: dark(s) ? 'dark' : '', body: parlour(html`
+        const {ghosts} = job(s)
+        return {sfx: 'knock', body: parlour(html`
           <div class="spooks">${ghosts.map(id => spook(g, id))}</div>
-          ${twin ? html`<h2>${who} have a word each</h2><p class="say">They will fight for the spoon. Shout either word.</p>`
-            : html`<h2>${who} ${ghosts.length > 1 ? 'are the ghosts' : 'is the ghost'}</h2><p class="say">${KINDS[level]}, ${size(s)}.${level ? ` Close enough counts. The ${ghosts.length > 1 ? 'ghosts decide' : 'ghost decides'}.` : ''}</p>`}
-          <p class="kind">${alive.length > 1 ? 'Say it first for' : 'Only one of you left to guess'}</p>
-          <ul class="alive">${alive.map(id => html`<li>${face(g.color(id), 'calm', 60)}<b>${g.name(id)}</b><em>${worth(s, id)}</em></li>`)}</ul>`,
-          {light: still(s), look: [-1, .2], cls: 'calling'})}
+          <h2>${names(g, ghosts)} ${ghosts.length > 1 ? 'are the ghosts' : 'is the ghost'}</h2>
+          <p class="say">${g.passing ? 'Everyone else, shout.' : 'Everyone else, tap your phone and then shout.'}</p>
+          <p class="kind">${g.passing ? '' : 'One go for each picture. '}Fewer pictures, more points.</p>`, {light: price(s), look: [-1, .2]})}
       },
     },
 
@@ -377,62 +349,73 @@ export default {
       secs: 60, wait: s => s.done ? [] : job(s).ghosts,
       act(s, g, pid, {name}) { only(s, pid); if (name === 'ready') s.done = true },
       next: s => { s.done = false; return 'haunt' },
-      phone: s => ({title: 'You are the ghost. The word is', say: word(s).toUpperCase(), hint: 'Remember it. Everyone sees the next screen.', controls: [{kind: 'button', name: 'ready', label: 'Show everyone the table'}]}),
-      tv: (s, g) => ({body: parlour(html`<h2>${names(g, job(s).ghosts)} is reading</h2>`, {light: still(s)})}),
+      phone: (s, g, pid) => ({title: 'You are the ghost. The word is', say: word(s).toUpperCase(), hint: `Remember it. You get ${SNEAK} more if ${petOf(s, pid)} lands too.`, controls: [{kind: 'button', name: 'ready', label: 'Show everyone the table'}]}),
+      tv: (s, g) => ({body: parlour(html`<h2>${names(g, job(s).ghosts)} is reading</h2>`, {light: price(s)})}),
     },
 
     haunt: {
-      secs: s => s.jobs.length < 8 || job(s).twin ? 75 : 60, share: true,
-      wait: s => s.done ? [] : s.claim ? job(s).ghosts.filter(id => id !== s.claim.by) : job(s).ghosts,
+      secs: s => s.jobs.length < 7 ? 90 : 75, share: true,
+      wait: (s, g) => s.done ? [] : s.buzz ? job(s).ghosts : [...(over(s) && !g.passing ? [] : job(s).ghosts), ...g.ids.filter(id => canShout(s, g, id))],
       act(s, g, pid, {name, value}) {
-        only(s, pid)
-        if (name === 'spoon') { if (!s.claim) drag(s, g, pid, value) }
-        else if (name === 'who') { s.ears = named(s, g, value); s.claim = {by: pid, what: 'got'}; s.done = true }
-        else if (name === 'pass') giveUp(s, pid)
-        else if (name === 'yes') { if (s.claim && s.claim.by !== pid) s.done = true }
-        else if (name === 'no') { s.claim = null; s.from = {...s.pull} }
-      },
-      next(s, g) { s.done = false; if (s.claim?.what === 'got') { free(s, g); return 'freed' } lose(s); return 'lost' },
-      phone(s, g, pid) {
-        if (!job(s).ghosts.includes(pid)) return {title: 'You are alive', say: 'Shout it out loud', hint: `Say it first for ${worth(s, pid)} points.`}
-        const {level, ghosts, twin} = job(s), other = g.name(partner(s, pid))
-        const no = {kind: 'button', name: 'no', label: 'No, carry on', quiet: true}
-        if (s.claim) {
-          if (s.claim.by === pid) return {say: 'You want to give up', hint: `${other} has to agree.`, controls: [{...no, optional: true}]}
-          return {title: wordOf(s, pid).toUpperCase(), say: `${other} wants to give up`, controls: [{kind: 'button', name: 'yes', label: 'Yes, give up'}, no]}
+        if (name === 'buzz' || name === 'blank') {
+          if (job(s).ghosts.includes(pid)) throw new Nope('You are a ghost. Not a sound.')
+          if (s.buzz) throw new Nope(`${g.name(s.buzz)} was first.`)
+          if (!canShout(s, g, pid)) throw new Nope('Wait for the next picture.')
+          if (name === 'blank') { if (over(s)) spend(s, g, pid); return }
+          s.buzz = pid; s.said = null
+          return noise(s, 'bell')
         }
-        const [x, y] = s.from[pid] || [.5, .5]
+        only(s, pid)
+        if (name === 'spoon') { if (!s.buzz && !over(s)) drag(s, g, pid, value) }
+        else if (name === 'who' && g.passing) { s.ears = named(s, g, value); s.done = true }
+        else if (name === 'pass' && g.passing) s.done = true
+        else verdict(s, g, pid, name)
+      },
+      next(s, g) {
+        s.done = false
+        if (s.ears.length) { free(s, g); return 'freed' }
+        return s.buzz ? 'judge' : 'lost'
+      },
+      phone(s, g, pid) {
+        const ghost = job(s).ghosts.includes(pid)
+        if (s.buzz) return ghost ? question(s, g, pid) : shouting(s, g, pid)
+        if (!ghost) {
+          if (!s.trail.length) return {title: 'You are alive', say: 'Wait for a picture'}
+          if (s.spent.includes(pid)) return {title: 'You have had your go', say: over(s) ? 'Cross your fingers' : 'Wait for the next picture'}
+          return {title: `Worth ${worth(s)} now`, say: 'Know the word?', hint: over(s) ? 'That was the last picture. Last go.' : 'Tap, then shout it. One go for each picture.', controls: [
+            {kind: 'button', name: 'buzz', label: 'I know it'},
+            ...(over(s) ? [{kind: 'button', name: 'blank', label: 'No idea', quiet: true}] : []),
+          ]}
+        }
+        if (over(s) && !g.passing) return {title: word(s).toUpperCase(), say: 'No more pictures', hint: 'Now they have to shout it.'}
+        const [x, y] = s.from[pid] || [.5, .5], other = partner(s, pid)
         return {
-          title: g.passing ? undefined : 'Do not say it',
-          say: g.passing ? 'Point with the spoon' : wordOf(s, pid).toUpperCase(),
-          hint: g.passing ? 'Hold a finger on a picture. Everyone else, shout.'
-            : twin ? `Tap YOUR picture, fast. Pull the spoon off ${other}.`
-              : ghosts.length < 2 ? 'Touch a picture that helps.'
-                : newcomer(s, pid) ? `Touch a picture that helps. The spoon lands when ${other} picks it too.`
-                  : `Pick the same picture as ${other}.`,
+          title: g.passing ? undefined : `Land ${petOf(s, pid)} too, for ${SNEAK} more`,
+          say: g.passing ? 'Point with the spoon' : word(s).toUpperCase(),
+          hint: g.passing ? 'Touch a picture. Everyone else, shout.' : other ? `The spoon lands when you and ${g.name(other)} touch the same picture.` : 'Touch a picture that helps.',
           live: live(s, g, pid),
           controls: [
-            {kind: 'point', name: 'spoon', rest: 350, at: {x, y}, marks: [...FIXED.map(([icon, mx, my]) => ({x: mx, y: my, icon})), ...s.board.map((id, i) => ({x: SPOTS[i][0], y: SPOTS[i][1], icon: symbols[id][0]}))]},
-            shouters(s, g, level ? 'Who said it, or close enough?' : 'Who said it?'),
-            {kind: 'button', name: 'pass', label: 'Give up on this one', quiet: true, optional: true},
+            {kind: 'point', name: 'spoon', rest: 350, at: {x, y}, marks: s.board.map((id, i) => ({x: PLACES[i][0], y: PLACES[i][1], icon: symbols[id][0]}))},
+            ...(g.passing ? [shouters(s, g), {kind: 'button', name: 'pass', label: 'Give up on this one', quiet: true, optional: true}] : []),
           ],
         }
       },
-      tv(s, g) {
-        return {
-          bare: true, sfx: 'creak', look: dark(s) ? 'dark' : '',
-          ping: s.on !== null ? [`${s.i}/${s.beats}`, 'knock'] : s.creaks ? [`${s.i}/${s.beats}/${s.creaks}`, 'creak'] : null,
-          // The wax goes down as the clock does; one phone has no clock.
-          body: seance(s, g, g.passing ? still(s) : candle(s.wax, Math.max(0, s.wax - 200 / s.jobs.length), this.secs(s), 'burning'),
-            s.claim && `${g.name(s.claim.by)} wants to give up. ${g.name(partner(s, s.claim.by))}?`),
-        }
-      },
+      tv: (s, g) => ({bare: true, sfx: 'creak', look: over(s) ? 'dark' : '', ping: s.noise[0] ? [`${s.i}/${s.noise[0]}`, s.noise[1]] : null, body: seance(s, g)}),
     },
 
-    // The named one scores at once. For as long as this is up, either ghost can
-    // hand the word to somebody else, once: a thumb slips, or hears badly.
+    // Time ran out on somebody already shouting. They still get their answer.
+    judge: {
+      secs: 15, wait: s => s.buzz ? job(s).ghosts : [],
+      act: (s, g, pid, {name}) => verdict(s, g, pid, name),
+      next(s, g) { s.buzz = null; s.done = false; if (s.ears.length) { free(s, g); return 'freed' } return 'lost' },
+      phone: (s, g, pid) => !s.buzz ? {} : job(s).ghosts.includes(pid) ? question(s, g, pid) : shouting(s, g, pid),
+      tv: (s, g) => ({bare: true, body: seance(s, g)}),
+    },
+
+    // For as long as this is up, either ghost can hand the word to somebody
+    // else, once: two people shout, and the wrong one tapped.
     freed: {
-      secs: 6, next: onward,
+      secs: 9, next: onward,
       act(s, g, pid, {name, value}) {
         only(s, pid)
         if (name !== 'instead') return
@@ -443,35 +426,21 @@ export default {
         s.before = null
       },
       phone(s, g, pid) {
-        const wrong = living(s, g).filter(id => s.ears.length > 1 || !s.ears.includes(id))
-        if (!job(s).ghosts.includes(pid) || !s.before || !wrong.length) return {}
-        return {say: `${list(s.ears.map(g.name))} got it`, controls: [{kind: 'choose', name: 'instead', optional: true, label: 'Or was somebody else first?', options: wrong.map(id => ({id, label: g.name(id), color: g.color(id)}))}]}
+        const others = living(s, g).filter(id => s.ears.length > 1 || !s.ears.includes(id))
+        if (!job(s).ghosts.includes(pid) || !s.before || !others.length) return {}
+        return {say: `${names(g, s.ears)} got it`, controls: [{kind: 'choose', name: 'instead', optional: true, label: 'Or did somebody else say it first?', options: others.map(id => ({id, label: g.name(id), color: g.color(id)}))}]}
       },
-      tv: (s, g) => ({sfx: ['ghost', 'bell'], body: parlour(html`
-        <div class="pane-out"><svg viewBox="0 0 140 170" aria-hidden="true">${raw(WINDOW)}</svg>${spirit(s.i)}</div>
-        <div class="text"><h2 class="word" style="--n:${word(s).length}">${word(s)}</h2><p class="say">${last(s) ? 'Out of the window, just before sunrise.' : s.was <= 0 ? 'Free to leave, and the candle is lit again.' : 'Free to leave.'}</p>${gained(s, g)}</div>`, {light: candle(s.was, s.wax, 0, 'flare'), mood: 'pleased', cls: 'leaving'})}),
+      tv: (s, g) => ({sfx: ['ghost', 'bell'], body: ending(s, g, true)}),
     },
 
-    lost: {
-      secs: 6, next: onward, phone: () => ({}),
-      tv: (s, g) => ({sfx: s.cameBack ? ['creak', 'ghost'] : ['creak', 'aww'], look: dark(s) ? 'dark' : '', body: parlour(html`
-        <div class="settled"><svg viewBox="0 0 140 170" aria-hidden="true">${raw(CHAIR)}</svg>${s.cameBack ? spirit(s.i + 1) : ''}${spirit(s.i)}</div>
-        <div class="text"><p class="say">It was</p><h2 class="word" style="--n:${job(s).word.length}">${job(s).word}</h2>${job(s).twin ? html`<p class="say">or ${job(s).twin.word}</p>` : ''}
-        <p class="say">${s.cameBack ? 'No candle. One of the others came back.' : s.was > 0 && dark(s) && !last(s) ? 'The candle is out. Miss again and one comes back.' : last(s) ? 'This one is staying for breakfast.' : 'This one is staying.'}</p>${standing(s, g)}</div>`, {light: candle(s.was, s.wax, 0), mood: 'cross', cls: 'staying'})}),
-    },
+    lost: {secs: 9, next: onward, phone: () => ({}), tv: (s, g) => ({sfx: ['creak', 'aww'], body: ending(s, g, false)})},
 
     dawn: {
-      secs: 8, next: () => 'end', phone: () => ({}),
-      tv: s => ({sfx: ['bell', 'ghost'], look: 'outside', body: html`<div class="night-out">${house(s)}<h2>Morning. ${s.freed} of ${count(s.jobs.length, 'ghost')} got out</h2><p class="say">${verdict(s)}</p></div>`}),
+      secs: 7, next: () => 'end', phone: () => ({}),
+      tv: (s, g) => ({sfx: ['bell', 'ghost'], look: 'outside', body: html`<div class="night-out">${house(s)}<h2>Morning. ${s.freed} of ${count(s.jobs.length, 'ghost')} got out</h2>${honours(s, g).map(l => html`<p class="say">${l}</p>`)}</div>`}),
     },
   },
 
-  results(s, g) {
-    const top = Math.max(0, ...Object.values(s.heard)), ears = g.ids.filter(id => top && s.heard[id] === top)
-    return {
-      points: s.points,
-      // No title: the podium names the winner.
-      lines: [`${s.freed} of ${count(s.jobs.length, 'ghost')} got out. ${verdict(s)}`, ears.length && ears.length < 4 ? `Best ears: ${names(g, ears)}, ${count(top, 'word')}${ears.length > 1 ? ' each' : ''}.` : ''].filter(Boolean),
-    }
-  },
+  // The podium names the winner, if anybody got anything at all.
+  results: (s, g) => ({points: s.points, lines: honours(s, g), ...(s.freed ? {} : {title: 'Nobody got out', winners: []})}),
 }

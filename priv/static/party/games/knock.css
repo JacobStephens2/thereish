@@ -15,8 +15,7 @@
 .phone.g-knock .go,.phone.g-knock .opts button{font-family:var(--body);font-weight:400;font-size:23px}
 .phone.g-knock .ctls{gap:12px}.phone.g-knock .opts button{border-width:5px}
 .phone.g-knock .point{background:var(--baize);border:4px solid var(--brass);border-radius:14px;box-shadow:inset 0 0 40px #0008;container-type:size}
-.phone.g-knock .point span{font-family:KnockSymbols,"Noto Emoji",sans-serif;font-size:min(10cqw,15cqh);line-height:1;color:#dcca92}
-.phone.g-knock .point span:nth-child(-n+6){font:400 min(6.4cqw,10cqh)/1 var(--display);color:var(--sick);white-space:nowrap}
+.phone.g-knock .point span{font-family:KnockSymbols,"Noto Emoji",sans-serif;font-size:min(11.5cqw,16cqh);line-height:1;color:#dcca92}
 .phone.g-knock .point i{width:50px;height:50px;margin:-25px;border:4px solid var(--accent);box-shadow:0 0 18px var(--accent),inset 0 0 12px #f2bd5266}
 .phone.g-knock .point .lit{color:#fff6d2!important;scale:1.25;text-shadow:0 0 14px var(--accent)}
 .phone.g-knock .point u{text-decoration:none;translate:-50% -50%;transition:left .22s linear,top .22s linear}
@@ -28,10 +27,11 @@
 .phone.g-knock .point .other{margin:-14px 0 0 -18px;width:22px;height:22px;border-radius:50%;text-align:center;background:var(--c);color:#10130f;font-size:16px;line-height:22px}
 /* A ring round the picture the other ghost has picked. */
 .phone.g-knock .point .ring{width:min(17cqw,23cqh);aspect-ratio:1;border-radius:50%;border:4px solid var(--c);background:color-mix(in srgb,var(--c) 22%,#0000);animation:kn-ring 1s infinite alternate ease-in-out}@keyframes kn-ring{to{scale:1.12}}
-.phone.g-knock .point:has(.show) i{opacity:0}
-.phone.g-knock .point .show{width:52px;height:52px;border-radius:50%;border:4px solid var(--accent);background:#f2bd5244;color:#fff6d2;font-size:20px;line-height:118px;text-align:center;text-shadow:0 2px 4px #000;animation:kn-show 5s infinite ease-in-out}
-@keyframes kn-show{0%,8%{left:50%;top:50%;scale:1}22%{left:30%;top:30%;scale:1}28%,44%{left:30%;top:30%;scale:.72}50%{left:30%;top:30%;scale:1}68%{left:70%;top:70%;scale:1}74%,92%{left:70%;top:70%;scale:.72}100%{left:70%;top:70%;scale:1}}
-.phone.g-knock .point .over{margin:calc(-3.6cqw - 12px) 0 0}.phone.g-knock .point .under{margin:calc(3.6cqw + 12px) 0 0}
+.phone.g-knock .title,.phone.g-knock .hint{font-family:Fell,KnockSymbols,serif}
+/* The silly picture this ghost wants to land. */
+.phone.g-knock .point .pet{width:min(16cqw,22cqh);aspect-ratio:1;border-radius:30%;border:4px dashed var(--sick);animation:kn-ring 1.1s infinite alternate ease-in-out}.phone.g-knock .point .got{border-style:solid;opacity:.5;animation:none}
+.phone.g-knock .ctl-button:first-child .go:not(.quiet){min-height:76px;font-size:28px}
+
 
 /* The parlour */
 .tv.g-knock{background-size:calc(20*var(--u)) calc(30*var(--u))}
@@ -48,7 +48,7 @@
 
 /* The candle: one length of wax for the whole game */
 .g-knock .candle{position:absolute;left:calc(4*var(--u));bottom:calc(5*var(--u));width:calc(28*var(--u));height:calc(80*var(--u));display:flex;flex-direction:column;justify-content:end;align-items:center}
-.g-knock .wax{position:relative;width:calc(8*var(--u));height:calc(2.5*var(--u) + 44*var(--to)*var(--u));background:linear-gradient(90deg,#b99c5c,#fdf3d0 35%,#ecd79b 65%,#94783f);border-radius:calc(1.6*var(--u)) calc(1.6*var(--u)) 0 0;animation:wax var(--secs) ease-in-out both}
+.g-knock .wax{position:relative;width:calc(8*var(--u));height:calc(2.5*var(--u) + 44*var(--to)*var(--u));transition:height .6s;background:linear-gradient(90deg,#b99c5c,#fdf3d0 35%,#ecd79b 65%,#94783f);border-radius:calc(1.6*var(--u)) calc(1.6*var(--u)) 0 0;animation:wax var(--secs) ease-in-out both}
 .g-knock .burning .wax{animation-timing-function:linear}
 .tv.g-knock:has(.paused) .wax{animation-play-state:paused}
 @keyframes wax{from{height:calc(2.5*var(--u) + 44*var(--from)*var(--u))}}
@@ -90,17 +90,22 @@
 .g-knock .wall .spooks{gap:calc(2*var(--u))}
 .g-knock .wall .spook{font-size:calc(3.2*var(--u));width:calc(15*var(--u))}.g-knock .wall .spook .face{width:calc(11*var(--u));height:calc(11*var(--u));margin:auto}
 .g-knock .wall .spook>svg:first-child{left:calc(2*var(--u));top:calc(7*var(--u));width:calc(11*var(--u));height:calc(8*var(--u))}.g-knock .wall .spook figcaption{padding-top:calc(4*var(--u))}
-.g-knock .calling .middle{gap:calc(2*var(--u))}.g-knock .calling .spook .face{width:calc(17*var(--u));height:calc(17*var(--u));margin:auto}.g-knock .calling .spook>svg:first-child{left:50%;translate:-50%;top:calc(10*var(--u));width:calc(17*var(--u));height:calc(13*var(--u))}.g-knock .calling .spook figcaption{padding-top:calc(6*var(--u))}
-.tv.g-knock .calling h2{font-size:calc(10*var(--u))}.g-knock .calling .say{font-size:calc(4.6*var(--u))}.g-knock .calling .alive .face{width:calc(9*var(--u));height:calc(9*var(--u))}.g-knock .calling .alive{text-align:center}.g-knock .alive em{display:block;font:400 calc(6*var(--u))/1 var(--display);color:var(--accent)}
-.g-knock .alive{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(2*var(--u)) calc(4*var(--u))}.g-knock .alive b{display:block;font-weight:400;font-size:calc(4*var(--u))}.g-knock .alive .face{width:calc(13*var(--u));height:calc(13*var(--u))}
-.g-knock .gains{display:grid;gap:calc(1.4*var(--u)) calc(3*var(--u))}.g-knock .gains.many{grid-template-columns:auto auto}.g-knock .many li{font-size:calc(3.4*var(--u))}.g-knock .many .face{width:calc(6.6*var(--u));height:calc(6.6*var(--u))}
-.g-knock .gains li{display:grid;grid-template-columns:auto 1fr auto;column-gap:calc(1.4*var(--u));align-items:center;text-align:left;font-size:calc(3.8*var(--u));line-height:1.05}.g-knock .gains .face{grid-row:1/3;width:calc(8*var(--u));height:calc(8*var(--u))}.g-knock .gains b{font-weight:400;grid-area:1/2}
-.g-knock .gains span{grid-area:2/2;font-size:calc(3*var(--u));color:var(--sick);white-space:nowrap}.g-knock .gains em{grid-area:1/3;text-align:right;font:400 calc(5*var(--u))/1 var(--display);color:var(--accent)}.g-knock .gains small{grid-area:2/3;padding-left:calc(3*var(--u));text-align:right;font-size:calc(3*var(--u));white-space:nowrap}
-.g-knock .standing{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(1*var(--u)) calc(3*var(--u));font-size:calc(3.4*var(--u))}.g-knock .standing li{display:flex;align-items:center;gap:calc(1*var(--u))}.g-knock .standing b{font-weight:400}.g-knock .standing em{font:400 calc(4*var(--u))/1 var(--display);color:var(--accent)}.g-knock .standing .face{width:calc(5*var(--u));height:calc(5*var(--u))}
+
+.g-knock .goes{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(1.4*var(--u)) calc(2*var(--u));margin-bottom:calc(3*var(--u))}.g-knock .goes li{width:calc(14*var(--u));text-align:center;font-size:calc(3.2*var(--u));line-height:1.1;transition:opacity .2s}.g-knock .goes:has(li:nth-child(5)) li{width:calc(9*var(--u));font-size:calc(2.7*var(--u))}
+.g-knock .goes b{display:block;font-weight:400}.g-knock .goes .face{width:calc(10*var(--u));height:calc(10*var(--u))}.g-knock .goes:has(li:nth-child(5)) .face{width:calc(8*var(--u));height:calc(8*var(--u))}.g-knock .goes .spent{opacity:.38}.g-knock .spent .face{scale:.8;rotate:-10deg}
+.g-knock .worth{position:absolute;left:calc(4*var(--u));width:calc(28*var(--u));top:calc(10*var(--u));text-align:center;font-size:calc(3.4*var(--u));line-height:1;color:var(--sick)}.g-knock .worth b{display:block;font:400 calc(9*var(--u))/1 var(--display);color:var(--accent)}
+/* Somebody tapped: everything stops for what they are about to say. */
+.g-knock .shout{position:absolute;inset:0;z-index:9;display:grid;place-content:center;justify-items:center;background:#050a07b3;animation:slap .25s both}.g-knock .shout .face{width:calc(38*var(--u));height:calc(38*var(--u));animation:kn-heave .25s infinite alternate}.tv.g-knock .shout h2{font-size:calc(14*var(--u));color:var(--accent)}
+/* How they got there, big, one picture after another. */
+.g-knock .ending{position:absolute;inset:calc(9*var(--u)) calc(6*var(--u)) calc(4*var(--u));display:grid;align-content:center;justify-items:center;gap:calc(3*var(--u));text-align:center}.g-knock .ending>.say{font-size:calc(5*var(--u))}.tv.g-knock .ending .word{font-size:calc(min(19,150/(var(--n) + .1)*1.5)*var(--u))}.tv.g-knock .missed .word{color:var(--paper)}
+.g-knock .replay{display:flex;justify-content:center;align-items:flex-start;gap:calc(3*var(--u));min-height:calc(33*var(--u))}.g-knock .replay li{width:calc(24*var(--u));display:grid;justify-items:center;gap:calc(.8*var(--u));animation:slap .3s calc(var(--i)*.55s + .5s) both;font-size:calc(3.1*var(--u));line-height:1}
+.g-knock .replay i{display:block;width:calc(19*var(--u));height:calc(19*var(--u));padding:calc(1.5*var(--u));color:#dcca92;--cut:#0c1812}.g-knock .replay i svg{width:100%;height:100%;overflow:visible}.g-knock .replay .daft i{color:var(--sick);rotate:-8deg;outline:calc(.5*var(--u)) dashed;outline-offset:calc(-.4*var(--u));border-radius:30%}
+.g-knock .replay :is(span,small){display:flex;align-items:center;gap:calc(.8*var(--u));font-size:inherit;white-space:nowrap}.g-knock .replay span{color:var(--sick)}.g-knock .replay small{opacity:.85}.g-knock .replay .face{width:calc(4.4*var(--u));height:calc(4.4*var(--u))}
+.g-knock .gains{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(1*var(--u)) calc(5*var(--u))}.g-knock .gains li{display:flex;align-items:center;gap:calc(1.4*var(--u));font-size:calc(4.4*var(--u))}.g-knock .gains .face{width:calc(8*var(--u));height:calc(8*var(--u))}.g-knock .gains b{font-weight:400}.g-knock .gains em{font:400 calc(7*var(--u))/1 var(--display);color:var(--accent)}
 
 /* The teaspoon and the table */
 .g-knock .lesson{position:relative;margin-bottom:calc(3*var(--u));width:calc(92*var(--u));height:calc(32*var(--u))}.g-knock .lesson .m{top:58%;width:calc(15*var(--u));height:calc(15*var(--u));--cut:#0c1812}.g-knock .lesson .one{left:9%}.g-knock .lesson .two{left:91%;animation:kn-found 4s infinite}
-.g-knock .lesson .tugger{top:58%;--pull:14;--side:0}.g-knock .lesson .spoon{left:50%;top:58%;rotate:90deg;animation:kn-agree 4s infinite}.g-knock .lesson .spoon svg{animation:kn-strain 4s infinite}
+.g-knock .lesson .tugger{top:58%;--side:0}.g-knock .lesson .tugger.taut{--pull:15}.g-knock .lesson .spoon{left:50%;top:58%;rotate:90deg;animation:kn-agree 4s infinite}.g-knock .lesson .spoon svg{animation:kn-strain 4s infinite}
 @keyframes kn-agree{0%,48%{left:50%;rotate:90deg}8%,24%,40%{left:49%;rotate:86deg}16%,32%{left:51%;rotate:94deg}58%,100%{left:91%;rotate:64deg}}
 @keyframes kn-strain{0%,46%{transform:translateY(-50%) scaleY(1.35)}58%,100%{transform:translateY(calc(6.4*var(--u))) scaleY(1)}}
 @keyframes kn-found{0%,50%{color:#dcca92;scale:1}56%{color:#fff0b8;scale:1.3}64%,100%{color:#fff0b8;scale:1.12}}
@@ -108,12 +113,10 @@
 .g-knock .haunting .middle{inset:0;display:block}
 .g-knock .board{position:absolute;left:calc(36*var(--u));top:calc(11*var(--u));width:calc(104*var(--u));height:calc(77*var(--u));background:radial-gradient(ellipse at 20% 45%,#1d4a39,var(--baize) 55%,#0f271f);border:calc(1.3*var(--u)) solid #6b4316;outline:calc(.4*var(--u)) solid var(--brass);outline-offset:calc(-2.2*var(--u));border-radius:calc(3*var(--u));box-shadow:0 calc(1.6*var(--u)) calc(4*var(--u)) #000c,inset 0 0 calc(5*var(--u)) #0007}
 .g-knock .m{position:absolute;z-index:1;translate:-50% -50%;width:calc(11.4*var(--u));height:calc(11.4*var(--u));display:grid;place-items:center;border-radius:50%;color:#dcca92;transition:color .3s,scale .3s;--cut:#163a2d}
-.g-knock b.m{width:auto;height:auto;font:400 calc(6.6*var(--u))/1 var(--display);color:var(--sick);white-space:nowrap}
 .g-knock .m svg,.g-knock .trail svg{width:100%;height:100%;overflow:visible}
 .g-knock .f{fill:currentColor;fill-rule:evenodd}.g-knock .l,.g-knock .c{fill:none;stroke:currentColor;stroke-width:7;stroke-linecap:round;stroke-linejoin:round}.g-knock .c{stroke:var(--cut);stroke-width:4.5}
 /* The ring round a symbol fills in while the spoon rests there. */
 .g-knock .m::before{content:"";position:absolute;inset:calc(-2.2*var(--u));border-radius:50%;background:radial-gradient(closest-side,#f2bd5266,#f2bd5222 80%,#0000);border:calc(.5*var(--u)) solid var(--accent);opacity:0;scale:.6;transition:opacity .15s,scale .15s}
-.g-knock b.m::before{border-radius:9em;inset:calc(-1*var(--u)) calc(-1.8*var(--u))}
 .g-knock .lit{color:#fff0b8;scale:1.12}.g-knock .lit::before{opacity:1;scale:1;transition:opacity .8s,scale .8s cubic-bezier(.2,1.4,.4,1)}
 .g-knock .spoon{position:absolute;width:0;height:0;transition:left .12s linear,top .12s linear,rotate .3s,opacity .2s;z-index:3}
 .g-knock .spoon svg{position:absolute;width:calc(4.4*var(--u));left:calc(-2.2*var(--u));top:calc(6.4*var(--u));filter:drop-shadow(calc(.8*var(--u)) calc(1*var(--u)) calc(.6*var(--u)) #000a)}
@@ -123,43 +126,30 @@
 /* Two ghosts have hold of it over the bare middle of the table. */
 .g-knock .spoon:is(.tugged,.landed){transition:left .22s cubic-bezier(.5,0,.3,1.3),top .22s cubic-bezier(.5,0,.3,1.3),rotate .22s}
 .g-knock .tugged svg{top:0;transform:translateY(-50%)}
-.g-knock .tugged.taut{animation:kn-shake .16s infinite alternate linear}.g-knock .tugged.taut svg{transform:translateY(-50%) scaleY(1.26) scaleX(.86);transition:transform .15s}
+.g-knock .tugged.taut{animation:kn-shake .16s infinite alternate linear}.g-knock .tugged.taut svg{transform:translateY(-50%) scaleY(1.9) scaleX(.8);transition:transform .15s}
 @keyframes kn-shake{from{margin:calc(-.5*var(--u)) 0 0;transform:rotate(-4deg)}to{margin:calc(.5*var(--u)) 0 0;transform:rotate(4deg)}}
-.g-knock .tugger{position:absolute;z-index:4;top:50%;left:calc(50% + (var(--side)*4 - var(--pull,11))*var(--u));translate:-50% -50%;transition:left .18s}.g-knock .tugger.right{left:calc(50% + (var(--side)*4 + var(--pull,11))*var(--u))}
-.g-knock .tugger .face{display:block;width:calc(9*var(--u));height:calc(9*var(--u));rotate:0deg;transition:rotate .15s}
-.g-knock .tugger.taut{--pull:12.5}.g-knock .tugger.taut .face{rotate:-16deg;animation:kn-heave .22s infinite alternate}.g-knock .tugger.right.taut .face{rotate:16deg;animation-delay:-.11s}
+.g-knock .tugger{position:absolute;z-index:4;top:50%;left:calc(50% + (var(--side)*8 - var(--pull,13))*var(--u));translate:-50% -50%;transition:left .18s}.g-knock .tugger.right{left:calc(50% + (var(--side)*8 + var(--pull,13))*var(--u))}
+.g-knock .tugger b{position:absolute;left:50%;translate:-50%;top:100%;font-weight:400;font-size:calc(3*var(--u));line-height:1;color:var(--paper)}
+.g-knock .tugger .face{display:block;width:calc(11*var(--u));height:calc(11*var(--u));rotate:0deg;transition:rotate .15s}
+.g-knock .tugger.taut{--pull:21}.g-knock .tugger.taut .face{rotate:-16deg;animation:kn-heave .22s infinite alternate}.g-knock .tugger.right.taut .face{rotate:16deg;animation-delay:-.11s}
 @keyframes kn-heave{to{transform:translateY(calc(-.9*var(--u))) scale(1.06,.94)}}
-.g-knock .claim{position:absolute;left:calc(88*var(--u));bottom:calc(1.6*var(--u));translate:-50% 0;z-index:4;background:var(--paper);color:var(--ink);font:400 calc(6.4*var(--u))/1 var(--display);padding:calc(1.4*var(--u)) calc(5*var(--u));white-space:nowrap;box-shadow:0 calc(1*var(--u)) calc(5*var(--u)) #000b;animation:slap .3s both}@keyframes slap{from{scale:1.5;opacity:0}}
+@keyframes slap{from{scale:1.5;opacity:0}}
 .g-knock .trail{position:absolute;z-index:4;left:calc(36*var(--u));top:calc(1.6*var(--u));width:calc(104*var(--u));height:calc(9*var(--u));display:flex;justify-content:center;align-items:center;gap:calc(5*var(--u))}
 .g-knock .trail li{position:relative;height:calc(7.4*var(--u));min-width:calc(7.4*var(--u));color:#a8ad84;--cut:#0b1410;display:grid;place-items:center}.g-knock .trail b{font:400 calc(5.4*var(--u))/1 var(--display)}
 .g-knock .trail svg{width:calc(7.4*var(--u));height:calc(7.4*var(--u))}
-.g-knock .trail li+li::before{content:"";position:absolute;left:calc(-4*var(--u));top:50%;width:calc(3*var(--u));height:calc(.4*var(--u));background:var(--brass)}
-.g-knock .trail .won::after{content:"";position:absolute;inset:auto 0 calc(-1.1*var(--u));height:calc(.9*var(--u));border-radius:9em;background:var(--c)}
+
+.g-knock .trail .empty::after{content:"";width:calc(2*var(--u));height:calc(2*var(--u));border-radius:50%;background:#a8ad8455}
 .g-knock .trail .last{color:var(--accent);animation:slap .3s both}
 
-/* One goes, or one settles in */
-.g-knock .leaving .middle,.g-knock .staying .middle{grid-template-columns:calc(38*var(--u)) 1fr;align-items:center;gap:calc(4*var(--u))}
-.g-knock .leaving:has(.many) .middle{grid-template-columns:calc(22*var(--u)) 1fr}.g-knock .leaving:has(.many) .pane-out{zoom:.6}
-.g-knock .text{display:grid;gap:calc(2.4*var(--u));justify-items:center}
-.tv.g-knock .text .word{font-size:calc(min(17,64/(var(--n) + .1)*2.5)*var(--u))}
-.g-knock .pane-out,.g-knock .settled{position:relative;width:calc(38*var(--u))}.g-knock .pane-out>svg:first-child,.g-knock .settled>svg:first-child{width:100%;display:block}
-.g-knock .night{fill:#1d3b57}.g-knock .moon{fill:#f6efc4}.g-knock .frame{fill:#7b4d1a;fill-rule:evenodd;stroke:#d9a441;stroke-width:1}
-.g-knock .wing{fill:#5b2230}.g-knock .seat{fill:#7d3142}
-.g-knock .spirit{position:absolute;fill:#0c1812;overflow:visible}.g-knock .sheet{fill:#dcebb9}.g-knock .hat{fill:#1f3a5c;stroke:#0c1812;stroke-width:1.5}
-.g-knock .pane-out .spirit{width:calc(22*var(--u));left:calc(9*var(--u));top:calc(12*var(--u));animation:away 4.6s .5s both cubic-bezier(.5,0,.7,1)}
-@keyframes away{0%{transform:translateY(60%)}25%{transform:translateY(8%)}45%{transform:translateY(12%) rotate(-6deg)}100%{transform:translate(48%,-46%) scale(.16) rotate(12deg)}}
-.g-knock .settled .spirit{width:calc(23*var(--u));left:calc(7.5*var(--u));top:calc(8*var(--u));animation:sit 1.1s both cubic-bezier(.3,1.5,.5,1)}.g-knock .settled .spirit:not(:last-child){left:calc(-9*var(--u));top:calc(20*var(--u));width:calc(18*var(--u));animation-delay:.9s}@keyframes sit{from{transform:translateY(-70%);opacity:0}}
-
-/* The candle is out */
+/* The last picture has landed */
 .tv.g-knock.dark{background-color:#050907;background-blend-mode:multiply}
-.g-knock.dark .room{background:#030605c4}.g-knock.dark .sitter{opacity:.07}.g-knock.dark .maud>svg>ellipse{opacity:.1}.g-knock.dark .maud b{opacity:.6}
-.g-knock.dark .board{background:#0a1a14;border-color:#33230f;outline-color:#6b5426}.g-knock.dark .m{--cut:#0a1a14;color:#a3b583}.g-knock.dark .lit{color:#fff0b8}
+.g-knock.dark .board{background:#0a1a14}.g-knock.dark .m{--cut:#0a1a14}
 
 /* The street at dawn */
 .tv.g-knock.outside{background:linear-gradient(#14233a,#2f4356 60%,#6a5646)}
 .g-knock .night-out h2,.g-knock .night-out p{position:relative}.g-knock .night-out{position:absolute;inset:calc(8*var(--u)) 0 calc(3*var(--u));display:grid;justify-items:center;align-content:center;gap:calc(1.4*var(--u))}
 .g-knock .house{height:calc(64*var(--u));overflow:visible}.g-knock .house .wall{position:static;fill:#0d1712}.g-knock .house .line{stroke:#2e4337;stroke-width:1.6;fill:none}.g-knock .lawn{fill:#0a120e}.g-knock .porch{fill:#24180a}
-.g-knock .pane{fill:#1b2b24}.g-knock .pane.on{fill:#f2bd52}.g-knock .who{fill:#dcebb9}.g-knock .who-eyes{stroke:#0c1812;stroke-width:1.8;stroke-linecap:round}
+.g-knock .moon{fill:#f6efc4}.g-knock .pane{fill:#1b2b24}.g-knock .pane.on{fill:#f2bd52}.g-knock .who{fill:#dcebb9}.g-knock .who-eyes{stroke:#0c1812;stroke-width:1.8;stroke-linecap:round}
 .g-knock .flying{fill:#e8f2cd;animation:up 1.4s calc(var(--i)*.22s + .4s) both}@keyframes up{from{transform:translateY(110px);opacity:0}}
 
 .tv.home.g-knock .over h1{font-size:calc(14*var(--u))}
@@ -168,14 +158,14 @@
 .pass .g-knock .candle{pointer-events:none}
 @container (max-aspect-ratio:1/1){
   .g-knock .middle{inset:calc(14*var(--u)) calc(4*var(--u)) calc(52*var(--u))}
-  .g-knock .leaving .middle,.g-knock .staying .middle,.g-knock .leaving:has(.many) .middle{grid-template-columns:1fr}
   .g-knock .wall{top:auto;height:calc(40*var(--u));right:calc(8*var(--u));bottom:calc(6*var(--u));width:calc(30*var(--u))}
   .g-knock .candle{left:calc(8*var(--u));bottom:calc(4*var(--u));zoom:.62}
   .g-knock .haunting .wall{display:none}.g-knock .haunting .middle{inset:0}
   .g-knock .plaque{left:50%;translate:-50%;bottom:auto;top:calc(9*var(--u));font-size:calc(4.6*var(--u))}
   .g-knock .board{left:calc(4*var(--u));top:calc(16*var(--u));width:calc(94*var(--u));height:calc(70*var(--u))}.g-knock .m{width:calc(10.4*var(--u));height:calc(10.4*var(--u))}
   .g-knock .trail{left:calc(24*var(--u));top:calc(92*var(--u));width:calc(74*var(--u));gap:calc(4*var(--u))}
-  .g-knock .haunting .candle{left:0;zoom:.42}
+  .g-knock .haunting .candle{left:0;zoom:.42}.g-knock .worth{left:auto;right:calc(4*var(--u));top:calc(7*var(--u));width:auto}.g-knock .worth b{display:inline;font-size:calc(6*var(--u));margin-left:calc(1*var(--u))}
+  .g-knock .ending .replay{flex-wrap:wrap}.g-knock .replay li{width:calc(26*var(--u))}
 }
 .both .p-hand.g-knock{padding:10px 16px}.both .p-hand.g-knock header,.both .p-hand.g-knock h1{display:none}
 .both .p-hand.g-knock .ask{gap:6px}.both .p-hand.g-knock .point{aspect-ratio:auto;height:max(160px,20dvh)}.both .p-hand.g-knock .lbl{margin:0 0 4px}.both .p-hand.g-knock .ctl-point~.ctl-choose .opts{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}.both .p-hand.g-knock .opts button{font-size:17px!important;padding:6px 4px!important;grid-column:auto!important}.both .p-hand.g-knock .quiet{margin-top:-6px}
