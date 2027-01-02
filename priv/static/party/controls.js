@@ -65,7 +65,7 @@ function fit(root) {
 
 const KINDS = {
   text(box, c, send, draft) {
-    box.innerHTML = text(html`<form><textarea id="in-${c.name}" rows="${c.rows || 2}" maxlength="${c.max || 40}" placeholder="${c.placeholder || ''}" aria-label="${c.label || c.placeholder || 'Your answer'}" autocapitalize="sentences" autocomplete="off" enterkeyhint="send"></textarea><button class="go">${c.button || 'Send'}</button></form>`)
+    box.innerHTML = text(html`${c.drawing ? html`<div class="seen">${drawing(c.drawing)}</div>` : ''}<form><textarea id="in-${c.name}" rows="${c.rows || 2}" maxlength="${c.max || 40}" placeholder="${c.placeholder || ''}" aria-label="${c.label || c.placeholder || 'Your answer'}" autocapitalize="sentences" autocomplete="off" enterkeyhint="send"></textarea><button class="go">${c.button || 'Send'}</button></form>`)
     const input = box.querySelector('textarea'), form = box.querySelector('form')
     input.value = draft.get() ?? c.value ?? ''
     const fresh = () => { draft.set(input.value); form.classList.toggle('empty', !input.value.trim()) }

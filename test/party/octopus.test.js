@@ -229,7 +229,7 @@ test('octopus: early finishers write a sign, which hangs on a creature they had 
   const at = t.s.creatures.find(x => x.signs?.length)
   while (t.s.creatures[t.s.at] !== at) to('first')
   assert.match(text(table.tv().body), /Never let it &lt;b&gt;drive/)
-  assert.ok(at.signs[0].words.length <= 48)
+  assert.ok(at.signs[0].words.length <= 56)
   assert.ok(at.top.by !== me && at.bottom.by !== me)
 })
 
@@ -257,4 +257,29 @@ test('octopus: halves meet at the marks, whatever sticks out beside them', () =>
   const m = compose(c, HALVES)
   assert.equal(m.top.dx, -500 * m.top.k)
   assert.equal(m.bottom.dx, -500 * m.bottom.k)
+})
+
+test('octopus: a lie pays nothing when nobody knew the truth, and near-copies of the truth are refused', () => {
+  const {t, to, act, paint} = sit(4)
+  const s = to('draw'), c = s.creatures.find(c => c.wave === 1), a = c.top.by, [x, y] = t.playing.filter(id => id !== a && id !== c.bottom.by)
+  Object.assign(c.top, {word: 'a centipede in slippers', options: ['centipede in slippers', 'zipper', 'hula dancer', 'row of buses', 'piano']})
+  act(a, 'art', ART)
+  assert.throws(() => act(a, 'label', 'millipede in slippers'), Nope)
+  act(a, 'label', 'hula girls')
+  assert.ok(c.top.options.includes('hula dancer') || c.top.options.includes('hula girls'))
+  for (const id of t.playing) if (id !== a) paint(id)
+  to('guess'); while (s.creatures[s.at] !== c) { to('truth'); to('guess') }
+  const before = s.points[a] || 0
+  act(x, 'top', 'hula girls'); act(y, 'top', 'hula girls')
+  to('truth')
+  assert.equal(s.points[a] || 0, before)
+})
+
+test('octopus: three people can take any creature home, so there can be a favourite', () => {
+  const {t, to, act, phone, paint} = sit(3)
+  for (let w = 1; w <= 4; w++) { while (t.s.wave < w || t.s.step !== 'draw') to(t.s.step === 'draw' ? 'till' : 'draw'); for (const id of t.playing) paint(id) }
+  const s = to('buy')
+  for (const id of t.playing) { assert.ok(phone(id).controls[0].options.every(o => !o.off)); act(id, 'pet', 'c0') }
+  to('prizes')
+  assert.equal(s.prizes.filter(p => p.title === 'Best in Show').length, 2)
 })

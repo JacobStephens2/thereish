@@ -151,6 +151,9 @@
 /* While somebody on a passed phone guesses, the picture has only the top half
    of it, which is room for the creature and nothing else. */
 .pass.both .tv.g-octopus section.show{inset:calc(9*var(--u)) calc(4*var(--u)) calc(2*var(--u));grid-template:auto/1fr;align-content:center}.pass.both .tv.g-octopus .side{display:none}.pass.both .tv.g-octopus .show .tank{--w:44}
+/* Your own drawing, while you write a lie about it. Nobody's capitals give a lie away. */
+.g-octopus .seen{width:min(150px,22vh);margin:0 auto 10px;background:#fff;border-radius:10px;padding:6px}.g-octopus .seen svg{display:block;width:100%;height:auto}
+.g-octopus .opts button:not(:has(svg)) span,.tv.g-octopus .tag b{text-transform:lowercase}
 /* A line can start just off the paper. */
 .g-octopus .sheet .rim{position:absolute;inset:-9px;touch-action:none}.g-octopus .sheet canvas{position:relative}
 /* Everybody gets a rosette. */
