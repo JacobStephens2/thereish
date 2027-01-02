@@ -1721,20 +1721,26 @@ defmodule ThereishWeb.RoomLiveTest do
                "[data-seat='#{mara.id}'] [data-role=seat-mask]"
              )
 
-      assert has_element?(
-               ctx.jacob,
-               "[data-seat='#{mara.id}'] [data-role=seat-mask]"
-             )
+      eventually(fn ->
+        has_element?(
+          ctx.jacob,
+          "[data-seat='#{mara.id}'] [data-role=seat-mask]"
+        )
+      end)
 
-      assert has_element?(
-               ctx.stage,
-               "[data-role=stage-mask][data-seat='#{mara.id}'] [data-role=seat-mask]"
-             )
+      eventually(fn ->
+        has_element?(
+          ctx.stage,
+          "[data-role=stage-mask][data-seat='#{mara.id}'] [data-role=seat-mask]"
+        )
+      end)
 
-      assert has_element?(
-               ctx.stage,
-               "[data-role=stage-mask][data-seat='#{jacob.id}'] [data-role=seat-mask]"
-             )
+      eventually(fn ->
+        has_element?(
+          ctx.stage,
+          "[data-role=stage-mask][data-seat='#{jacob.id}'] [data-role=seat-mask]"
+        )
+      end)
     end
 
     test "a Meld's final reveal pairs each written Give with its Mask on phones and Stage", ctx do
@@ -4485,15 +4491,19 @@ defmodule ThereishWeb.RoomLiveTest do
       assert has_element?(ctx.stage, "[data-role=attempt]", "Attempt 2 of 5")
 
       # On attempt 2 bridging (after first reveal), markers are now the Masks, dim until committed
-      assert has_element?(
-               ctx.stage,
-               "[data-role=bridge-marker][data-seat='#{mara.id}'][data-state=dim] [data-role=seat-mask]"
-             )
+      eventually(fn ->
+        has_element?(
+          ctx.stage,
+          "[data-role=bridge-marker][data-seat='#{mara.id}'][data-state=dim] [data-role=seat-mask]"
+        )
+      end)
 
-      assert has_element?(
-               ctx.stage,
-               "[data-role=bridge-marker][data-seat='#{jacob.id}'][data-state=dim] [data-role=seat-mask]"
-             )
+      eventually(fn ->
+        has_element?(
+          ctx.stage,
+          "[data-role=bridge-marker][data-seat='#{jacob.id}'][data-state=dim] [data-role=seat-mask]"
+        )
+      end)
 
       # Committing bridge on attempt 2 lights the Mask marker
       commit(ctx.mara, "candle")
@@ -4595,15 +4605,20 @@ defmodule ThereishWeb.RoomLiveTest do
       refute has_element?(ctx.stage, "[data-role=mask-face-down]")
       assert has_element?(ctx.stage, "[data-role=stage-masks]")
 
-      assert has_element?(
-               ctx.stage,
-               "[data-role=stage-mask][data-seat='#{mara.id}'] [data-role=seat-mask]"
-             )
+      # A mask's picture is made in the background and may land after the reveal
+      eventually(fn ->
+        has_element?(
+          ctx.stage,
+          "[data-role=stage-mask][data-seat='#{mara.id}'] [data-role=seat-mask]"
+        )
+      end)
 
-      assert has_element?(
-               ctx.stage,
-               "[data-role=stage-mask][data-seat='#{jacob.id}'] [data-role=seat-mask]"
-             )
+      eventually(fn ->
+        has_element?(
+          ctx.stage,
+          "[data-role=stage-mask][data-seat='#{jacob.id}'] [data-role=seat-mask]"
+        )
+      end)
     end
   end
 
