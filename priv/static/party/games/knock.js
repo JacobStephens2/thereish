@@ -13,12 +13,13 @@
 // with time to write down what they said: the bad shouts are the best of it.
 import {html, raw, line, list, count, Nope} from '../kit.js'
 import {face} from '../faces.js'
-import {symbols, things, moments, feelings, maudSays} from '../content/knock.js'
+import {symbols, things, moments, feelings, maudSays, helpful} from '../content/knock.js'
 
 const DECKS = ['things', 'moments', 'feelings']
 const WORTH = [300, 300, 260, 220, 180, 140, 100] // by how many pictures have landed
 const MOST = WORTH.length - 1
 const SNEAK = 50 // with half the worth of the word, never more than whoever found it
+const NIGHT = 5 // quotes on the last screen but one
 const SHOUT = 30 // letters of a shout worth keeping
 const WRONG = {no: 'No', daft: 'Daft', rude: 'Rude', nearly: 'Nearly'}
 
@@ -38,8 +39,10 @@ const shifts = g => {
   return Array.from({length: n * Math.floor(8 / n)}, (_, i) => [g.ids[i % n]])
 }
 
-// A picture to sneak in should be daft beside almost any word.
-const DAFT = 'snail toilet sock trousers egg fish bath pram spider ear feet bread wheel ladder umbrella pot shoe snow pill fork dog cake cat hat'.split(' ')
+// A picture to sneak in should be daft beside almost any word, and is never one
+// that would help with this one.
+const DAFT = 'snail toilet sock trousers egg fish bath pram spider wheel umbrella pot pill fork dog cake cat'.split(' ')
+const silliest = (k, word) => DAFT.includes(k) && !helpful[k].split(', ').includes(word)
 
 // Where everything lies on the table, as shares of its width and height. Phones
 // and the TV both read this, so a finger on the tooth is the spoon on the tooth.
@@ -57,7 +60,7 @@ const near = at => {
 const job = s => s.jobs[s.i]
 const partner = (s, pid) => job(s).ghosts.find(id => id !== pid)
 const living = (s, g) => g.ids.filter(id => !job(s).ghosts.includes(id))
-const worth = s => WORTH[s.trail.length] * s.times
+const worth = s => WORTH[s.trail.length] + s.extraPay
 const petOf = (s, id) => symbols[s.pets[id]]?.[0] ?? '' // as a phone writes it
 const spotOf = (s, symbol) => s.board.indexOf(symbol)
 const sneaked = (s, id) => s.trail.includes(spotOf(s, s.pets[id]))
@@ -82,13 +85,12 @@ function cast(s, g, keep) {
   return [...due, ...more, ...here].slice(0, want)
 }
 
-// The last word pays as many times over as it takes for whoever is last to win by
-// finding it, after two pictures, with a leader taking a ghost's share of it.
+// The last word pays whoever finds it enough more for the one in last place to win
+// by finding it after two pictures. The ghosts' share stays what it always is, so
+// that nobody else is thrown down the table.
 function stakes(s, g, last, ghosts) {
-  const find = WORTH[2], wins = m => g.ids.every(id => id === last || s.points[last] + find * m > s.points[id] + (ghosts.includes(id) ? find * m / 2 + SNEAK : 0))
-  let m = 2
-  while (!wins(m) && m < 20) m++
-  return m
+  const best = Math.max(...g.ids.filter(id => id !== last).map(id => s.points[id] + (ghosts.includes(id) ? WORTH[2] / 2 + SNEAK : 0)))
+  return Math.max(0, Math.ceil((best + 1 - s.points[last] - WORTH[2]) / 50) * 50)
 }
 
 function deal(s, g) {
@@ -100,12 +102,12 @@ function deal(s, g) {
   job(s).ghosts = cast(s, g, behind ? last : null)
   const {help, bar, ghosts} = job(s)
   const spare = g.shuffle(Object.keys(symbols).filter(k => !help.includes(k) && !bar.includes(k)))
-  const daft = [...new Set([...spare.filter(k => DAFT.includes(k)), ...spare])].slice(0, ghosts.length)
+  const daft = [...new Set([...spare.filter(k => silliest(k, job(s).word)), ...spare])].slice(0, ghosts.length)
   const rest = spare.filter(k => !daft.includes(k)).slice(0, PLACES.length - help.length - daft.length)
   Object.assign(s, {
-    board: g.shuffle([...help, ...daft, ...rest]), pets: Object.fromEntries(ghosts.map((id, i) => [id, daft[i]])), times: final ? stakes(s, g, last, ghosts) : 1,
+    board: g.shuffle([...help, ...daft, ...rest]), pets: Object.fromEntries(ghosts.map((id, i) => [id, daft[i]])), final, extraPay: final ? stakes(s, g, last, ghosts) : 0,
     at: [.5, .5], pull: {}, pick: {}, from: {}, on: null, beats: 0, alone: {}, trail: [], solo: ghosts.length < 2, taut: false, samples: 0, shown: null,
-    buzz: null, ayes: [], spent: [], tries: [], said: null, extra: [], ears: [], done: false, before: null, votes: {}, noise: [0, 'creak'], best: null, blankSheet: false,
+    buzz: null, ayes: [], spent: [], tries: [], said: null, extra: [], ears: [], done: false, before: null, votes: {}, noise: [0, 'creak'], picks: {}, blankSheet: false,
   })
 }
 
@@ -134,7 +136,7 @@ function drag(s, g, pid, value) {
     s.beats++
     noise(s, 'knock')
     // A new picture burns the candle down and gives everybody their go back.
-    if (!s.trail.includes(on)) { s.from[pid] = here; s.trail = [...s.trail, on]; s.spent = []; s.said = null }
+    if (!s.trail.includes(on)) { s.from = {...s.pull}; s.trail = [...s.trail, on]; s.spent = []; s.said = null }
   }
   s.solo = need.length < 2
   const taut = picks.length > 1 && picks[0] !== null && picks[1] !== null && on === null
@@ -194,12 +196,12 @@ const sheet = (s, pid, label) => unwritten(s, pid) ? [{kind: 'text', name: 'mine
 // Once the word is out, a ghost picks the funniest, or types it if nobody has.
 function funniest(s, pid, {name, value}) {
   if (!job(s).ghosts.includes(pid)) { if (name === 'mine') write(s, pid, value); return }
-  if (name === 'best' && Number.isInteger(value) && s.tries[value]?.text) s.best = {text: s.tries[value].text, id: s.tries[value].id, picked: true}
-  if (name === 'quote' && words(value)) s.best = {text: words(value), id: null, picked: true}
+  if (name === 'best' && Number.isInteger(value) && s.tries[value]?.text) s.picks[pid] = {text: s.tries[value].text, id: s.tries[value].id, at: value}
+  if (name === 'quote' && words(value)) s.picks[pid] = {text: words(value), id: null, at: null}
 }
 const jury = s => s.blankSheet
   ? [{kind: 'text', name: 'quote', optional: true, placeholder: 'Funniest wrong shout?', max: SHOUT, rows: 1, button: 'Show it'}]
-  : s.tries.some(t => t.text) ? [{kind: 'choose', name: 'best', optional: true, wide: true, label: 'Funniest wrong shout?', options: s.tries.map((t, i) => ({id: i, label: t.text})).filter(o => o.label).slice(-4)}] : []
+  : s.tries.some(t => t.text) ? [{kind: 'choose', name: 'best', optional: true, label: 'Funniest wrong shout?', options: s.tries.map((t, i) => ({id: i, label: t.text})).filter(o => o.label).slice(-12)}] : []
 
 // Whoever the ghost named, as a list: one of them, or all of them at once.
 const named = (s, g, value) => {
@@ -213,7 +215,7 @@ function free(s, g) {
   s.before = structuredClone({points, freed})
   s.gains = [
     ...ears.map(id => ({id, n: Math.round(pot / ears.length)})),
-    ...ghosts.map(id => ({id, n: pot / 2 + (sneaked(s, id) ? SNEAK : 0)})),
+    ...ghosts.map(id => ({id, n: WORTH[s.trail.length] / 2 + (sneaked(s, id) ? SNEAK : 0)})),
   ]
   for (const {id, n} of s.gains) s.points[id] += n
   s.freed++
@@ -231,9 +233,15 @@ const close = (s, g) => {
   return 'freed'
 }
 
+// What the ghosts chose, each once, with how many of them chose it.
+const chosen = s => Object.values(s.picks).reduce((list, p) => {
+  const twin = list.find(x => x.at === p.at && x.text === p.text)
+  return twin ? list.map(x => x === twin ? {...x, votes: x.votes + 1} : x) : [...list, {...p, votes: 1}]
+}, [])
+const written = s => s.tries.map((t, n) => ({...t, votes: chosen(s).find(p => p.at === n)?.votes || 0})).filter(t => t.text)
+
 const onward = (s, g) => {
-  const last = s.tries.findLast(t => t.text), best = s.best || (last && {text: last.text, id: last.id, picked: false})
-  if (best) s.quotes = [...s.quotes, {...best, word: word(s)}]
+  for (const q of [...written(s), ...chosen(s).filter(p => p.at === null)]) s.quotes = [...s.quotes, {text: q.text, id: q.id, word: word(s), i: s.i, votes: q.votes, all: q.votes === job(s).ghosts.length, daft: q.how === 'daft'}]
   if (s.i + 1 >= s.jobs.length) return s.quotes.length ? 'said' : 'dawn'
   deal(s, g)
   return 'call'
@@ -337,19 +345,24 @@ function seance(s, g) {
   })}${s.buzz ? html`<div class="shout">${face(g.color(s.buzz), 'wow', 200)}<h2>${g.name(s.buzz)} says</h2></div>` : ''}`
 }
 
-const picked = (s, t) => s.best?.id === t.id && s.best.text === t.text
+const typed = s => chosen(s).filter(p => p.at === null)
+// Under each picture, whatever a ghost chose, or else the last thing shouted at it.
+const quoted = (s, i) => {
+  const here = written(s).filter(t => t.at === i), won = here.filter(t => t.votes)
+  return won.length ? won : here.slice(-1)
+}
 // The way there, big: every picture in turn, whose silly idea it was, and what
 // people shouted at it.
 const replay = (s, g) => html`<ol class="replay">${s.trail.map((n, i) => {
   const owner = job(s).ghosts.find(id => s.pets[id] === s.board[n])
-  return html`<li style="--i:${i}" class="${owner ? 'daft' : ''}"><i>${svg[s.board[n]]}</i>${owner ? html`<span>${face(g.color(owner), 'win', 40)}${g.name(owner)}’s silly one</span>` : ''}${s.tries.filter(t => t.at === i && t.text).sort((a, b) => picked(s, a) - picked(s, b)).slice(-1).map(t => html`<q class="${picked(s, t) ? 'best' : ''}" style="--c:${g.color(t.id)}">${g.name(t.id)}: “${t.text}”</q>`)}</li>`
-})}</ol>${s.best && !s.best.id ? html`<p class="quote">“${s.best.text}”</p>` : ''}`
+  return html`<li style="--i:${i}" class="${owner ? 'daft' : ''}"><i>${svg[s.board[n]]}</i>${owner ? html`<span>${face(g.color(owner), 'win', 40)}${g.name(owner)}’s silly one</span>` : ''}${quoted(s, i).map(t => html`<q class="${t.votes ? 'best' : ''}" style="--c:${g.color(t.id)}">${g.name(t.id)}: “${t.text}”</q>`)}</li>`
+})}</ol>${typed(s).length ? html`<p class="quote">${typed(s).map(p => html`<span>“${p.text}”</span>`)}</p>` : ''}`
 // Everybody's total, best first, with what this word brought.
 const scores = (s, g) => html`<ul class="gains">${[...g.ids].sort((a, b) => s.points[b] - s.points[a]).map(id => {
   const n = s.gains.find(x => x.id === id)?.n
   return html`<li data-key="${id}">${face(g.color(id), n ? 'done' : 'calm', 50)}<b>${g.name(id)}</b><em>${s.points[id]}</em>${n ? html`<small>+${n}</small>` : ''}</li>`
 })}</ul>`
-const ending = (s, g, found) => html`<div class="ending ${found ? '' : 'missed'}"><p class="say">${found ? `${names(g, s.ears)} got it` : `Nobody got it${job(s).ghosts.some(id => sneaked(s, id)) ? ', so nothing for the silly ones' : ''}. It was`}</p><h2 class="word" style="--n:${word(s).length}">${word(s)}</h2>${replay(s, g)}${found || (s.best && !s.best.id) ? '' : html`<p class="maudsays">${maudHead}<span>“${s.remarks[s.i % s.remarks.length]}”</span></p>`}${scores(s, g)}</div>`
+const ending = (s, g, found) => html`<div class="ending ${found ? '' : 'missed'}"><p class="say">${found ? `${names(g, s.ears)} got it` : `Nobody got it${job(s).ghosts.some(id => sneaked(s, id)) ? ', so nothing for the silly ones' : ''}. It was`}</p><h2 class="word" style="--n:${word(s).length}">${word(s)}</h2>${replay(s, g)}${found || typed(s).length || s.trail.some((_, i) => quoted(s, i).length > 1) ? '' : html`<p class="maudsays">${maudHead}<span>“${s.remarks[s.i % s.remarks.length]}”</span></p>`}${scores(s, g)}</div>`
 
 function house(s) {
   const n = s.jobs.length, cols = Math.ceil(n / 2), gap = 200 / cols
@@ -364,6 +377,15 @@ function house(s) {
 const most = (g, tally) => {
   const top = Math.max(...Object.values(tally)), who = g.ids.filter(id => tally[id] === top)
   return top && who.length < 3 ? names(g, who) : null
+}
+// The quotes of the night, in the order they were said: one from the last word, one
+// from the daftest shouter, then what both ghosts chose, what one did, and the rest.
+function nights(s, g) {
+  const rank = q => q.all ? 2 : q.votes ? 1 : 0, by = [...s.quotes].sort((a, b) => rank(b) - rank(a) || b.i - a.i)
+  const top = Math.max(...Object.values(s.tags.daft)), daftest = top && most(g, s.tags.daft) ? g.ids.filter(id => s.tags.daft[id] === top) : []
+  const must = [by.find(q => q.i === s.jobs.length - 1 && q.votes), ...daftest.map(id => by.find(q => q.id === id && q.votes) || by.find(q => q.id === id && q.daft) || by.find(q => q.id === id))]
+  const show = new Set([...new Set([...must.filter(Boolean), ...by])].slice(0, NIGHT))
+  return s.quotes.filter(q => show.has(q))
 }
 const honours = (s, g) => [['Slyest ghost', s.sneaks], ['Rudest shouter', s.tags.rude], ['Daftest shouter', s.tags.daft]]
   .map(([title, tally]) => [title, most(g, tally)]).filter(([, who]) => who).slice(0, 2).map(([title, who]) => `${title}: ${who}.`)
@@ -422,7 +444,7 @@ export default {
     call: {
       secs: s => s.i ? 5 : 8, next: (s, g) => g.passing ? 'peek' : 'haunt',
       phone(s, g, pid) {
-        if (!job(s).ghosts.includes(pid)) return {title: 'You are alive', say: 'Tap, then shout', hint: 'When you know the word, tap here first. One go for each picture.'}
+        if (!job(s).ghosts.includes(pid)) return {title: 'You are alive', say: 'Watch the spoon', hint: 'Guess the word from the pictures it lands on. You get a button to shout with.'}
         if (g.passing) return {}
         return {title: 'You are a ghost. The word is', say: word(s).toUpperCase(), hint: `Not a sound. Touch pictures that lead them to it. ${silly(s, g, pid)}`}
       },
@@ -431,8 +453,8 @@ export default {
         return {sfx: 'knock', body: parlour(html`
           <div class="spooks">${ghosts.map(id => spook(g, id))}</div>
           <h2>${names(g, ghosts)} ${ghosts.length > 1 ? 'are the ghosts' : 'is the ghost'}</h2>
-          <p class="say">${g.passing ? 'Everyone else, shout.' : 'Everyone else, tap your phone and then shout.'}</p>
-          <p class="kind">${s.times > 1 ? `Last word. It pays ${s.times === 2 ? 'twice' : `${s.times} times`} as much.` : `${g.passing ? '' : 'One go for each picture. '}Fewer pictures, more points.`}</p>`, {light: price(s), look: [-1, .2]})}
+          <p class="say">${g.passing ? 'Everyone else, shout.' : 'Everyone else, guess the word.'}</p>
+          <p class="kind">${s.final ? `Last word.${s.extraPay ? ` Finding it pays ${s.extraPay} more, so anyone can still win.` : ''}` : `${g.passing ? '' : 'One go for each picture. '}Fewer pictures, more points.`}</p>`, {light: price(s), look: [-1, .2]})}
       },
     },
 
@@ -536,8 +558,8 @@ export default {
 
     // The best of what people shouted, beside what it should have been.
     said: {
-      secs: s => 4 + 2.5 * Math.min(4, s.quotes.length), next: () => 'dawn', phone: () => ({}),
-      tv: (s, g) => ({sfx: 'creak', body: html`<div class="saids"><p class="say">Things people really said</p><ol>${[...s.quotes.filter(q => q.picked), ...s.quotes.filter(q => !q.picked)].slice(0, 4).map((q, i) => html`<li style="--i:${i}"><b>“${q.text}”</b><span>${q.id ? html`${face(g.color(q.id), 'win', 40)}${g.name(q.id)}. ` : ''}It was ${q.word}.</span></li>`)}</ol></div>`}),
+      secs: s => 4 + 2.5 * Math.min(NIGHT, s.quotes.length), next: () => 'dawn', phone: () => ({}),
+      tv: (s, g) => ({sfx: 'creak', body: html`<div class="saids"><p class="say">Things people really said</p><ol>${nights(s, g).map((q, i) => html`<li style="--i:${i}"><b>“${q.text}”</b><span>${q.id ? html`${face(g.color(q.id), 'win', 40)}${g.name(q.id)}. ` : ''}It was ${q.word}.</span></li>`)}</ol></div>`}),
     },
 
     dawn: {
