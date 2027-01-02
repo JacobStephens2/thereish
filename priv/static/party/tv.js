@@ -15,6 +15,9 @@ const THEME = {bpm: 108, swing: .22, voices: [
   {type: 'sine', gain: .16, len: 1.8, notes: '79 . 78 79 . 74 . . 76 . . . 72 . . . 76 . 74 76 . 72 . . 74 . . 71 69 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .'},
 ], drums: {kick: 'x.......x.......', hat: '..x...x...x...x.', wood: '......x.......x.'}}
 
+// Enough people for the pack, but not for this game.
+const short = (t, g) => t.players.length >= 3 && t.players.length < g.min
+
 // Draws any state of a table into `el`. Shared by the TV, the one-phone mode
 // and the preview, so there is one picture of each moment.
 export function tvScreen(el, {link, onCommand, onMenu, solo = false} = {}) {
@@ -32,7 +35,7 @@ export function tvScreen(el, {link, onCommand, onMenu, solo = false} = {}) {
       <div class="logo"><h1>Thereish<br>party pack</h1></div>
       ${join ? html`<div class="join">${url ? html`<div class="qr">${raw(join.qr)}</div>` : ''}<div>${url ? html`<p>Scan, or go to <b>${url.replace(/^https?:\/\//, '').replace(/\/index\.html.*|#.*/g, '')}</b></p>` : html`<p>Open this page on your phone and type</p>`}<p class="code">${join.code}</p></div></div>` : link ? html`<p class="join">Opening your table…</p>` : ''}
       <ul class="seats">${Array.from({length: MAX_SEATS}, (_, i) => t.players[i]).map(p => p ? html`<li data-key="${p.id}" class="in">${face(p.color, p.online || solo ? 'done' : 'away', 96)}<b>${p.name}</b>${t.wins[p.id] ? html`<i>${'★'.repeat(Math.min(5, t.wins[p.id]))}</i>` : ''}</li>` : html`<li class="empty"><span></span></li>`)}</ul>
-      <ul class="shelf">${table.games.map(g => html`<li><button class="card g-${g.id}" data-cmd="start" data-game="${g.id}" ${t.players.length < g.min ? html`disabled` : ''}><b>${g.name}</b><span>${g.tagline}</span><small>${g.minutes} minutes</small></button></li>`)}</ul>
+      <ul class="shelf">${table.games.map(g => html`<li><button class="card g-${g.id} ${short(t, g) ? 'short' : ''}" data-cmd="start" data-game="${g.id}" ${t.players.length < g.min ? html`disabled` : ''}><b>${g.name}</b><span>${g.tagline}</span><small>${short(t, g) ? `Needs ${g.min} players` : `${g.minutes} minutes`}</small></button></li>`)}</ul>
       ${t.players.length < 3 ? html`<p class="need">Three players to start. ${3 - t.players.length} to go.</p>` : html`<p class="need">${t.players[0].name}, pick a game on your phone.</p>`}
       ${onMenu ? html`<button class="menu" data-cmd="menu">Menu</button>` : ''}
     </section>`
@@ -45,7 +48,7 @@ export function tvScreen(el, {link, onCommand, onMenu, solo = false} = {}) {
       <h1>${r.title || (r.winners.length ? list(r.winners.map(id => r.names[id]?.name).filter(Boolean)) + (r.winners.length > 1 ? ' win' : ' wins') : 'All done')}</h1>
       <ol class="podium">${rank.map(([id, n], i) => html`<li style="--i:${i};--h:${Math.max(.12, n / Math.max(1, rank[0][1]))};--c:${r.names[id].color}" class="${r.winners.includes(id) ? 'best' : ''}">${face(r.names[id].color, r.winners.includes(id) ? 'win' : 'calm', 110)}<b>${r.names[id].name}</b><span>${n}</span></li>`)}</ol>
       ${(r.lines || []).map(l => html`<p class="line">${l}</p>`)}
-      <nav><button data-cmd="start" data-game="${r.game}">Play ${g?.name} again</button><button data-cmd="lobby">Pick another game</button></nav></section>`
+      <nav>${g && !short(t, g) ? html`<button data-cmd="start" data-game="${r.game}">Play ${g.name} again</button>` : ''}<button data-cmd="lobby">Pick another game</button></nav></section>`
   }
 
   el.addEventListener('click', e => {

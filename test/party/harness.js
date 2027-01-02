@@ -54,11 +54,12 @@ export function holds(game) {
     for (const k of ['id', 'name', 'tagline', 'min', 'max', 'minutes', 'decks', 'setup', 'steps', 'results']) assert.ok(game[k], k)
     assert.ok(game.tagline.length <= 60)
   })
-  for (const n of [3, 4, 5, 6, 7, 8]) test(`${game.id}: ${n} players, 25 games`, () => { for (let seed = 1; seed <= 25; seed++) play(game, {n, seed}) })
+  const few = game.min, sizes = 9 - few // every size of table it takes
+  for (let n = few; n <= 8; n++) test(`${game.id}: ${n} players, 25 games`, () => { for (let seed = 1; seed <= 25; seed++) play(game, {n, seed}) })
   test(`${game.id}: nobody ever answers`, () => { play(game, {n: 4, silent: 1}); play(game, {n: 8, silent: 1}) })
-  test(`${game.id}: half the turns are missed`, () => { for (let seed = 1; seed <= 25; seed++) play(game, {n: 3 + seed % 6, seed, silent: .5}) })
+  test(`${game.id}: half the turns are missed`, () => { for (let seed = 1; seed <= 25; seed++) play(game, {n: few + seed % sizes, seed, silent: .5}) })
   test(`${game.id}: someone leaves`, () => { for (let seed = 1; seed <= 25; seed++) play(game, {n: 4 + seed % 5, seed, leaves: true}) })
-  test(`${game.id}: one phone passed round`, () => { for (let seed = 1; seed <= 10; seed++) play(game, {n: 3 + seed % 6, seed, passing: true}) })
+  test(`${game.id}: one phone passed round`, () => { for (let seed = 1; seed <= 10; seed++) play(game, {n: few + seed % sizes, seed, passing: true}) })
   test(`${game.id}: junk from a phone never breaks it`, () => {
     const junk = [null, 0, -1, '', 'x'.repeat(5000), {}, [], [[[]]], {x: 'a', y: null}, {__proto__: 1}, '__proto__', true]
     play(game, {n: 4, seed: 3, onStep(table, now) {

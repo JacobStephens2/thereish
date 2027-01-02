@@ -1,6 +1,6 @@
 # The party pack
 
-Short games for three to eight people, one TV and a phone each. Why it is built this way is in [ADR-0027](adr/0027-the-pack-runs-on-the-tv.md).
+Short games for three to eight people (Knock Once needs four), one TV and a phone each. Why it is built this way is in [ADR-0027](adr/0027-the-pack-runs-on-the-tv.md).
 
 ## Where things are
 

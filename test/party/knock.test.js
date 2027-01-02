@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {holds} from './harness.js'
 import game from '../../priv/static/party/games/knock.js'
-import {symbols} from '../../priv/static/party/content/knock.js'
+import {symbols, maudSays} from '../../priv/static/party/content/knock.js'
 import {makeTable, newTable} from '../../priv/static/party/table.js'
 import {text} from '../../priv/static/party/kit.js'
 
@@ -25,18 +25,19 @@ function sit(n, {passing = false, seed = 5} = {}) {
   const pet = id => s().board.indexOf(s().pets[id])
   // Pictures nobody has a stake in.
   const plain = () => s().board.map((_, i) => i).filter(i => !Object.values(s().pets).includes(s().board[i]))
-  const say = (id, how) => how in {far: 1, daft: 1, rude: 1} ? act(id, 'no', how) : act(id, how)
-  const shout = (id, how, by = ghosts()[0]) => { act(id, 'buzz'); say(by, how) }
+  const say = (id, how) => how in {no: 1, daft: 1, rude: 1} ? act(id, 'no', how) : act(id, how)
+  // A yes comes from every ghost, anything else from one of them.
+  const shout = (id, how, by = ghosts()[0]) => { act(id, 'buzz'); for (const g of how === 'yes' ? [...ghosts()] : [by]) say(g, how) }
   const tv = () => text(table.tv().body)
   if (!passing) to('haunt')
   return {t, table, to, act, ghosts, living, marks, touch, land, pet, plain, shout, phone, tv, s}
 }
 
-test('two ghosts, or one of three, everybody equally often, and from five players up never twice running', () => {
-  for (let n = 3; n <= 8; n++) {
+test('two ghosts, everybody equally often, and from five players up never twice running', () => {
+  for (let n = 4; n <= 8; n++) {
     const {jobs} = sit(n).t.s, turns = {}
     jobs.forEach(({ghosts}, i) => {
-      assert.equal(new Set(ghosts).size, n === 3 ? 1 : 2)
+      assert.equal(new Set(ghosts).size, 2)
       for (const id of ghosts) { turns[id] = (turns[id] || 0) + 1; if (n > 4) assert.ok(!jobs[i + 1]?.ghosts.includes(id)) }
     })
     assert.equal(Object.keys(turns).length, n)
@@ -145,7 +146,7 @@ test('the word found pays the price of the candle, half to each ghost, and for a
   for (const n of [4, 8]) {
     const x = sit(n), [a, b] = x.ghosts(), [c] = x.living()
     x.land(x.plain()[0], x.pet(a), x.plain()[1])
-    x.shout(c, 'yes', b)
+    x.shout(c, 'yes')
     assert.equal(x.s().step, 'freed')
     assert.deepEqual([a, b, c].map(id => x.s().points[id]), [160, 110, 220])
     assert.match(x.tv(), /silly one/)
@@ -169,28 +170,100 @@ test('no ghost ever gets more for a word than whoever found it', () => {
   }
 })
 
-test('three players: two race, and every second picture is one of three that Aunt Maud wants', () => {
-  for (let seed = 1; seed < 30; seed++) {
-    const x = sit(3, {seed}), [a] = x.ghosts(), [c] = x.living(), {help} = x.s().jobs[0], spot = k => x.s().board.indexOf(k)
-    assert.equal(x.living().length, 2)
-    const pets = () => x.phone(a).live.dots.filter(d => d.kind === 'pet')
-    assert.equal(pets().length, 0)
-    x.touch(a, spot(help[0]))
-    assert.deepEqual(x.s().trail, [spot(help[0])])
-    x.touch(a, spot(help[0]))
-    assert.equal(x.s().on, spot(help[0]), 'lifting the finger does not pull it off')
-    assert.equal(pets().length, 3)
-    assert.match(x.phone(a).title, /Maud/)
-    x.touch(a, spot(help[1]))
-    assert.deepEqual([x.s().trail.length, x.s().on, x.s().taut], [1, null, true], 'she will not have it')
-    const [hers] = x.s().hers[0]
-    assert.ok(!help.includes(hers))
-    x.touch(a, spot(hers)); x.touch(a, spot(help[1]))
-    assert.deepEqual(x.s().trail, [help[0], hers, help[1]].map(spot))
-    assert.ok(!x.tv().includes('’s</span>'), 'the room is not told which were hers')
-    x.shout(c, 'yes')
-    assert.match(x.tv(), /Aunt Maud’s/)
-    assert.deepEqual([x.s().points[a], x.s().points[c]], [110, 220])
+test('three is too few to start, and nobody is offered it', () => {
+  const t = newTable({seed: 1}), table = makeTable([game], t)
+  for (const id of ['a', 'b', 'c']) table.join({id, name: id}, 0)
+  assert.throws(() => table.start('knock', 0), /needs 4 players/)
+  assert.equal(t.phase, 'lobby')
+})
+
+test('somebody leaves for good: the rest play to the end, one ghost and two to race', () => {
+  for (const passing of [false, true]) for (let seed = 1; seed < 12; seed++) {
+    const x = sit(4, {seed, passing}), gone = seed % 2 ? x.ghosts()[0] : x.living()[0]
+    x.table.remove(gone, 0)
+    assert.equal(x.t.phase, 'play')
+    const first = x.s().i
+    for (let i = 0; i < 60 && x.t.phase === 'play'; i++) {
+      if (x.s().i > first && x.s().step === 'haunt') {
+        assert.ok(!x.ghosts().includes(gone)); assert.equal(x.ghosts().length, 1)
+        x.land(x.plain()[0])
+        assert.equal(x.s().trail.length, 1)
+        if (!passing) x.shout(x.living().find(id => id !== gone), 'yes')
+      }
+      if (x.t.phase === 'play') x.table.skip(0)
+    }
+    assert.equal(x.t.phase, 'over')
+    assert.throws(() => x.table.start('knock', 0), /needs 4/)
+  }
+  const x = sit(5)
+  x.table.remove(x.living()[0], 0)
+  while (x.s().i < 2) { assert.equal(x.ghosts().length, 2); x.table.skip(0) }
+})
+
+test('a yes takes both ghosts, and a no or the other wandering off settles it', () => {
+  const x = sit(4), [a, b] = x.ghosts(), [c] = x.living()
+  x.land(x.plain()[0]); x.act(c, 'buzz'); x.act(a, 'yes'); x.act(a, 'yes')
+  assert.deepEqual([x.s().step, x.s().buzz, x.table.waiting(0)], ['haunt', c, [b]])
+  assert.match(x.phone(b).hint, /says yes/); assert.equal(x.phone(a).controls, undefined)
+  x.act(b, 'no', 'no')
+  assert.deepEqual([x.s().step, x.s().buzz, x.s().spent], ['haunt', null, [c]])
+  x.land(x.plain()[1]); x.act(c, 'buzz'); x.act(a, 'yes')
+  assert.equal(x.s().buzz, c, 'the last yes does not carry over')
+  x.table.tick(1e9); x.table.tick(2e9)
+  assert.equal(x.s().step, 'freed', 'silence is not a no')
+  const y = sit(4), [d, e] = y.ghosts()
+  y.land(y.plain()[0]); y.act(y.living()[0], 'buzz'); y.table.presence(e, false, 0); y.act(d, 'yes')
+  assert.equal(y.s().step, 'freed')
+})
+
+test('a bad shout can be written down, shows at the reveal and comes back at the end', () => {
+  const x = sit(4), [a] = x.ghosts(), [c, d] = x.living()
+  const box = id => x.phone(id).controls?.find(k => k.kind === 'text')
+  x.land(x.plain()[0]); x.shout(c, 'daft')
+  assert.equal(box(d), undefined); assert.ok(box(c).optional)
+  assert.ok(!x.table.waiting(0).includes(c), 'nothing waits for it')
+  x.act(c, 'mine', {x: 1}); x.act(c, 'mine', ' '); x.act(d, 'mine', 'not me'); assert.ok(box(c))
+  x.act(c, 'mine', '<b>Mary</b> Poppins')
+  assert.equal(box(c), undefined)
+  assert.ok(!x.tv().includes('Mary'), 'not before the word is out')
+  x.shout(d, 'yes')
+  assert.match(x.tv(), /“&lt;b&gt;Mary&lt;\/b&gt; Poppins”/)
+  const pick = x.phone(a).controls.find(k => k.name === 'best')
+  x.act(a, 'best', pick.options[0].id); x.act(a, 'best', 99)
+  assert.match(x.tv(), /class="best"/)
+  const {word} = x.s().jobs[0]
+  // Nobody wrote anything for the next one, so a ghost may.
+  x.to('haunt'); x.land(x.plain()[0]); x.shout(x.living()[0], 'no'); x.table.skip(0)
+  assert.equal(x.s().step, 'lost')
+  x.act(x.ghosts()[0], 'quote', 'Uncle Ken')
+  assert.match(x.tv(), /Uncle Ken/)
+  x.s().i = x.s().jobs.length - 1
+  x.table.skip(0)
+  assert.equal(x.s().step, 'said')
+  assert.ok(x.tv().includes(`It was ${word.replace("'", '&#39;')}`) && /Poppins/.test(x.tv()) && /Uncle Ken/.test(x.tv()))
+  x.table.skip(0); assert.equal(x.s().step, 'dawn')
+})
+
+test('Aunt Maud has something new to say about every word nobody gets', () => {
+  assert.ok(maudSays.length >= 8)
+  const x = sit(8), heard = new Set()
+  for (let i = 0; i < 99 && x.t.phase === 'play'; i++) { if (x.s().step === 'lost') heard.add(x.tv().match(/<span>(“[^”]+”)<\/span>/)[1]); x.table.skip(0) }
+  assert.equal(heard.size, x.t.last.points && 8)
+})
+
+test('whoever is last guesses at the last word, and finding it wins', () => {
+  for (let seed = 1; seed < 40; seed++) for (const n of [4, 5, 8]) {
+    const x = sit(n, {seed}), {s, t} = x
+    s().i = s().jobs.length - 2
+    t.playing.forEach((id, i) => { s().points[id] = [0, 900, 400, 1500, 300, 700, 250, 100][(i + seed) % 8] })
+    const low = [...t.playing].sort((a, b) => s().points[a] - s().points[b])[0]
+    s().step = 'lost'; x.table.skip(0)
+    assert.match(x.tv(), /Last word. It pays (twice|\d+ times) as much/)
+    x.to('haunt')
+    assert.ok(!x.ghosts().includes(low)); assert.equal(x.ghosts().length, 2)
+    x.land(...x.ghosts().map(x.pet)); x.shout(low, 'yes')
+    for (let i = 0; i < 4 && t.phase === 'play'; i++) x.table.skip(0)
+    assert.deepEqual(t.last.winners, [low])
   }
 })
 
@@ -210,7 +283,7 @@ test('a silly picture helps nobody, is never a giveaway, and only its own ghost 
     assert.ok(help.every(k => board.includes(k)) && bar.every(k => !board.includes(k)))
     for (const k of Object.values(pets)) assert.ok(board.includes(k) && !help.includes(k))
     assert.notEqual(pets[a], pets[b])
-    assert.ok(x.phone(a).title.includes(symbols[pets[a]][0]) && !x.phone(a).title.includes(symbols[pets[b]][0]))
+    assert.ok(x.phone(a).title.includes(symbols[pets[a]][0]) && /land on/.test(x.phone(a).title) && !x.phone(a).title.includes(symbols[pets[b]][0]))
   }
 })
 
@@ -221,7 +294,6 @@ test('after the last picture the word is lost once everybody has had a go, or ha
   assert.equal(x.s().step, 'haunt')
   x.act(d, 'blank')
   assert.equal(x.s().step, 'lost')
-  assert.match(x.tv(), /: rude/, 'and the bad shout is remembered')
 })
 
 test('time running out on a shout still gets it an answer', () => {
@@ -229,7 +301,7 @@ test('time running out on a shout still gets it an answer', () => {
     const x = sit(4), [c] = x.living()
     x.land(x.plain()[0]); x.act(c, 'buzz'); x.table.tick(1e9)
     assert.equal(x.s().step, 'judge')
-    how === 'no' ? x.act(x.ghosts()[1], 'no', 'far') : x.act(x.ghosts()[1], how)
+    for (const id of how === 'no' ? [x.ghosts()[1]] : [...x.ghosts()]) x.act(id, how, how === 'no' ? 'no' : true)
     assert.equal(x.s().step, step)
   }
   const x = sit(4)
@@ -254,14 +326,6 @@ test('handing the word to somebody else takes both ghosts, and nothing is paid t
   assert.deepEqual(points(), [300, 0, 0, 200, 150], 'and back again')
 })
 
-test('a ghost alone can change its mind, and back', () => {
-  const x = sit(3), [c, d] = x.living(), [a] = x.ghosts()
-  x.land(x.plain()[0]); x.shout(c, 'yes'); x.act(a, 'instead', d)
-  assert.deepEqual([c, d].map(id => x.s().points[id]), [0, 300])
-  x.act(a, 'instead', c)
-  assert.deepEqual([c, d].map(id => x.s().points[id]), [300, 0])
-})
-
 test('the ending says who won and who was slyest', () => {
   const x = sit(4), [c] = x.living(), [a] = x.ghosts()
   x.land(x.pet(a), x.plain()[0]); x.shout(c, 'rude'); x.land(x.plain()[1]); x.shout(c, 'yes')
@@ -281,7 +345,7 @@ test('a night with no word found has no winner', () => {
 })
 
 test('one phone: the word is shown only to the ghost, the table to everyone, and names are pressed', () => {
-  const x = sit(3, {passing: true})
+  const x = sit(4, {passing: true})
   x.to('peek')
   const [a] = x.ghosts(), word = x.s().jobs[0].word
   assert.match(x.phone(a).say, new RegExp(word, 'i'))
@@ -367,8 +431,9 @@ test('the cards: enough of them, with pictures that exist, and none that one pic
   assert.ok(all.length >= 180)
   assert.ok(all.filter(c => c.adult).length / all.length < .15)
   assert.equal(new Set(all.map(c => c.word)).size, all.length)
+  assert.equal(new Set(all.map(c => c.hint)).size, all.length, 'every word has a hint of its own')
   for (const {word, help, bar, hint} of all) {
-    assert.ok(hint, word)
+    assert.ok(hint && hint.length <= 42, word)
     assert.ok(help.length >= 6 && help.length <= 7, word)
     assert.equal(new Set([...help, ...bar]).size, help.length + bar.length, word)
     for (const id of [...help, ...bar]) assert.ok(symbols[id], `${word}: ${id}`)

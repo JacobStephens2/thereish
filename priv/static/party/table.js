@@ -141,7 +141,7 @@ export function makeTable(games, t) {
       t.bench = t.bench.filter(x => x.id !== id)
       if (!p) return
       // Their answers stay in the round; the game just stops waiting for them.
-      if (t.phase === 'play') t.gone[id] = p
+      if (t.phase === 'play') t.gone[id] = {...p, online: false}
       t.players = t.players.filter(x => x.id !== id)
       settle(now)
     },
