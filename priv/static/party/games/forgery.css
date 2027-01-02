@@ -69,9 +69,9 @@
 :where(.g-forgery) .desk header .photo{width:calc(16*var(--u));rotate:-3deg}
 :where(.g-forgery) .desk header>div{max-width:calc(118*var(--u))}
 :where(.g-forgery) .desk header p{font:400 calc(3.4*var(--u))/1.25 var(--typed);margin-bottom:calc(1*var(--u))}
-:where(.g-forgery) .desk h2{font-size:calc(6*var(--u));line-height:1.08}:where(.g-forgery) .desk h2.long{font-size:calc(4.7*var(--u))}:where(.g-forgery) .desk h2.quote{color:var(--red);animation:fg-pop .3s both}
+:where(.g-forgery) .desk h2{font-size:calc(6*var(--u));line-height:1.08}:where(.g-forgery) .desk h2.long{font-size:calc(4.8*var(--u))}:where(.g-forgery) .desk h2.longer{font-size:calc(3.9*var(--u))}:where(.g-forgery) .desk h2.quote{color:var(--red);animation:fg-pop .3s both}
 :where(.g-forgery) .gain{flex:none;margin-left:auto;text-align:right;font:400 calc(6.4*var(--u))/1.05 var(--display);color:var(--red);animation:fg-pop .35s .5s both}:where(.g-forgery) .gain b{display:block;font:700 calc(3.2*var(--u))/1.2 var(--body);color:var(--violet)}
-:where(.g-forgery) .desk header .busy{flex:none;width:calc(27*var(--u));margin:0 0 0 auto;padding:calc(1*var(--u)) calc(1.5*var(--u));background:#4a2196;color:#fff;border-radius:calc(1*var(--u));font:700 calc(2.9*var(--u))/1.2 var(--body);text-align:center}:where(.g-forgery) .desk:has(.busy) header>div{max-width:calc(112*var(--u))}
+:where(.g-forgery) .desk header .busy{flex:none;width:calc(27*var(--u));margin:0 0 0 auto;padding:calc(1*var(--u)) calc(1.5*var(--u));background:#4a2196;color:#fff;border-radius:calc(1*var(--u));font:700 calc(2.9*var(--u))/1.2 var(--body);text-align:center}:where(.g-forgery) .desk:has(.busy) header>div{max-width:calc(112*var(--u))}:where(.g-forgery) .desk:has(.busy):has(.n4,.grid) header p:not(.busy){font-size:calc(3*var(--u));white-space:nowrap}:where(.g-forgery) .desk:has(.gain):has(.n4,.grid) header p{font-size:calc(3*var(--u))}
 @keyframes fg-pop{from{scale:.3;opacity:0}60%{scale:1.12;opacity:1}}
 :where(.g-forgery) .sheets{display:flex;justify-content:center;gap:calc(3.4*var(--u))}
 :where(.g-forgery) .sheets>li{width:calc(53*var(--u));transition:opacity .4s}:where(.g-forgery) .sheets.n2>li{width:calc(66*var(--u))}:where(.g-forgery) .sheets.n1>li{width:calc(92*var(--u))}
@@ -98,7 +98,7 @@
 :where(.g-forgery) .sheets.n4 footer{inset:calc(2*var(--u)) calc(1.5*var(--u)) calc(2*var(--u)) auto;width:calc(26*var(--u));height:auto;border:0;border-left:calc(.25*var(--u)) solid #33145f66}
 :where(.g-forgery) .sheets.n4 .rose{width:calc(30*var(--u));left:auto;right:calc(-1*var(--u));top:calc(-4*var(--u));translate:none}:where(.g-forgery) .sheets.n4 article{overflow:visible}
 :where(.g-forgery) .sheets.n4 .xl{--f:7}:where(.g-forgery) .sheets.n4 .l{--f:5}:where(.g-forgery) .sheets.n4 .m{--f:4.2}:where(.g-forgery) .sheets.n4 .s{--f:3.6}
-:where(.g-forgery) .sheets.n4 .fell{position:absolute;top:100%;left:0;right:0;margin-top:calc(1*var(--u));white-space:nowrap}:where(.g-forgery) .sheets.n4 .fell .fav{position:absolute;right:calc(1.5*var(--u));top:calc(-26.4*var(--u));margin:0}
+:where(.g-forgery) .sheets.n4 .fell{position:absolute;top:100%;left:0;right:0;margin-top:calc(1*var(--u))}:where(.g-forgery) .sheets.n4 .fell .fav{position:absolute;right:calc(1.5*var(--u));bottom:calc(100% + (var(--h,22.5) - 1.6)*var(--u));margin:0;white-space:nowrap}
 :where(.g-forgery) .fell.many li{font-size:calc(2.6*var(--u));margin-inline:calc(.6*var(--u));gap:calc(.5*var(--u))}:where(.g-forgery) .fell.many .face{width:calc(3.8*var(--u));height:calc(3.8*var(--u))}
 :where(.g-forgery) .desk:has(.grid) header{min-height:calc(13*var(--u))}:where(.g-forgery) .desk:has(.grid) .photo{width:calc(11*var(--u))}
 /* The last vote has a sheet from everybody: two rows, each with its ink at the foot. */
@@ -107,11 +107,16 @@
 :where(.g-forgery) .sheets.grid article{height:calc(23.5*var(--u));padding:calc(3*var(--u)) calc(1.6*var(--u)) calc(6*var(--u))}
 :where(.g-forgery) .sheets.grid footer{inset:auto calc(2*var(--u)) calc(.4*var(--u));height:calc(5.6*var(--u))}
 :where(.g-forgery) .sheets.grid .rose{width:calc(24*var(--u))}:where(.g-forgery) .sheets.grid .sign{font-size:calc(4.2*var(--u))}:where(.g-forgery) .sheets.grid .tab i{font-size:calc(3.2*var(--u))}
-:where(.g-forgery) .sheets.grid .xl{--f:5.4}:where(.g-forgery) .sheets.grid .l{--f:4.2}:where(.g-forgery) .sheets.grid .m{--f:3.2}:where(.g-forgery) .sheets.grid .s{--f:3}:where(.g-forgery) .desk:has(.grid) h2{font-size:calc(4.3*var(--u))}:where(.g-forgery) .desk:has(.grid) header p{margin-bottom:calc(.4*var(--u))}
+:where(.g-forgery) .sheets.grid .xl{--f:5.4}:where(.g-forgery) .sheets.grid .l{--f:4.2}:where(.g-forgery) .sheets.grid .m{--f:3.2}:where(.g-forgery) .sheets.grid .s{--f:3}:where(.g-forgery) .desk:has(.grid) h2{font-size:calc(4.3*var(--u))}:where(.g-forgery) .desk:has(.grid) h2.longer{font-size:calc(3.6*var(--u))}:where(.g-forgery) .desk:has(.grid) header p{margin-bottom:calc(.4*var(--u))}
 :where(.g-forgery) .sheets.grid .stamp{font-size:calc(3.5*var(--u));rotate:-4deg;padding:calc(.3*var(--u)) calc(1*var(--u));border-width:calc(.5*var(--u));outline:0}
-:where(.g-forgery) .sheets.grid .seal{right:calc(-1.5*var(--u));bottom:calc(-3.5*var(--u));width:calc(12*var(--u))}
+:where(.g-forgery) .sheets.grid .seal{right:calc(-1.5*var(--u));bottom:calc(-.6*var(--u));width:calc(8.8*var(--u))}
 :where(.g-forgery) .sheets.grid .fell{position:absolute;top:100%;left:0;right:0;margin-top:calc(.8*var(--u))}:where(.g-forgery) .sheets.grid .fell li{font-size:calc(2.6*var(--u));margin:0 calc(.5*var(--u)) calc(.5*var(--u));gap:calc(.4*var(--u))}
 :where(.g-forgery) .sheets.grid .fell .face{width:calc(3.6*var(--u));height:calc(3.6*var(--u))}:where(.g-forgery) .sheets.grid .fell .fav{font-size:calc(3.3*var(--u));padding:calc(.6*var(--u)) calc(1.2*var(--u))}
+/* Everybody who voted, with room for two rows of names, or three when the table is full. */
+:where(.g-forgery) .sheets:is(.n4,.grid).counted{row-gap:calc(13.4*var(--u))}:where(.g-forgery) .sheets.n4 .fell::before,:where(.g-forgery) .sheets.grid .fell::before{display:none}
+:where(.g-forgery) .sheets.n4.crowd{--h:19;row-gap:calc(16.5*var(--u))}:where(.g-forgery) .sheets.n4.crowd .fell li:not(.fav){margin-bottom:calc(.2*var(--u))}:where(.g-forgery) .sheets.n4.crowd article{height:calc(19*var(--u));padding-block:calc(2.6*var(--u)) 0}:where(.g-forgery) .sheets.n4.crowd .xl{--f:6}:where(.g-forgery) .sheets.n4.crowd .l{--f:4.6}:where(.g-forgery) .sheets.n4.crowd .m{--f:3.8}:where(.g-forgery) .sheets.n4.crowd .s{--f:3.2}
+/* Two rows of paper need the whole desk, so the ink and the stamp are put away. */
+.tv.g-forgery:has(.desk .n4,.desk .grid)::before{background-size:calc(48*var(--u)) auto,0,0,calc(178*var(--u)) 100%}.tv.g-forgery.dusk:has(.desk .n4,.desk .grid)::before{background-size:calc(48*var(--u)) auto,0,0,0}
 :where(.g-forgery) .desk:has(.n4) header{min-height:calc(16*var(--u))}:where(.g-forgery) .desk:has(.n4) .photo{width:calc(13.5*var(--u))}
 :where(.g-forgery) .fell li{animation:fg-pop .3s calc(var(--k,0)*.12s) both}:where(.g-forgery) .hit .fell li:not(.fav){animation:none}
 :where(.g-forgery) .fell .fav{background:#4a2196;color:#fff;padding:calc(1*var(--u)) calc(1.6*var(--u));border-radius:9em;font-size:calc(3.4*var(--u));animation:fg-pop .3s .7s both}:where(.g-forgery) .fell .fav.no{background:var(--red);font-size:calc(2.8*var(--u))}
@@ -168,7 +173,7 @@
 :where(.g-forgery) .note{font:400 calc(4.2*var(--u))/1.25 var(--typed);color:var(--red);text-wrap:balance;animation:fg-pop .35s .7s both}
 :where(.g-forgery) .ledger ol{width:calc(120*var(--u));display:grid;gap:calc(1*var(--u))}
 :where(.g-forgery) .ledger li{display:grid;grid-template-columns:calc(6*var(--u)) calc(30*var(--u)) 1fr calc(16*var(--u));align-items:center;gap:calc(2*var(--u));text-align:left}
-:where(.g-forgery) .ledger .face{width:calc(6*var(--u));height:calc(6*var(--u))}:where(.g-forgery) .ledger b{font-size:calc(3.6*var(--u))}
+:where(.g-forgery) .ledger .face{width:calc(6*var(--u));height:calc(6*var(--u))}:where(.g-forgery) .ledger b{font-size:calc(3.6*var(--u))}:where(.g-forgery) .ledger:has(li:nth-child(7)){gap:calc(2.4*var(--u))}:where(.g-forgery) .ledger li:nth-last-child(n+7),:where(.g-forgery) .ledger li:nth-last-child(n+7)~li{margin-block:calc(-.4*var(--u))}
 :where(.g-forgery) .ledger i{height:calc(3.4*var(--u));width:calc(var(--w)*100% + .5*var(--u));background:repeating-linear-gradient(90deg,#4a2196 0 calc(.5*var(--u)),#6d42bd 0 calc(1*var(--u)));transform-origin:0;animation:fg-ink .7s calc(var(--i)*.1s) both}@keyframes fg-ink{from{scale:0 1}}
 :where(.g-forgery) .ledger span{font:400 calc(4.4*var(--u))/1 var(--display);text-align:right}
 

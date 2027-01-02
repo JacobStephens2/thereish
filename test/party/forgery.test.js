@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {holds, play} from './harness.js'
-import game, {copy, close, stakeOf, near, plan, seconds, starOf, score, pays, running} from '../../priv/static/party/games/forgery.js'
+import game, {copy, close, canWin, near, plan, seconds, starOf, score, pays, running} from '../../priv/static/party/games/forgery.js'
 import {prompts, last, examples} from '../../priv/static/party/content/forgery.js'
 import {makeTable, newTable} from '../../priv/static/party/table.js'
 import {Nope, text} from '../../priv/static/party/kit.js'
@@ -69,11 +69,11 @@ test('the reasons add up to the points', () => {
   assert.deepEqual(pays(s).filter(p => p.to === 'a').map(p => [p.kind, p.n]), [['spotted', 100], ['fooled', 100], ['approved', 100]])
 })
 test('the last vote has one price for everything, and two sheets stay in doubt to the end', () => {
-  const s = desk([REAL, ...FAKES, {id: 'D', text: 'z', by: ['c']}, {id: 'E', text: 'w', by: ['d']}], {a: 'C', b: 'B', c: 'A', d: 'C'}, {act: 4, fav: 'B', stake: 500})
+  const s = desk([REAL, ...FAKES, {id: 'D', text: 'z', by: ['c']}, {id: 'E', text: 'w', by: ['d']}], {a: 'C', b: 'B', c: 'A', d: 'C'}, {act: 4, fav: 'B'})
   score(s)
-  assert.deepEqual(s.points, {t: 500, a: 500, b: 500, c: 500, d: 0})
+  assert.deepEqual(s.points, {t: 200, a: 200 + 0, b: 200, c: 200, d: 0})
   assert.deepEqual(s.beats, [['D', 'E'], ['B'], ['A', 'C']])
-  for (const votes of [{a: 'A', b: 'A'}, {a: 'B', b: 'A'}, {a: 'C', b: 'B'}, {}]) assert.equal(running(desk([REAL, ...FAKES], votes, {act: 4, stake: 200})).at(-1).length, 2)
+  for (const votes of [{a: 'A', b: 'A'}, {a: 'B', b: 'A'}, {a: 'C', b: 'B'}, {}]) assert.equal(running(desk([REAL, ...FAKES], votes, {act: 4})).at(-1).length, 2)
 })
 test('the comeback round is for those behind, never for a leader, unless all are level', () => {
   const g = ids => ({ids, shuffle: x => [...x].reverse()}), at = points => { const r = seconds({points}, g(Object.keys(points))); return [[...r.again].sort().join(''), r.tied.length, r.level] }
@@ -92,18 +92,36 @@ test('one card pays two votes at most, and a subject nobody spotted is paid as a
   const s = desk([REAL, ...FAKES], {a: 'C', b: 'C', c: 'B', d: 'B'}, {fav: 'B'})
   score(s)
   assert.deepEqual(s.points, {t: 100, a: 200, b: 200, c: 0, d: 0})
-  const last = desk([REAL, ...FAKES], {b: 'A', c: 'B', d: 'B'}, {act: 4, stake: 400, fav: 'B'})
+  const last = desk([REAL, ...FAKES], {b: 'A', c: 'B', d: 'B'}, {act: 4, fav: 'B'})
   score(last)
-  assert.deepEqual(last.points, {t: 400, a: 400, b: 400, c: 0, d: 0})
+  assert.deepEqual(last.points, {t: 200, a: 200, b: 200, c: 0, d: 0})
 })
-test('last place passes the leader if every friend spots them, and nobody gains by voting wrong on purpose', () => {
-  for (const n of [3, 4, 8]) for (const lead of [0, 300, 900, 1700]) {
-    const ids = NAMES.slice(0, n), star = ids[1], points = {...nobody(ids), [ids[0]]: lead}, stake = stakeOf({points, star}, {ids})
-    assert.ok(stake >= 200 && stake * (n - 1) > lead + stake, `${stake} against ${lead}`)
+test('the TV says last place can still win only when it is so, and nobody gains by voting wrong on purpose', () => {
+  for (const n of [3, 4, 8]) for (const lead of [0, 100, 300, 900]) {
+    const ids = NAMES.slice(0, n), star = ids[1], points = {...nobody(ids), [ids[0]]: lead}
     const cards = [{id: 'A', text: 'true', by: [star], real: true}, {id: 'B', text: 'x', by: [ids[2]]}, {id: 'C', text: 'y', by: ['house']}]
-    const gap = pick => { const s = desk(cards, {[ids[0]]: pick}, {act: 4, stake, order: [star], points: {...points}, fooled: nobody(ids), spotted: nobody(ids), known: nobody(ids)}); score(s); return ids.slice(1).map(id => s.points[ids[0]] - s.points[id]) }
+    const after = votes => { const s = desk(cards, votes, {act: 4, order: [star], points: {...points}, fooled: nobody(ids), spotted: nobody(ids), known: nobody(ids)}); score(s); return s.points }
+    const all = after(Object.fromEntries(ids.slice(2).map(id => [id, 'A'])))
+    assert.equal(all[star], Math.min(2, n - 2) * 200)
+    assert.equal(canWin({points, star}, {ids}), lead < (n > 3 ? 400 : 200))
+    const gap = pick => { const p = after({[ids[0]]: pick}); return ids.slice(1).map(id => p[ids[0]] - p[id]) }
     for (const wrong of ['B', 'C']) gap('A').forEach((lead, i) => assert.ok(lead >= gap(wrong)[i]))
   }
+})
+test('in the comeback round only the two it is about are paid for fooling', () => {
+  const votes = {a: 'C', b: 'A', c: 'B', d: 'B'}, round = more => { const s = desk([REAL, ...FAKES], votes, {act: 3, again: ['t', 'a'], level: false, fav: 'C', ...more}); score(s); return s.points }
+  assert.deepEqual(round(), {t: 100, a: 200, b: 100 + 100, c: 0, d: 0})
+  assert.deepEqual(round({level: true}), {t: 100, a: 200, b: 100 + 200, c: 0, d: 0})
+  const known = desk([REAL, ...FAKES], {a: 'A', b: 'A', c: 'A'}, {act: 3, again: ['t', 'a'], level: false})
+  score(known)
+  assert.equal(known.points.t, 300)
+})
+test('a long answer ends at a whole word', () => {
+  const {t, table, act} = sit(4), long = 'I would like to say that none of this was my idea and that I only came here for the cheese and then'
+  assert.equal(table.phone(t.playing[0], 1000).controls[0].max, 91)
+  act(t.playing[0], 'truth', long); act(t.playing[1], 'truth', 'x'.repeat(200))
+  assert.equal(t.s.said[t.playing[0]][t.playing[0]], 'I would like to say that none of this was my idea and that I only came here for the cheese')
+  assert.equal(t.s.said[t.playing[1]][t.playing[1]].length, 90)
 })
 test('of two forgeries that fooled as many, the one the subject approved is the forgery of the night', () => {
   const s = desk([REAL, ...FAKES], {c: 'B', d: 'C'}, {fav: 'C'})

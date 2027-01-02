@@ -1,8 +1,7 @@
 // Everyone answers once as themselves and forges a friend. The room then tries to
 // pick each person's real words out of the forgeries. Half the people are voted on
 // after one forgery each, the rest after another. Three or four people have time for
-// second turns. In the last vote everybody forges the same person, and it pays enough
-// for them to win from last place.
+// second turns. In the last vote everybody forges whoever is last, for double points.
 import {html, raw, line, same, plain, list, count, Nope} from '../kit.js'
 import {face} from '../faces.js'
 import {prompts, examples, last} from '../content/forgery.js'
@@ -23,7 +22,12 @@ export function copy(text, like) {
   return like.endsWith('.') && /[\p{L}\p{N}]$/u.test(t) ? t + '.' : t
 }
 // A space before a full stop is a habit of the thumb, and only one person here has it.
-const typed = (value, max) => line(value, max).replace(/\s+([.,!?;:…]+)(?=\s|$)/g, '$1')
+// A line that is too long ends at a whole word. The phone lets one letter more be typed
+// than fits, which is how a line that was stopped is told from one that just fitted.
+function typed(value, max) {
+  const t = line(value, max + 1).replace(/\s+([.,!?;:…]+)(?=\s|$)/g, '$1'), all = [...t]
+  return all.length <= max ? t : [...all.join('').replace(/^(.{20,})\s\S*$/u, '$1')].slice(0, max).join('')
+}
 const alike = (a, b) => a === b || same(a, b)
 
 // Two lines a voter could not tell apart: enough of the same telling words.
@@ -74,13 +78,14 @@ export function starOf(s, g) {
   const fresh = tied.filter(id => !s.again.includes(id)), left = fresh.length ? fresh : tied
   return {star: left[0], tied: tied.length > 1 ? tied : [], level: tied.length === g.ids.length, hat: left.length > 1}
 }
-// What everything in the last vote pays: if every friend spots the star, the star passes
-// the leader, though the leader is paid for spotting too. One price for all of it
-// means that nobody gains by voting for what they know is wrong.
-export function stakeOf(s, g) {
-  const gap = Math.max(...g.ids.map(id => s.points[id])) - s.points[s.star]
-  return Math.max(EACH * 2, (Math.floor(gap / Math.max(1, g.ids.length - 2) / 100) + 1) * 100)
+// The last vote pays double: enough to settle a close night, not to undo one. The TV
+// only says that last place can still win when that is so.
+// That takes two friends who spot them, and the lowest two will do.
+export function canWin(s, g) {
+  const rest = g.ids.filter(id => id !== s.star).map(id => s.points[id]).sort((a, b) => a - b)
+  return rest.every((n, i) => n + (i < 2 ? EACH * 2 : 0) < s.points[s.star] + EACH * 4)
 }
+
 // Prompts for an evening should not come back to the same thing: one about parking is
 // enough. A few more than needed are dealt, and those with most in common are left.
 const PLAIN = new Set('frie some text says answ writ note firs line ever very with from than there this that they what when have been were asks tell shou name about into after next befo'.split(' ').map(w => w.slice(0, 4)))
@@ -112,7 +117,7 @@ const called = (g, id) => id === HOUSE ? 'the game' : g.name(id)
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1)
 
 const target = s => s.order[s.at]
-const each = s => s.act === FINAL ? s.stake : EACH
+const each = s => s.act === FINAL ? EACH * 2 : EACH
 // The sheets somebody owes right now. Each has its own moment and its own clock, so
 // a slow writer loses one at most. A phone going round does two in its first visit.
 const sheets = (s, g, pid) => s.late ? s.order.filter(id => id === pid) : g.passing && s.act === 1 ? s.jobs[pid].slice(0, 2) : [s.jobs[pid][s.page]]
@@ -162,19 +167,20 @@ function nextCase(s, g) {
   }
   s.next = s.act === 2 && small(g) && !g.passing ? 'again' : 'last'
   if (s.next === 'again') Object.assign(s, seconds(s, g))
-  else { Object.assign(s, starOf(s, g)); s.stake = stakeOf(s, g) }
+  else Object.assign(s, starOf(s, g))
   return 'lap'
 }
 
-// No card pays anybody more than two votes' worth, or one in the last vote, so that
-// nobody runs away with the night. Only the star is paid for every friend who spots them.
-const most = s => s.act === FINAL ? s.stake : EACH * 2
-const fooledPay = (s, c) => Math.min(most(s), votesFor(s, c).length * each(s))
-const likedPay = (s, c) => Math.min(EACH, most(s) - fooledPay(s, c))
+// No card pays anybody more than two votes' worth, so that nobody runs away with the
+// night. In the comeback round only the two it is about are paid for fooling, and being
+// spotted pays them for three friends: the others have a lead to defend.
+const helper = (s, f) => s.act === AGAIN && !s.level && !s.again.includes(f)
+const fooledPay = (s, c, f) => helper(s, f) ? 0 : Math.min(EACH * 2, votesFor(s, c).length * each(s))
+const likedPay = (s, c, f) => Math.min(EACH, EACH * 2 - fooledPay(s, c, f))
 // A subject nobody spotted is a mystery, and that is worth something too.
 function ownPay(s) {
   const n = votesFor(s, real(s)).length
-  return !n ? Object.keys(s.votes).length ? EACH : 0 : s.act === FINAL ? n * each(s) : Math.min(most(s), n * EACH)
+  return n ? Math.min(s.act === AGAIN && !s.level ? 3 : 2, n) * each(s) : Object.keys(s.votes).length ? EACH : 0
 }
 
 // Everything this case pays, and why. The score and the phones both read it.
@@ -188,8 +194,8 @@ export function pays(s) {
       if (ownPay(s)) out.push({to: target(s), n: ownPay(s), kind: who.length ? 'known' : 'mystery', who})
       for (const to of people(c)) out.push({to, n: n + TWIN - EACH, kind: 'twin'})
     } else for (const to of people(c)) {
-      if (who.length) out.push({to, n: fooledPay(s, c), kind: 'fooled', who})
-      if (c.id === s.fav && likedPay(s, c)) out.push({to, n: likedPay(s, c), kind: 'approved'})
+      if (who.length) out.push({to, n: fooledPay(s, c, to), kind: 'fooled', who})
+      if (c.id === s.fav && likedPay(s, c, to)) out.push({to, n: likedPay(s, c, to), kind: 'approved'})
     }
   }
   return out
@@ -214,9 +220,9 @@ const SAYS = {
 function receipt(s, g, pid) {
   const all = pays(s).filter(p => p.to === pid), mine = all.filter(p => p.kind !== 'twin' || s.step === 'twin'), sum = mine.reduce((n, p) => n + p.n, 0)
   const pick = s.cards.find(c => c.id === s.votes[pid]), wrong = pick && !pick.real ? `Fooled by ${list(pick.by.map(f => called(g, f)))}` : ''
-  const why = mine.map(p => `${SAYS[p.kind](s, g, p)}, +${p.n}.`)
+  const why = mine.map(p => `${SAYS[p.kind](s, g, p)}${p.n ? `, +${p.n}` : ''}.`)
   if (sum) return {say: `+${sum}`, hint: [...why, wrong && wrong + '.'].filter(Boolean).join(' ')}
-  return all.length ? {say: 'Wait for it'} : wrong ? {say: wrong} : {}
+  return all.length ? mine.length ? {say: why[0].slice(0, -1)} : {say: 'Wait for it'} : wrong ? {say: wrong} : {}
 }
 
 // Which sheets are stamped together, and in what order. It follows the vote, so
@@ -256,7 +262,7 @@ function offer(s, g) {
   const usual = !cast.length ? 'silent' : !right.length ? 'none' : !wrong.length ? 'all' : 'some'
   // With two voters who disagree, each of them gets a line to their name.
   const [a, b] = special.length > 1 && cast.length < 3 && split ? special : [special.length ? g.pick(special) : 'silent', usual]
-  const fill = deck => g.deal(deck, 1)[0].replaceAll('{r}', () => g.name(right[0])).replaceAll('{w}', () => g.name(wrong[0])).replaceAll('{f}', () => `‘${s.cards.find(c => c.id === s.fav).text}’`)
+  const fill = deck => g.deal(deck, 1)[0].replaceAll('{r}', () => g.name(right[0])).replaceAll('{w}', () => g.name(wrong[0])).replaceAll('{f}', () => `‘${s.cards.find(c => c.id === s.fav).text.replace(/^["'“”‘’]+|["'“”‘’]+$/g, '')}’`)
   s.offer = {a: fill(a), b: fill(b)}
 }
 
@@ -280,7 +286,9 @@ function example(s, g, told) {
 }
 const size = t => t.length < 19 ? 'xl' : t.length < 40 ? 'l' : t.length < 64 ? 'm' : 's'
 
-const approval = (s, g, c) => html`<li class="fav">${people(c).length ? `${g.name(target(s))} approves${likedPay(s, c) ? ` +${likedPay(s, c)}${people(c).length > 1 ? ' each' : ''}` : ''}` : `${g.name(target(s))} prefers the game`}</li>`
+const approval = (s, g, c) => { const who = people(c), n = who.length && likedPay(s, c, who[0]); return html`<li class="fav">${g.name(target(s))} ${!who.length ? 'prefers the game' : `approves${n ? ` +${n}${who.length > 1 ? ' each' : ''}` : ''}`}</li>` }
+// What the forger said may be quoted in the last word, which then has its own marks.
+const quoted = t => t.includes('‘') ? t : `“${t}”`
 const INSULTS = ['“How dare you”', '“Not in a hundred years”', '“The nerve”', '“Who, me?”']
 
 // The one picture the whole game turns on: a person's file and the sheets that
@@ -289,16 +297,16 @@ function desk(s, g, {kicker, head, mood = 'calm', gain = 0, now = [], enter = fa
   const on = only ? s.cards.filter(c => only.includes(c.id)) : s.cards
   const id = target(s), blank = s.step === 'blank', out = blank ? s.cards.map(c => c.id) : s.beats.slice(0, s.beat + 1).flat(), shut = !blank && s.beat >= 0 && lastStamp(s)
   return html`${WORN}<section class="desk ${now.length ? 'hit' : ''} ${enter ? 'enter' : ''}">
-    <header>${photo(g, id, mood)}<div><p>${kicker}</p><h2 class="${quote ? 'quote' : ''} ${String(head).length > 48 ? 'long' : ''}">${head}</h2></div>${gain ? html`<strong class="gain"><b>${g.name(id)}</b>+${gain}</strong>` : busy ? html`<p class="busy">${busy}</p>` : ''}</header>
-    <ol class="sheets n${on.length} ${on.length > 4 ? 'grid' : ''}">${on.map((c, i) => {
+    <header>${photo(g, id, mood)}<div><p>${kicker}</p><h2 class="${quote ? 'quote' : ''} ${String(head).length > 60 ? 'longer' : String(head).length > 26 ? 'long' : ''}">${head}</h2></div>${gain ? html`<strong class="gain"><b>${g.name(id)}</b>+${gain}</strong>` : busy ? html`<p class="busy">${busy}</p>` : ''}</header>
+    <ol class="sheets n${on.length} ${on.length > 4 ? 'grid' : ''} ${faces && (on.length > 4 || on.some(c => votesFor(s, c).length > 2)) ? 'counted' : ''} ${faces && on.some(c => votesFor(s, c).length > 4) ? 'crowd' : ''}">${on.map((c, i) => {
       const shown = out.includes(c.id), forged = shown && !c.real, genuine = shown && c.real, v = votesFor(s, c), by = forgers(c)
-      const paid = f => f === HOUSE ? 0 : blank ? each(s) : fooledPay(s, c)
+      const paid = f => f === HOUSE ? 0 : blank ? each(s) : fooledPay(s, c, f)
       return html`<li data-key="${c.id}" style="--i:${i};--s:${Math.max(0, now.indexOf(c.id))}" class="${forged ? 'forged' : ''} ${genuine ? 'real' : ''} ${now.includes(c.id) ? 'fresh' : ''} ${shut && forged ? 'spent' : ''}">
         <article>${ROSE}<span class="tab"><i>${c.id}</i>${forged ? html`<span class="by">${by.map(f => html`<span>${f === HOUSE ? LAMP : face(g.color(f), paid(f) ? 'win' : 'calm', 40)}<b>${cap(called(g, f))}</b>${paid(f) ? html`<em>+${paid(f)}</em>` : ''}</span>`)}</span>` : ''}</span>
           <p class="${size(c.text)}">${c.text}</p>
           <footer>${forged ? html`<span class="stamp">Forged</span>` : html`<span class="sign">${g.name(id)}</span>`}${genuine ? html`<span class="seal">${SEAL}${face(g.color(id), mood, 60)}</span>` : ''}</footer>
         </article>
-        <ul class="fell ${v.length > 3 ? 'many' : ''}">${faces && (s.act !== FINAL || shown || only) ? html`${v.map((p, k) => html`<li data-key="${p}" style="--k:${k}">${face(g.color(p), forged ? 'sad' : genuine ? 'win' : 'calm', 40)}<b>${g.name(p)}</b>${genuine && v.length < 4 ? html`<em>+${each(s)}</em>` : ''}</li>`)}${genuine && v.length > 3 ? html`<li><em>+${each(s)} each</em></li>` : ''}${forged && s.fav === c.id ? approval(s, g, c) : ''}${forged && s.fav === 'none' ? html`<li class="fav no">${g.name(id)}: ${INSULTS[i % INSULTS.length]}</li>` : ''}` : ''}</ul>
+        <ul class="fell ${v.length > 2 ? 'many' : ''}">${faces && (s.act !== FINAL || shown || only) ? html`${v.map((p, k) => html`<li data-key="${p}" style="--k:${k}">${face(g.color(p), forged ? 'sad' : genuine ? 'win' : 'calm', 40)}<b>${g.name(p)}</b>${genuine && v.length < 2 ? html`<em>+${each(s)}</em>` : ''}</li>`)}${genuine && v.length > 1 ? html`<li><em>+${each(s)} each</em></li>` : ''}${forged && s.fav === c.id ? approval(s, g, c) : ''}${forged && s.fav === 'none' ? html`<li class="fav no">${g.name(id)}: ${INSULTS[i % INSULTS.length]}</li>` : ''}` : ''}</ul>
       </li>`
     })}</ol></section>`
 }
@@ -328,7 +336,7 @@ function stamped(s, g, now) {
   const out = s.beats.slice(0, s.beat + 1).flat().includes(real(s).id), truth = now.includes(real(s).id)
   return desk(s, g, {
     kicker: s.step === 'said' ? verdict(s, g) : s.fav === 'none' && !out ? `${g.name(id)} says none of these will do` : them(s, g, id),
-    head: s.step === 'said' ? s.word ? `“${s.offer[s.word]}”` : `${g.name(id)} has nothing to add` : truth || !cards.length ? verdict(s, g) : fooling(s, g, cards), quote: !!s.word,
+    head: s.step === 'said' ? s.word ? quoted(s.offer[s.word]) : `${g.name(id)} has nothing to add` : truth || !cards.length ? verdict(s, g) : fooling(s, g, cards), quote: !!s.word,
     only: pair(s), mood: !out ? s.fav === 'none' ? 'sad' : 'calm' : found ? 'win' : 'sad', gain: out ? ownPay(s) : 0, faces: true, now,
   })
 }
@@ -341,11 +349,11 @@ const spot = (s, g, now = []) => alone(s) ? solo(s, g, alone(s)) : s.step === 't
 function solo(s, g, c) {
   const id = target(s), name = g.name(id), v = votesFor(s, c), told = s.step !== 'tease', n = v.length
   const head = !told ? `${n < 3 ? list(v.map(g.name)) : n} ${n === 1 ? 'believes' : 'believe'} this is ${name}`
-    : s.step === 'said' ? s.word ? `“${s.offer[s.word]}”` : `${name} has nothing to add`
+    : s.step === 'said' ? s.word ? quoted(s.offer[s.word]) : `${name} has nothing to add`
     : c.real ? verdict(s, g) : `${cap(list(c.by.map(f => called(g, f))))} wrote it`
   return html`${WORN}<section class="solo ${told ? 'told' : ''}"><p class="ask">${them(s, g, id)}</p><article class="${told ? c.real ? 'real fresh' : 'forged fresh' : ''}">${ROSE}<p class="${size(c.text)}">${c.text}</p><footer><span class="sign">${name}</span>${!told ? '' : c.real ? html`<span class="seal">${SEAL}${face(g.color(id), n ? 'win' : 'sad', 60)}</span>` : html`<span class="stamp">Forged</span>`}</footer></article>
     <h2 class="${s.step === 'said' && s.word ? 'quote' : ''} ${head.length > 34 ? 'long' : ''}">${head}</h2>
-    <ul>${told && c.real && n ? html`<li class="paid">${face(g.color(id), 'win', 60)}<b>${name}</b><em>+${ownPay(s)}</em></li>` : ''}${told && !c.real ? people(c).map(f => html`<li class="paid">${face(g.color(f), 'win', 60)}<b>${g.name(f)}</b><em>+${fooledPay(s, c)}</em></li>`) : ''}${v.map(p => html`<li data-key="${p}">${face(g.color(p), !told ? 'calm' : c.real ? 'win' : 'sad', 60)}<b>${g.name(p)}</b>${told && c.real ? html`<em>+${each(s)}</em>` : ''}</li>`)}${told && s.fav === c.id ? approval(s, g, c) : ''}</ul></section>`
+    <ul>${told && c.real && n ? html`<li class="paid">${face(g.color(id), 'win', 60)}<b>${name}</b><em>+${ownPay(s)}</em></li>` : ''}${told && !c.real ? people(c).map(f => html`<li class="paid">${face(g.color(f), 'win', 60)}<b>${g.name(f)}</b><em>+${fooledPay(s, c, f)}</em></li>`) : ''}${v.map(p => html`<li data-key="${p}">${face(g.color(p), !told ? 'calm' : c.real ? 'win' : 'sad', 60)}<b>${g.name(p)}</b>${told && c.real ? html`<em>+${each(s)}</em>` : ''}</li>`)}${told && s.fav === c.id ? approval(s, g, c) : ''}</ul></section>`
 }
 function lastWord(s, g, pid) {
   const got = receipt(s, g, pid)
@@ -378,7 +386,7 @@ export default {
   setup(g) {
     const zero = () => Object.fromEntries(g.ids.map(id => [id, 0]))
     const order = g.shuffle(g.ids), had = [], cards = fresh(g, order.length, had)
-    const s = {step: 'example', act: 1, page: 0, late: false, at: -1, cases: 0, cards: [], star: null, again: [], points: zero(), fooled: zero(), spotted: zero(), known: zero(), stake: 0, next: '', level: false, tied: [], hat: false, topics: had, redo: {}, best: null,
+    const s = {step: 'example', act: 1, page: 0, late: false, at: -1, cases: 0, cards: [], star: null, again: [], points: zero(), fooled: zero(), spotted: zero(), known: zero(), next: '', level: false, tied: [], hat: false, topics: had, redo: {}, best: null,
       ...plan(g, order), said: Object.fromEntries(order.map(id => [id, {}])), prompt: Object.fromEntries(order.map((id, i) => [id, cards[i]])), sample: {...g.deal('examples', 1)[0], ids: g.shuffle(g.ids).slice(0, 2), flip: g.rand() < .5}}
     s.order = s.halves[0]
     return s
@@ -436,13 +444,13 @@ export default {
           id: `w${s.act}-${s.page}-${s.late}-${to}-${own ? 0 : s.redo[pid] || 0}`,
           title: own ? s.late ? 'Write as yourself. We need the truth.' : 'Write as yourself. Tell the truth.' : `Write as ${name}. Fool the others.`,
           say: own ? s.prompt[to].you : them(s, g, to), hint: !own && s.redo[pid] ? 'Somebody wrote nearly that. Try another.' : '',
-          controls: [{kind: 'text', name: own ? 'truth' : 'forgery', placeholder: own ? 'Your very words' : `${name}'s very words`, max: s.act === FINAL ? LAST_MAX : MAX, rows: 3, button: 'Hand it in'}],
+          controls: [{kind: 'text', name: own ? 'truth' : 'forgery', placeholder: own ? 'Your very words' : `${name}'s very words`, max: (s.act === FINAL ? LAST_MAX : MAX) + 1, rows: 3, button: 'Hand it in'}],
         }
       },
       tv(s, g) {
         const owing = g.ids.filter(id => owed(s, g, id).length).map(g.name), star = s.act === FINAL && g.name(s.star)
         const head = s.late ? `Still waiting for the truth${owing.length ? ` from ${list(owing)}` : ''}` : star ? `Everybody writes as ${star}` : s.act === AGAIN ? s.page ? 'One more forgery each' : `${s.level ? 'Round two' : 'Comeback round'}: ${list(s.order.map(g.name))}` : g.passing && s.act === 1 ? 'Tell the truth, then forge a friend' : ['First, the truth about you', 'Now write as a friend', 'Now write as another friend'][s.page]
-        const pay = s.late ? '' : star ? `Fool your friends for ${each(s)}. Spot the real one for ${each(s)}` : g.passing || s.act === AGAIN || s.page ? `Fool your friends for up to ${EACH * 2}` : `Spot a friend for ${EACH}. Be spotted for up to ${EACH * 2}`
+        const pay = s.late ? '' : star ? `Fool your friends for ${each(s)}. Spot the real one for ${each(s)}` : s.act === AGAIN ? s.page ? 'Everybody forges this time' : `${list(s.order.map(g.name))} ${s.order.length > 1 ? 'tell' : 'tells'} the truth. The others forge them` : g.passing || s.page ? `Fool your friends for up to ${EACH * 2}` : `Spot a friend for ${EACH}. Be spotted for up to ${EACH * 2}`
         return {look: 'back', bare: true, body: html`${WORN}<section class="passes"><h2>${head}</h2><ul class="n${g.ids.length}">${g.players.map(p => { const done = !owed(s, g, p.id).length; return html`<li data-key="${p.id}">${ROSE}${photo(g, p.id, done ? 'done' : 'calm')}<div><b>${p.name}</b><span class="slots">${s.jobs[p.id].map((t, i) => html`<i class="${t === p.id ? '' : 'red'} ${s.said[t][p.id] !== undefined ? 'on' : ''} ${i === s.page ? 'now' : ''}"></i>`)}</span></div></li>` })}</ul><p class="pay">${pay}</p></section>`}
       },
     },
@@ -518,13 +526,13 @@ export default {
     lap: {
       secs: s => s.next === 'half' ? 5 : 8,
       next: (s, g) => s.next === 'last' ? finale(s, g) : s.next === 'again' ? extra(s, g) : 'write',
-      phone: (s, g, pid) => s.next === 'last' && pid === s.star ? {say: 'The last vote is about you', hint: `${s.stake} for every friend who spots you. You can still win.`} : s.next === 'again' && s.again.includes(pid) ? {say: 'You get another turn', hint: `${EACH} for every friend who spots you.`} : {},
+      phone: (s, g, pid) => s.next === 'last' && pid === s.star ? {say: 'The last vote is about you', hint: `${EACH * 2} for every friend who spots you.${canWin(s, g) ? ' You can still win.' : ''}`} : s.next === 'again' && s.again.includes(pid) ? {say: 'You get another turn', hint: `${EACH} for every friend who spots you.`} : {},
       tv(s, g) {
         const rank = [...g.players].sort((a, b) => s.points[b.id] - s.points[a.id]), top = Math.max(1, s.points[rank[0].id]), star = s.star && g.name(s.star)
         const level = s.level ? 'Everybody is level' : `${list(s.tied.map(g.name))} are level${s.next === 'last' ? ' in last place' : ''}`
-        const [head, why, pay] = s.next === 'last' ? [`Last vote: everybody is ${star}`, !s.tied.length ? `${star} is last, and can still win` : s.hat ? `${level}, so we drew a name` : `${level}, and ${star} has had fewer turns`, true]
-          : s.next === 'again' ? [`${s.level ? 'Round two' : 'Comeback round'}: ${list(s.again.map(g.name))}`, s.level || s.tied.length ? `${level}, so we drew names` : s.again.length > 1 ? 'They are the furthest behind' : 'Everybody else is in the lead'] : ['The scores so far']
-        return {sfx: 'bell', look: 'back', body: html`<section class="ledger"><h2>${head}</h2><ol>${rank.map((p, i) => html`<li style="--i:${i};--w:${s.points[p.id] / top}">${face(p.color, i ? 'calm' : 'win', 50)}<b>${p.name}</b><i></i><span>${s.points[p.id]}</span></li>`)}</ol>${why ? html`<p class="note">${why}</p>` : ''}${pay ? html`<p class="double">This vote pays ${s.stake}, not ${EACH}</p>` : ''}</section>`}
+        const [head, why, pay] = s.next === 'last' ? [`Last vote: everybody is ${star}`, !s.tied.length ? `${star} is last${canWin(s, g) ? ', and can still win' : ''}` : s.hat ? `${level}, so we drew a name` : `${level}, and ${star} has had fewer turns`, 'Double points']
+          : s.next === 'again' ? [`${s.level ? 'Round two' : 'Comeback round'}: ${list(s.again.map(g.name))}`, s.level || s.tied.length ? `${level}, so we drew names` : s.again.length > 1 ? 'They are the furthest behind' : 'Everybody else is in the lead', s.level ? '' : s.again.length > 1 ? 'Only they can score by fooling' : `Only ${g.name(s.again[0])} can score by fooling`] : ['The scores so far']
+        return {sfx: 'bell', look: 'back', body: html`<section class="ledger"><h2>${head}</h2><ol>${rank.map((p, i) => html`<li style="--i:${i};--w:${s.points[p.id] / top}">${face(p.color, i ? 'calm' : 'win', 50)}<b>${p.name}</b><i></i><span>${s.points[p.id]}</span></li>`)}</ol>${why ? html`<p class="note">${why}</p>` : ''}${pay ? html`<p class="double">${pay}</p>` : ''}</section>`}
       },
     },
 
