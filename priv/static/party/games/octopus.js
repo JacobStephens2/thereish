@@ -60,9 +60,11 @@ function word(s, g, half, kind) {
   for (let i = 0; i < 20; i++) { card = g.deal(half + '_' + kind)[0]; if (!s.used.includes(card.word)) break }
   s.used.push(card.word)
   const {alike, ...rest} = card
-  // In the last delivery every choice is another creature having a bad day.
-  const others = kind === 'odd' ? g.shuffle(decks[half + '_odd'].filter(c => !s.used.includes(c.word) && (!c.adult || card.adult))).slice(0, alike.length).map(c => bare(c.word)) : alike
-  return {...rest, options: g.shuffle([bare(card.word), ...others])}
+  // In the last delivery two of the choices are other creatures as strange as
+  // this one, so that a long answer gives nothing away. None comes up twice.
+  const odd = kind === 'odd' ? g.shuffle(decks[half + '_odd'].filter(c => !s.used.includes(c.word) && (!c.adult || card.adult))).slice(0, 2).map(c => c.word) : []
+  s.used.push(...odd)
+  return {...rest, options: g.shuffle([bare(card.word), ...g.shuffle(alike).slice(0, alike.length - odd.length), ...odd.map(bare)])}
 }
 
 // Somebody who drew nothing still gets a creature: the shop finds a paper bag
@@ -76,6 +78,21 @@ const SPARE = {
 const STAND = {top: {word: 'a paper bag', part: 'Bag'}, bottom: {word: 'a cart', part: 'ocart'}}
 function close(s) {
   for (const c of s.creatures) for (const h of HALVES) if (c[h].wave === s.wave && !c[h].art.length) Object.assign(c[h], {art: SPARE[h], blank: true, lost: c[h].word, ...STAND[h]})
+}
+
+// Whoever has finished drawing writes the sign for a tank they have not seen.
+// It hangs on a creature from the same delivery that is none of their doing.
+const SIGNS = [
+  {ask: 'Write a warning for a creature you have not seen', eg: 'Never let it hear you laugh', label: 'Warning'},
+  {ask: 'Why did its last owner bring it back?', eg: 'It finished all my sentences', label: 'Brought back because'},
+  {ask: 'What is it surprisingly good at?', eg: 'Parking', label: 'Surprisingly good at'},
+  {ask: 'What does it shout at night?', eg: 'Who took my other shoe', label: 'Shouts at night'},
+]
+const SIGN_MAX = 48
+const sign = s => SIGNS[(s.wave - 1) % SIGNS.length]
+function hang(s, c) {
+  const i = s.signs.findIndex(x => c.wave === x.wave && !made(c, x.by))
+  if (i >= 0) [c.sign] = s.signs.splice(i, 1)
 }
 
 // ---- Reading the state -------------------------------------------------
@@ -104,6 +121,7 @@ const pay = (s, pid, why) => {
   const g = s.gains[pid] ||= {}
   g[why] = (g[why] || 0) + 1
 }
+const WHY = ['The shop can see why.', 'It was a brave guess.', 'Nobody blames you.', 'The artist would like a word.']
 const REASONS = {
   knew: n => 'for ' + count(n, 'right guess', 'right guesses'),
   known: n => `because ${count(n, 'person', 'people')} knew the drawing`,
@@ -119,7 +137,8 @@ const nextUp = s => {
   if (i < 0) return null
   const c = s.creatures[i]
   s.at = i; c.seen = true; s.nth++
-  c.caption = caption(c, s)
+  hang(s, c)
+  c.caption = c.sign ? '' : caption(c, s)
   c.under = c.bottom.blank && !c.top.blank ? once(s, CARTS) : ''
   return 'first'
 }
@@ -138,13 +157,11 @@ const CARTS = [['cart', 'No bottom came. Here is a cart'], ['carts', 'No bottom 
 function caption(c, s) {
   if (c.top.blank) return c.bottom.blank ? once(s, [['both', 'Neither half came. Here is a bag on a cart'], ...BAGS]) : once(s, BAGS)
   const art = inked(c.top.art), n = art.length, f = fit(art, 'top'), shape = f.tall / (f.right - f.left)
-  const lean = (f.left + f.right) / (f.right - f.left), dots = art.filter(x => x.length < 7).length, ink = art.reduce((sum, x) => sum + x.length, 0)
+  const dots = art.filter(x => x.length < 7).length, ink = art.reduce((sum, x) => sum + x.length, 0)
   return once(s, [
     ['held', c.held && 'This top has been waiting in the back'],
     ['few', n < 4 && (n === 1 ? 'Made of one line, doing its best' : `Made of ${n} lines, all doing their best`)],
-    ['tall', shape > 1.7 && 'Mind the door, it is a tall one'],
     ['wide', shape < .6 && 'We had to turn it sideways to get it in'],
-    ['lean', Math.abs(lean) > .45 && `It leans to the ${lean < 0 ? 'left' : 'right'}. The shelf is fine`],
     ['work', n > 30 && `${n} separate lines. Somebody cared`],
     ['spots', dots > 4 && `${dots} spots. We checked, it is not catching`],
     ['long', ink / n > 160 && 'Nobody lifted the pen for this one'],
@@ -174,7 +191,7 @@ export default {
   ], drums: {kick: 'x.........x.....', hat: '..x...xx..x...x.', wood: '....x.......x...'}},
 
   setup(g) {
-    const s = {step: 'open', wave: 1, at: 0, nth: 0, used: [], said: [], points: {}, gains: {}, bought: {}, ...plan(g.ids, g.passing)}
+    const s = {step: 'open', wave: 1, at: 0, nth: 0, used: [], said: [], points: {}, gains: {}, bought: {}, signs: [], ...plan(g.ids, g.passing)}
     stock(s, g)
     return s
   },
@@ -186,8 +203,16 @@ export default {
       secs: 80,
       wait: (s, g) => g.ids.filter(pid => { const j = job(s, pid); return j && !j.c[j.h].art.length }),
       act(s, g, pid, {name, value}) {
+        const {c, h} = job(s, pid)
+        if (name === 'sign') {
+          const words = String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, SIGN_MAX)
+          if (!c[h].art.length || s.signs.some(x => x.by === pid && x.wave === s.wave)) throw new Nope('Your sign is up.')
+          if (!words) throw new Nope('Write a word or two.')
+          s.signs.push({by: pid, wave: s.wave, label: sign(s).label, words})
+          return
+        }
         if (name !== 'art') return
-        const {c, h} = job(s, pid), art = cleanDrawing(value)
+        const art = cleanDrawing(value)
         if (c[h].art.length) throw new Nope('That one is already in its tank.')
         if (!inked(art).length) throw new Nope('Draw something first. A blob will do.')
         c[h].art = art
@@ -202,20 +227,24 @@ export default {
       },
       phone(s, g, pid) {
         const {c, h} = job(s, pid)
-        if (c[h].art.length) return {say: 'It is in the tank', hint: 'Do not tell anyone what it was meant to be.'}
+        if (c[h].art.length) {
+          const {ask, eg} = sign(s)
+          if (g.passing || s.signs.some(x => x.by === pid && x.wave === s.wave)) return {say: 'It is in the tank', hint: 'Do not tell anyone what it was meant to be.'}
+          return {title: 'In the tank. While you wait', say: ask, hint: 'We hang your sign on somebody else’s creature.', controls: [{kind: 'text', name: 'sign', placeholder: `e.g. ${eg}`, max: SIGN_MAX, button: 'Hang it up'}]}
+        }
         const mate = g.name(c[other(h)].by), top = h === 'top', waist = c[h].kind === 'person' ? ', at the waist' : ''
         return {
           say: `Draw the ${h} half of ${c[h].word}`,
           // Two short lines, which the css keeps apart.
-          hint: top ? `Stop at the pink marks${waist}.\n${mate} ${c.held ? 'draws' : 'is drawing'} the other half${c.held ? ' later' : ''}. It will not match.`
-            : `Start at the pink marks${waist}.\n${mate} ${c.held ? 'drew' : 'is drawing'} the other half. It will not match.`,
+          hint: top ? `Stop on the two pink marks${waist}.\n${mate} ${c.held ? 'draws' : 'is drawing'} the other half${c.held ? ' later' : ''}. It will not match.`
+            : `Start on the two pink marks${waist}.\n${mate} ${c.held ? 'drew' : 'is drawing'} the other half. It will not match.`,
           // The empty control is a sign to the css, which puts the marks on the
           // top edge of any paper that has one before it.
           controls: [...(top ? [] : [{kind: 'choose', name: 'edge', optional: true, options: []}]), {kind: 'draw', name: 'art', button: 'Put it in the tank'}],
         }
       },
       tv: (s, g) => ({sfx: s.wave > 1 ? ['bell', 'whoosh'] : 'whoosh', bare: true, body: html`${COUNTER}<section class="delivery">
-        <h2>${s.wave === 1 ? 'Everyone is drawing half of something' : s.wave === s.waves ? 'Last delivery. They have all had a bad day, and pay double' : s.wave === 2 ? 'Another delivery' : 'And another'}</h2>
+        <h2>${s.wave === 1 ? 'Everyone is drawing half of something' : s.wave === s.waves ? 'Last delivery. They are a strange lot, and they pay double' : s.wave === 2 ? 'Another delivery' : 'And another'}</h2>
         <ul>${s.creatures.filter(c => HALVES.some(h => c[h].wave === s.wave)).map(c => html`<li class="crate">${HALVES.map(h => crateHalf(s, g, c, h))}</li>`)}</ul></section>`}),
     },
 
@@ -224,13 +253,13 @@ export default {
     // One half on its own, stood on the turntable like a bust.
     first: {
       secs: s => s.nth > 2 ? 3.4 : 4.5, next: () => 'join', phone: () => ({}),
-      tv: (s, g) => ({key: 'first' + s.nth, sfx: ['bell', 'honk'], body: stage(tank(now(s), ['top'], 'drop'), html`<div class="words">${now(s).caption ? html`<h1>${now(s).caption}</h1>` : ''}${now(s).top.blank ? '' : artist(g, now(s), 'top', 'drew the top')}</div>`)}),
+      tv: (s, g) => ({key: 'first' + s.nth, sfx: ['bell', 'honk'], body: stage(tank(now(s), ['top'], 'drop'), html`<div class="words">${board(g, now(s))}${now(s).caption ? html`<h1>${now(s).caption}</h1>` : ''}${now(s).top.blank ? '' : artist(g, now(s), 'top', 'drew the top')}</div>`)}),
     },
     join: {
       secs: s => s.nth > 2 ? 2.8 : 3.5,
       next(s, g) { if (real(now(s)).length) return 'guess'; settle(s, g); return 'truth' },
       phone: () => ({}),
-      tv: (s, g) => ({key: 'join' + s.nth, sfx: ['whoosh', 'splat', 'laugh'], body: stage(tank(now(s), HALVES, 'rise'), html`<div class="words">${now(s).under ? html`<h1>${now(s).under}</h1>` : ''}${real(now(s)).map(h => artist(g, now(s), h, `drew the ${h}`))}</div>`)}),
+      tv: (s, g) => ({key: 'join' + s.nth, sfx: ['whoosh', 'splat', 'laugh'], body: stage(tank(now(s), HALVES, 'rise'), html`<div class="words">${board(g, now(s))}${now(s).under ? html`<h1>${now(s).under}</h1>` : ''}${real(now(s)).map(h => artist(g, now(s), h, `drew the ${h}`))}</div>`)}),
     },
 
     guess: {
@@ -275,7 +304,7 @@ export default {
         // No points, so the phone keeps the joke instead.
         const own = real(c).find(h => c[h].by === pid), wrong = own && guesses(c, own)[0], said = asks(c, pid).filter(h => c.got[pid]?.[h])
         if (wrong) return {say: `A very good ${wrong[0]}`, hint: `${wrong[1].length === 1 ? g.name(wrong[1][0]) : count(wrong[1].length, 'person', 'people')} thought so. Only you knew it was ${c[own].word}.`}
-        if (said.length) return {say: `You said ${c.got[pid][said[0]]}`, hint: `It was ${c[said[0]].word}. The shop can see why.`}
+        if (said.length) return {say: `You said ${c.got[pid][said[0]]}`, hint: `It was ${c[said[0]].word}. ${WHY[s.nth % WHY.length]}`}
         return {say: 'You kept quiet', hint: 'It was probably wise.'}
       },
       tv: (s, g) => {
@@ -312,7 +341,7 @@ export default {
       tv: s => ({sfx: 'bell', body: html`${COUNTER}<section class="shop"><h2>Closing time. Take one home, for love and not for points</h2>${shelf(s, () => '')}</section>`}),
     },
     sold: {
-      secs: 6, next(s, g) { s.prizes = prizes(s, g); return 'prizes' }, phone: () => ({}),
+      secs: 4.5, next(s, g) { s.prizes = prizes(s, g); return 'prizes' }, phone: () => ({}),
       tv(s, g) {
         const top = best(s), any = Object.keys(s.bought).length
         return {sfx: ['gavel', 'gavel', 'tada'], bare: true, body: html`${COUNTER}<section class="shop"><h2>${top.length === 1 ? `Best in Show: the ${called(top[0])}` : top.length ? `Best in Show is shared by ${top.length}` : any ? 'No Best in Show. You all fell for different ones' : 'Nobody took one. They are all staying here'}</h2>${shelf(s, c => { const who = buyers(s, c); return who.length ? html`<b class="sold ${top.includes(c) ? 'best' : ''}">${top.includes(c) ? 'Best in Show' : 'Sold'}</b><span class="own">${who.map(pid => face(g.color(pid), 'win', 40))}</span>` : '' })}</section>`}
@@ -320,16 +349,16 @@ export default {
     },
     // Nobody goes home without a rosette, and each says something true.
     prizes: {
-      secs: s => 5 + s.prizes.length, next: () => 'parade',
+      secs: s => 4 + s.prizes.length * .8, next: () => 'parade',
       phone: (s, g, pid) => { const p = s.prizes.find(p => p.pid === pid); return p ? {say: p.title.replace('their', 'your'), hint: p.why.replace('is all theirs', 'is all yours').replace('they meant', 'you meant')} : {} },
       tv: (s, g) => ({sfx: ['tada', 'pop', 'pop'], bare: true, body: html`${COUNTER}<section class="prizes"><h2>Everybody gets a rosette</h2><ul class="n${s.prizes.length}">${s.prizes.map((p, i) => html`<li style="--i:${i}">${ROSETTE}${face(g.color(p.pid), 'win', 60)}<p><b>${g.name(p.pid)}</b><strong>${p.title}</strong><span>${p.why}</span></p>${p.pet === null ? '' : tank(s.creatures[p.pet], HALVES)}</li>`)}</ul></section>`}),
     },
     // Everyone walks past once; the crowd's favourite comes last.
     parade: {
-      secs: s => 6 + shown(s).length, next: () => 'end', phone: () => ({}),
+      secs: s => 4 + shown(s).length * .8, next: () => 'end', phone: () => ({}),
       tv: (s, g) => {
         const line = [...shown(s)].sort((a, b) => buyers(s, a).length - buyers(s, b).length)
-        return {sfx: ['honk', 'drum', 'honk'], bare: true, body: html`${STREET}<section class="parade" style="--secs:${6 + line.length}s"><ul>${line.map((c, i) => html`<li style="--i:${i}">${tank(c, HALVES)}<b>${called(c)}</b><i></i><i></i>${buyers(s, c).length ? html`<span class="own">${buyers(s, c).map(pid => html`<em>${face(g.color(pid), 'win', 40)}${g.name(pid)}</em>`)}</span>` : html`<span class="own"><em>Still for sale</em></span>`}</li>`)}</ul></section>`}
+        return {sfx: ['honk', 'drum', 'honk'], bare: true, body: html`${STREET}<section class="parade" style="--secs:${4 + line.length * .8}s"><ul>${line.map((c, i) => html`<li style="--i:${i}">${tank(c, HALVES)}<b>${called(c)}</b><i></i><i></i>${buyers(s, c).length ? html`<span class="own">${buyers(s, c).map(pid => html`<em>${face(g.color(pid), 'win', 40)}${g.name(pid)}</em>`)}</span>` : html`<span class="own"><em>Still for sale</em></span>`}</li>`)}</ul></section>`}
       },
     },
   },
@@ -449,19 +478,21 @@ const SIDE = {top: 'hi', bottom: 'lo'}
 const stage = (left, right) => html`${SHOP}<section class="show">${left}<div class="side">${right}</div></section>`
 const artist = (g, c, h, did) => html`<p class="maker ${SIDE[h]}">${face(g.color(c[h].by), 'done', 60)}<span><b>${g.name(c[h].by)}</b> ${did}</span></p>`
 
+const board = (g, c) => c.sign ? html`<div class="board" style="--n:${c.sign.words.length}"><i>${c.sign.label}:</i><b>${c.sign.words}</b><em>${g.name(c.sign.by)}</em></div>` : ''
+
 // What people took it for is the joke, and the longer the answer the better it
 // usually is.
 const wrongs = (c, h) => guesses(c, h).filter(([o]) => o !== bare(c[h].word)).sort((a, b) => b[1].length - a[1].length || b[0].length - a[0].length)
 function missed(g, c, h) {
   const [o, who] = wrongs(c, h)[0] || []
-  return o ? `${who.length > 2 ? `${who.length} people` : list(who.map(g.name))} said ${o}` : 'Nobody dared to guess'
+  return o ? `${who.length > 2 ? `${who.length} people` : list(who.map(g.name))} said ${o}` : right(c, h).length ? '' : 'Nobody dared to guess'
 }
 
 // Who drew it, who knew it, and what each of them gets.
 function credit(g, c, h, each) {
   if (c[h].blank) return html`<div class="credit"><p class="maker">${face(g.color(c[h].by), 'wow', 60)}<span><b>${g.name(c[h].by)}</b> was sent ${named(c[h].lost)}. It got away</span></p></div>`
   const who = right(c, h)
-  return html`<div class="credit"><p class="maker">${face(g.color(c[h].by), who.length ? 'done' : 'calm', 60)}<span><b>${g.name(c[h].by)}</b> drew ${named(c[h].word)}</span>${who.length ? html`<strong>+${each * who.length}</strong>` : ''}</p><p class="knew">${who.length ? html`${list(who.map(g.name))} knew it <strong>+${each}${who.length > 1 ? ' each' : ''}</strong>` : missed(g, c, h)}</p></div>`
+  return html`<div class="credit"><p class="maker">${face(g.color(c[h].by), who.length ? 'done' : 'calm', 60)}<span><b>${g.name(c[h].by)}</b> drew ${named(c[h].word)}</span>${who.length ? html`<strong>+${each * who.length}</strong>` : ''}</p><p class="knew">${who.length ? html`${list(who.map(g.name))} knew it <strong>+${each}${who.length > 1 ? ' each' : ''}</strong>` : ''}</p>${missed(g, c, h) ? html`<p class="knew wrong">${missed(g, c, h)}</p>` : ''}</div>`
 }
 
 function tags(g, c, h) {

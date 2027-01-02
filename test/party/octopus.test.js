@@ -208,3 +208,23 @@ test('octopus: the stock', () => {
 test('octopus: no word is used twice in a game', () => {
   for (let seed = 1; seed < 30; seed++) play(game, {n: 3 + seed % 6, seed, onStep: table => { const u = table.state.s.used; assert.equal(new Set(u).size, u.length) }})
 })
+
+test('octopus: early finishers write a sign, which hangs on a creature they had no part in', () => {
+  const {t, table, to, act, phone} = sit(4)
+  to('draw')
+  const c = t.s.creatures[0], me = t.playing.find(id => id !== c.top.by && id !== c.bottom.by)
+  assert.throws(() => act(me, 'sign', 'Bites'), Nope, 'draw first')
+  act(me, 'art', ART)
+  assert.deepEqual(phone(me).controls.map(k => k.name), ['sign'])
+  assert.throws(() => act(me, 'sign', '  '), Nope)
+  act(me, 'sign', 'Never   let it <b>drive</b>' + 'x'.repeat(99))
+  assert.throws(() => act(me, 'sign', 'Again'), Nope)
+  assert.equal(phone(me).controls, undefined)
+  for (const id of t.playing) if (id !== me) act(id, 'art', ART)
+  assert.equal(t.s.step, 'first')
+  const at = t.s.creatures.find(x => x.sign)
+  while (t.s.creatures[t.s.at] !== at) to('first')
+  assert.match(text(table.tv().body), /Never let it &lt;b&gt;drive/)
+  assert.ok(at.sign.words.length <= 48)
+  assert.ok(at.top.by !== me && at.bottom.by !== me)
+})

@@ -8,16 +8,16 @@
 
 // Creatures: a face at the top, something to stand on at the bottom.
 const ANIMALS = `
-an octopus; Oct; opus; jellyfish, bald man, light bulb, balloon, ghost; spider, chandelier, mop, spaghetti, hula skirt
+an octopus; Oct; opus; jellyfish, bald man, squid, balloon, ghost; spider, chandelier, mop, spaghetti, hula skirt
 a goose; Goos; oose; flamingo, bath tap, walking stick, sock puppet, snake; teapot, bowling shoe, pillow, diver in flippers, gravy boat
-a giraffe; Giraff; iraffe; llama, lamp post, snail, dinosaur, periscope; leopard-skin sofa, table, jigsaw puzzle, stepladder, ironing board
+a giraffe; Giraff; iraffe; llama, camel, snail, dinosaur, periscope; leopard-skin sofa, table, jigsaw puzzle, stepladder, ironing board
 a penguin; Peng; openguin/enguin; nun, waiter, bowling pin, seal, crow; egg, bell, waiter, vase, diver in flippers
 a snail; Snail; -; bull, cinnamon bun, alien, deer, old television;
 an elephant; Eleph; elephant/ephant; gas mask, vacuum cleaner, woolly mammoth, teapot, anteater; tree trunks, table, sofa, baggy trousers, grand piano
 a snake; Snak; -; sock puppet, garden hose, swan, worm, walking stick;
 a cow; Cow; acow; Viking, goat, snail, motorbike, dog with a bone; rubber glove, bagpipes, table, piano, jigsaw puzzle
 a sheep; Sheep; osheep; cloud, cauliflower, judge, poodle, granny with a perm; popcorn, bath mat, table, cloud, dandelion
-a pig; Pig; -; electric socket, bear, bat, button, mouse;
+a pig; Pig; -; electric socket, bear, bat, wild boar, mouse;
 a cat; Cat; acat; owl, fox, devil, masked burglar, castle; cushion, teapot, question mark, sock, skipping rope
 a poodle; Pood; oodle; cauliflower, judge, clown wig, cloud, sheep; ballerina, cheerleader, bottle brush, woolly socks, bunch of balloons
 a hedgehog; Hedg; -; pineapple, hairbrush, punk, mountain range, artichoke;
@@ -61,7 +61,7 @@ a pirate; Pir; irate; bank robber, tennis player, fortune teller, eye patient, b
 a wizard; Wizard; izard; garden gnome, traffic cone, party hat, old fisherman, witch; bathrobe, curtain, bell, choir singer, circus tent
 a witch; Witch; owitch; traffic cone, party hat, broken umbrella, granny, wizard; broom, stripy socks, horse rider, feather duster, chimney sweep
 a nun; Nun; anun; penguin, ninja, keyhole, Russian doll, baby in a towel; bell, chess piece, traffic cone, curtain, vampire
-a king; King; oking; lion, castle, chess piece, playing card, birthday boy; rug, curtain, bathrobe, polar bear, snail
+a king; King; oking; lion, man in a paper crown, chess piece, Viking, wizard; rug, curtain, bathrobe, polar bear, snail
 a knight; Knight; oknight; kettle, bucket, robot, barbecue, mailbox; tin cans, water pipes, robot, lobster, drum kit
 an astronaut; Astron; astronaut/onaut; goldfish bowl, washing machine, lollipop, scuba diver, snow globe; marshmallow, snowman, baby elephant, toddler in a snowsuit, stack of cushions
 a baby; Bab; ababy; onion, bald man, egg, thumb, tennis ball; parcel, weightlifter, roast chicken, swimmer, cloud
