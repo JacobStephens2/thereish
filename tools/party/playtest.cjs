@@ -21,7 +21,7 @@ if(cmd==='drag'){const f=await phone(a[0]),z=await f.$('.pad,.point,canvas');if(
 if(cmd==='tv'){await (await p.$('.tv')).screenshot({path:a[0]});console.log('saved');process.exit()}
 if(cmd==='wait')await p.waitForTimeout(Math.min(30,+a[0])*1000)
 if(cmd==='timeup'){// The phones have to hear how little time is left, because they send unfinished work just before the end.
-await p.evaluate(()=>{globalThis.upnow=true;const t=party.h.table.state;t.due=Date.now()+1500;party.h.phones()});await p.waitForTimeout(2100);await p.evaluate(()=>{globalThis.upnow=false})}
+await p.evaluate(()=>{globalThis.upnow=true;const t=party.h.table.state;t.due=Date.now()+1500;for(const q of t.players)party.h.handlers.message(q.id,{t:'hello'})});await p.waitForTimeout(2100);await p.evaluate(()=>{globalThis.upnow=false})}
 if(cmd==='close'){await b.close().catch(()=>{});process.kill(+require('fs').readFileSync(D+n+'.pid','utf8'));process.exit()}
 await p.waitForTimeout(700);await p.screenshot({path:D+n+'.png'});for(const f of await p.$$('.phone'))console.log('['+(await f.innerText()).replace(/\s*\n\s*/g,' | ')+']')
 console.log('TV: '+(await p.innerText('.tv')).replace(/\s*\n\s*/g,' | '),'\npicture:',D+n+'.png');process.exit()})().catch(e=>{console.log('Could not:',e.message.split('\n')[0]);process.exit(1)})

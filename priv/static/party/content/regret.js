@@ -7,16 +7,23 @@
 //   many   a number of things        wear   clothes                topic  what a quarrel is about
 //   place  a place                   job    a job                  doing  an -ing activity
 //   time   a length of time          who    a person               name   a name
-//   here   somebody in the room, chosen from a list
-// Rules for writing a line: nothing is ever built on the end of a slot. A thing
-// comes after a colon or inside quotation marks, because people type TOAST,
-// OLIVES and A SMALL LAMP, and a newsreader can say all three gravely there.
+// Rules for writing a line: nothing is ever built on the end of a slot. Every
+// answer but a name or a noise stands after a colon, after a question or inside
+// quotation marks, because people type TOAST, THE MORNING OF and I SCROLL, and
+// a newsreader can say all three gravely there. “It lasted {time}” is not safe;
+// “How long did it last? {time}.” is. The test holds every line to this.
 // Charges, prices and speech carry the dullest answer, so lean on those.
 // {^2} says the second answer again.
 
 const questions = list => list.map(([q, eg, adult]) => adult ? {q, eg, adult} : {q, eg})
 
 const say = questions([
+  ['How do you answer the phone?', 'Hello?'],
+  ['Somebody asks how you are. What do you say?', 'Not too bad, thanks'],
+  ['What do you say first when you walk into a shop?', 'Just looking'],
+  ['What do you say when somebody sneezes?', 'Bless you'],
+  ['What did you last say to a person you do not know?', 'After you'],
+  ['What do you say when you stand up after sitting for a long time?', 'Right, then'],
   ['How do you end a phone call that has gone on too long?', 'Right, anyway, I will let you go'],
   ['What is your excuse when you are late?', 'You would not believe the traffic'],
   ['What do you say to a dog you have just met?', 'And who are you, then?'],
@@ -70,6 +77,8 @@ const say = questions([
 ])
 
 const shout = questions([
+  ['What do you shout when you come home?', 'Only me'],
+  ['You drop a plate in a full restaurant. What do you shout?', 'Sorry'],
   ['What do you shout when somebody has left all the lights on?', 'Are we made of money?'],
   ['What do you shout through the house most often?', 'Has anyone seen my keys?'],
   ['What do you shout at the television?', 'Look behind you'],
@@ -147,6 +156,8 @@ const noise = questions([
 ])
 
 const item = questions([
+  ['What did you last buy that you cannot eat?', 'light bulbs'],
+  ['What did you last hold, before your phone?', 'a mug'],
   ['What is the most useless thing in your kitchen drawer?', 'a melon baller'],
   ['What is at the bottom of your bag or your coat pocket?', 'a squashed cereal bar'],
   ['What do you never leave home without, apart from your phone?', 'a packet of tissues'],
@@ -177,6 +188,8 @@ const item = questions([
 ])
 
 const food = questions([
+  ['What did you have for breakfast?', 'toast'],
+  ['What sandwich would you like right now?', 'a ham sandwich'],
   ['What in your fridge should have been thrown out?', 'half a jar of pesto'],
   ['What do you eat straight from the packet, standing up?', 'grated cheese'],
   ['What is for dinner when you cannot be bothered?', 'toast, then more toast'],
@@ -223,7 +236,6 @@ const many = questions([
   ['What is in your freezer? Pick one thing and count it.', 'nine fish fingers'],
   ['What lives in your home, apart from you, and how many?', 'one cat and two spiders'],
   ['What is in your wallet or purse that is not money? Count it.', 'three loyalty cards'],
-  ['Sum up your weekend in numbers.', 'two naps and a long walk'],
   ['How many chargers, cables or remotes do you own? Say which.', 'fourteen chargers'],
   ['What do you always buy too many of at the shop, and how many?', 'six bananas'],
   ['What would you need to be happy on a desert island? Give a number.', 'two books and a hammock'],
@@ -308,6 +320,9 @@ const job = questions([
 ])
 
 const doing = questions([
+  ['What did you do last night?', 'watching television'],
+  ['What did you do first this morning?', 'looking for my glasses'],
+  ['What will you do as soon as you get home?', 'taking my shoes off'],
   ['How do you waste time when you should be working?', 'looking at houses online'],
   ['What do you do when you have the place to yourself?', 'dancing in the kitchen'],
   ['What do you do at a red light?', 'singing to the radio'],
@@ -332,11 +347,9 @@ const time = questions([
   ['How long can you go without looking at your phone?', 'about four minutes'],
   ['How long are you in the shower?', 'eleven minutes'],
   ['How long do you spend choosing something to watch?', 'forty minutes'],
-  ['How long before a trip do you start to pack?', 'two hours'],
   ['How long have you been meaning to do that one job at home?', 'three years'],
   ['How long does it take you to get ready to go out?', 'twenty-five minutes'],
   ['What is the longest you have been on hold?', 'an hour and ten minutes'],
-  ['How long do you trust leftovers?', 'three days'],
   ['How long can you stay angry?', 'most of an afternoon'],
   ['How long are you at a party before you want to go home?', 'ninety minutes'],
   ['How long could you stand on one leg?', 'nine seconds'],
@@ -369,7 +382,6 @@ const name = questions([
   ['What was your favourite teddy or doll called?', 'Mr Buttons'],
   ['What did people call you when you were little?', 'Pudding'],
   ['What would you call your own boat?', 'Soggy Bottom'],
-  ['Which thing in your home has a name, and what is it?', 'The Beast'],
   ['What name would you give a goose?', 'Admiral Honk'],
   ['You are going into hiding. What is your new name?', 'Professor Pepper'],
   ['Name an imaginary friend, yours or somebody else’s.', 'Captain Toast'],
@@ -379,32 +391,151 @@ const name = questions([
   ['What name would you give your car?', 'The Old Tin'],
 ])
 
-// Every one of these is a compliment, or near enough, until the news gets it.
-const here = [
-  'Who here would you follow out of a burning building?',
-  'Who here would stay calmest in a lift that had stopped?',
-  'Who here is most likely to have a spare tissue?',
-  'Who here gives the best directions?',
-  'Who here would you trust to water your plants?',
-  'Who here would win a staring contest with a cat?',
-  'Who here could talk their way out of a parking ticket?',
-  'Who here would last longest without a phone?',
-  'Who here would you want on your team in a quiz?',
-  'Who here would make the best lighthouse keeper?',
-  'Who here always knows what day it is?',
-  'Who here would be first to find the food at a wedding?',
-  'Who here would you send to complain about a hotel room?',
-  'Who here would a strange dog like best?',
-  'Who here would win at hide and seek?',
-  'Who here could sell you your own shoes?',
-  'Who here would remember your birthday without being told?',
-  'Who here is most likely to have packed a sandwich?',
-  'Who here would make friends with a ghost?',
-  'Who here would you hand a baby to?',
-  'Who here tells a story best?',
-].map(q => ({q}))
+// The last bulletin of the night is about the people on the sofa, and so is
+// every question for it. NAME is one of them; whoever is asked is another.
+const room = {
+  say: questions([
+    ['What does NAME say far too often?', 'Oh, for goodness sake'],
+    ['What would NAME say to a police officer at three in the morning?', 'I can explain the ladder'],
+    ['How does NAME say goodbye?', 'Right, I am off'],
+    ['What would NAME say to a talking dog?', 'Do you want a biscuit?'],
+    ['NAME has just broken your best mug. What does NAME say?', 'It was like that already'],
+    ['What does NAME say when the food arrives?', 'Ooh, that looks nice'],
+    ['A king knocks at NAME’s door. What does NAME say?', 'Shoes off, please'],
+    ['What is NAME’s usual excuse for being late?', 'I could not find my other shoe'],
+    ['What would NAME say on meeting a ghost?', 'Are you stopping for tea?'],
+    ['What does NAME say when losing at a game?', 'Nobody explained the rules'],
+    ['What would NAME say after winning a million?', 'I had better ring my mother'],
+    ['NAME has to make a speech. How does it start?', 'I have not prepared anything'],
+    ['What is NAME going to say in the next ten minutes?', 'Is it my turn?'],
+    ['You turn up at midnight with a suitcase. What does NAME say?', 'How long is this for?'],
+    ['Ask NAME “How are you?” What is the answer?', 'Not too bad'],
+    ['How does NAME answer the phone?', 'Hello, who is this?'],
+    ['NAME is shown a very ugly baby. What does NAME say?', 'What tiny hands'],
+    ['What would NAME say to a waiter who brought the wrong food?', 'No, no, this is perfect'],
+  ]),
+  shout: questions([
+    ['What would NAME shout at a goose?', 'I was here first'],
+    ['What would NAME shout from a roller coaster?', 'I left the oven on'],
+    ['The lights go out. What does NAME shout?', 'It was not me'],
+    ['What does NAME shout at the television?', 'He is behind the door'],
+    ['NAME is stuck in a lift. What does NAME shout?', 'Has anybody got a snack?'],
+    ['What would NAME shout on finding a spider?', 'Get a glass'],
+    ['NAME is driving, and is stuck behind a tractor. What does NAME shout?', 'Any day now'],
+    ['What would NAME shout to get everybody’s attention?', 'There is cake'],
+  ]),
+  note: questions([
+    ['What would a note from NAME on the fridge say?', 'I know who ate it'],
+    ['Write the last text that NAME sent. Guess.', 'running late, start without me'],
+    ['What would NAME write on a postcard home?', 'Weather fine. Lost a shoe'],
+    ['What did NAME last search for online? Guess.', 'how to fold a fitted sheet'],
+    ['What is at the top of NAME’s to-do list?', 'Ring the bank'],
+    ['What would NAME write in the visitors’ book of a bad hotel?', 'Very nice towels'],
+    ['Write a one-line review of NAME as a house guest.', 'Quiet, but the milk went'],
+    ['What would the sign on NAME’s bedroom door say?', 'Not before ten'],
+  ]),
+  rule: questions([
+    ['What is the secret to getting along with NAME? Tell a stranger.', 'Bring snacks'],
+    ['What law would NAME bring in tomorrow?', 'Everybody must go to bed by ten'],
+    ['What advice would NAME give to the young?', 'Always carry a tissue'],
+    ['What should nobody ever do in front of NAME?', 'Never touch the last chip'],
+    ['You are going on holiday with NAME. What is the golden rule?', 'Do not let go of the map'],
+    ['How do you calm NAME down? Give the instruction.', 'Put the kettle on'],
+    ['What is the rule in NAME’s car?', 'No singing before nine'],
+    ['How do you wake NAME safely? Give the instruction.', 'Stand back and use a broom'],
+  ]),
+  noise: questions([
+    ['What noise does NAME make on sitting down? Spell it.', 'Oooof'],
+    ['Spell NAME’s laugh.', 'hee hee hee HAH'],
+    ['Spell NAME’s sneeze.', 'Ha-CHOOF'],
+    ['What noise does NAME make getting into cold water? Spell it.', 'hoo hoo hoo'],
+    ['What noise does NAME make at a good pudding? Spell it.', 'Mmmmmf'],
+    ['NAME treads on something sharp. Spell the noise.', 'Yow yow yow'],
+  ]),
+  item: questions([
+    ['What is NAME never seen without?', 'a large water bottle'],
+    ['What is in NAME’s bag or pockets right now? Guess one thing.', 'a squashed cereal bar'],
+    ['What would NAME save from a fire? People and pets are safe.', 'the good scissors'],
+    ['What would NAME take to a desert island?', 'an inflatable armchair'],
+    ['What does NAME own that nobody needs?', 'a second waffle iron'],
+    ['What would you give NAME as a present, with ten minutes to shop?', 'a torch'],
+    ['What is under NAME’s bed? Guess.', 'one slipper'],
+    ['What would NAME borrow and never give back?', 'a ladder'],
+    ['What would NAME buy at a car boot or yard sale?', 'a lamp shaped like a duck'],
+    ['What does NAME lose most often?', 'the other glove'],
+  ]),
+  food: questions([
+    ['What would NAME eat every day, if allowed?', 'cheese on toast'],
+    ['What does NAME eat at midnight? Guess.', 'cold roast potatoes'],
+    ['What is the one thing that NAME can cook?', 'a tuna pasta bake'],
+    ['What food would NAME never share?', 'the last of the good chocolate'],
+    ['What is at the back of NAME’s fridge? Guess.', 'half a jar of pesto'],
+    ['What would NAME smuggle into a cinema?', 'a whole roast chicken'],
+    ['What did NAME have for breakfast? Guess.', 'half a banana'],
+    ['What does NAME only pretend to like?', 'olives'],
+    ['What would NAME order, wherever you went?', 'a cheese omelette'],
+  ]),
+  many: questions([
+    ['What does NAME own too many of, and how many?', 'eleven tote bags'],
+    ['What could NAME eat in one sitting, and how many?', 'eight pancakes'],
+    ['What has NAME lost over the years, and how many?', 'nine umbrellas'],
+    ['What gets NAME through the day, and how many?', 'five cups of tea'],
+    ['What is waiting on NAME’s phone, and how many? Guess.', '212 unread emails'],
+    ['What does NAME have on the bed, and how many? Guess.', 'six pillows'],
+    ['What has NAME started and never finished, and how many?', 'three jigsaw puzzles'],
+    ['You could swap NAME for something. What, and how many?', 'two goats and a kettle'],
+  ]),
+  wear: questions([
+    ['What does NAME wear when nobody is coming round? Guess.', 'a dressing gown and a hat'],
+    ['What would NAME wear to meet a king?', 'the good cardigan'],
+    ['What was NAME made to wear as a child? Guess.', 'a scratchy yellow jumper'],
+    ['Dress NAME for a fancy dress party.', 'a bin bag and a paper crown'],
+    ['What does NAME sleep in? Guess, politely.', 'a T-shirt from a fun run'],
+    ['What is the brightest thing in NAME’s wardrobe? Guess.', 'orange trousers'],
+  ]),
+  topic: questions([
+    ['What could NAME talk about for an hour?', 'the best way to the airport'],
+    ['What makes NAME lose patience fastest?', 'slow walkers'],
+    ['What is NAME afraid of that cannot hurt anybody?', 'moths'],
+    ['What is a bit too important to NAME?', 'the right mug'],
+    ['What would NAME ban tomorrow?', 'leaf blowers'],
+    ['What did NAME last complain about?', 'the parking'],
+    ['What does NAME only pretend to understand?', 'cricket'],
+    ['What is NAME quietly proud of?', 'a very straight hedge'],
+  ]),
+  job: questions([
+    ['What job would NAME be worst at?', 'air traffic controller'],
+    ['What did NAME want to be at seven? Guess.', 'astronaut'],
+    ['What job should NAME have had?', 'lighthouse keeper'],
+    ['What job would you trust NAME with for one day only?', 'zoo keeper'],
+    ['What job would NAME do just for the uniform?', 'train driver'],
+    ['What job does NAME do at home without being paid?', 'spider remover'],
+  ]),
+  doing: questions([
+    ['What does NAME do when nobody is looking? Guess.', 'eating cheese out of the fridge'],
+    ['What does NAME do better than anybody else here?', 'falling asleep in chairs'],
+    ['What was NAME told off for at school? Guess.', 'talking during assembly'],
+    ['How does NAME waste time?', 'looking at houses online'],
+    ['What was NAME doing this time yesterday? Guess.', 'putting the washing away'],
+    ['What would NAME be doing now, if this game had not started?', 'watching old quiz shows'],
+    ['What does NAME do at a red light? Guess.', 'singing to the radio'],
+    ['What does NAME do at a party after midnight?', 'talking to the dog'],
+    ['What would NAME do all day, if nobody stopped it?', 'rearranging the furniture'],
+  ]),
+  time: questions([
+    ['How long could NAME go without a phone?', 'about four minutes'],
+    ['How long does NAME take to get ready to go out?', 'an hour and ten minutes'],
+    ['How long could NAME keep a secret?', 'half a day'],
+    ['How long could NAME stand on one leg?', 'nine seconds'],
+    ['How long can NAME stay angry?', 'most of an afternoon'],
+    ['How long is NAME in the shower? Guess.', 'twenty-five minutes'],
+    ['How long would NAME last in a haunted house?', 'thirty seconds'],
+    ['How long does NAME take to choose from a menu?', 'nearly a week'],
+  ]),
+}
 
-export const askings = {say, shout, note, rule, noise, item, food, many, wear, topic, place, job, doing, time, who, name, here}
+export const askings = {say, shout, note, rule, noise, item, food, many, wear, topic, place, job, doing, time, who, name}
+export const roomAskings = room
 
 // What the title card says for each kind of bulletin.
 export const KINDS = {
@@ -425,124 +556,124 @@ const breaking = [
   b('van', 'Arrest at the border', `
     Grave: Good evening. A man has been stopped at the border this hour. In the back of his van, officers found just one thing: {item}.
     Lower the voice: Asked to explain himself, he told them: “{say}”
-    Read it as a very large sum: The street value has been put at {many}.
-    Touch the earpiece: He is understood to have sat outside for {time} first, working up the courage.
+    Read it as a very large sum: The street value: {many}.
+    Touch the earpiece: How long had he sat outside, working up the courage? {time}.
     Flat, like a policeman: Under questioning he gave only one name: “{who}”.
     One eyebrow: His lawyer arrived at six, and said: “{say}”
-    Cold: He will be charged in the morning with {doing}.
+    Cold: He will be charged in the morning. The charge: {doing}.
     Fighting tears: His family have asked for privacy, and for the public to remember one thing: “{rule}”`),
   b('bulb', 'Town in darkness', `
-    Urgent: We interrupt this programme. The whole of Haddleford has been without power for {time}.
+    Urgent: We interrupt this programme. The whole of Haddleford is without power. For how long? {time}.
     Grave: Engineers have now named the cause: {item}.
     Struggling to believe it: A man found beside the socket said only: “{say}”
     Reassuring: Shelters are open. Each family will be given one blanket, and one tin marked “{food}”.
     Touch the earpiece: Engineers rang the substation, to ask what was wrong. It said: “{noise}”.
-    Read it as a very large sum: Repairs are expected to cost {many}.
+    Read it as a very large sum: The cost of repairs: {many}.
     Down the lens: The electricity board has this advice: “{rule}”
     Fighting tears: Mayor Maureen Tibbs addressed the crowd by torchlight. She said: “{say}”`),
   b('book', 'Siege at the library', `
-    Grave: Police have surrounded Haddleford Library, where a man refuses to come out until somebody discusses {topic}.
+    Grave: Police have surrounded Haddleford Library, where a man refuses to come out until somebody discusses one thing: {topic}.
     Slowly: He is armed. We can now confirm the weapon: {item}.
     Touch the earpiece: A police negotiator got through at noon, and opened with: “{say}”
     Do not blink: The man thought about it, and answered: “{say}”
-    As if reading a ransom note: He is demanding a fast car, {many}, and an apology from “{who}”.
+    As if reading a ransom note: He demands a fast car, an apology from “{who}”, and one more thing: {many}.
     Hushed: In the last few moments a message has been pushed under the door. It reads: “{note}”
-    Tired: Police say that they are ready to wait for {time}.`),
+    Tired: How long are police ready to wait? {time}.`),
   b('podium', 'The mayor resigns', `
-    Grave: The Mayor of Haddleford, Maureen Tibbs, has resigned tonight, after admitting to {doing}.
+    Grave: The Mayor of Haddleford, Maureen Tibbs, has resigned tonight. She has admitted everything: {doing}.
     Turn a page: The truth came out when a newspaper printed her diary. The entry for Tuesday says only: “{note}”
-    Read it as a very large sum: Her expenses for the month came to {many}.
+    Read it as a very large sum: Her expenses for the month: {many}.
     One eyebrow: For weeks, her office had answered every question in the same way: “{say}”
-    Cold: A colleague known only as “{who}” had kept quiet for {time}.
+    Cold: One colleague had known all along: “{who}”. For how long? {time}.
     Fighting tears: At an emotional press conference tonight, she said: “{say}”
-    Recover yourself: Her replacement, a former {job}, takes over at midnight.`),
+    Recover yourself: Her replacement takes over at midnight. Previous experience: {job}.`),
   b('saucer', 'Object lands in field', `
     Urgent: A large object has come down in a field outside Haddleford. Experts can only describe it as “{item}”.
     Hushed: At six minutes past four, a hatch opened. A voice from inside said: “{say}”
     With pride: The farmer, speaking for all mankind, replied: “{say}”
-    Slowly: Gifts were then exchanged. We gave them {many}. They gave us this: {food}.
+    Slowly: Gifts were then exchanged. They gave us this: {food}. And we gave them this: {many}.
     As an expert: Scientists believe that their word for peace may be “{noise}”.
     Swallow hard: Asked who they would like to meet, they pointed at a photograph of “{who}”.
-    Look at the ceiling: They stayed for {time}, and left. They did not say why.`),
+    Look at the ceiling: How long did they stay? {time}. They did not say why they left.`),
   b('mask', 'Bank vault emptied', `
-    Grave: Thieves have emptied the vault of the Haddleford Savings Bank. The total loss is {many}.
+    Grave: Thieves have emptied the vault of the Haddleford Savings Bank. The total loss: {many}.
     Appalled: They had burst in shouting: “{shout}”
-    Slowly: Nobody moved for {time}. Then the manager put up his hand, and said: “{say}”
+    Slowly: How long did nobody move? {time}. Then the manager put up his hand, and said: “{say}”
     Lower the voice: The leader, known to detectives only as {name}, left a card on the counter. It said: “{note}”
     One eyebrow: One of the gang was caught at the scene. He had gone back for something: {food}.
-    Gently: He is a former {job}, and this was his first day.`),
+    Gently: It was his first day. He had put down his last job as “{job}”.`),
   b('ship', 'Ship runs aground', `
-    Grave: A cargo ship has run aground off Haddleford tonight, spilling {many} across the beach.
-    Cold: The captain, a former {job}, was at the wheel. He told the coastguard: “{say}”
+    Grave: A cargo ship has run aground off Haddleford tonight. All over the beach: {many}.
+    Cold: The captain's only training: {job}. He told the coastguard: “{say}”
     Tired: The coastguard asked him to repeat that. He said: “{say}”
     Turn a page: The ship's log for the final hour contains a single entry: “{note}”
     Struggling to believe it: Only one thing was saved from the wreck: {item}.
     Hushed: Asked for her position, the ship's radio would only say: “{noise}”.
-    Down the lens: The public is asked to keep off the beach for {time}.`),
+    Down the lens: How long must the public keep off the beach? {time}.`),
   b('shovel', 'The secret tunnel', `
     Grave: Workmen mending a drain have found a secret tunnel. It runs from the town hall to a door marked “{place}”.
     Hushed: Inside were a chair, a lamp, and one other thing, still warm: {food}.
-    Struggling to believe it: Somebody had been living down there for {time}.
+    Struggling to believe it: Somebody had been living down there. For how long? {time}.
     Slowly: Scratched into the wall, over and over, were these words: “{rule}”
     Touch the earpiece: A figure was seen running for the exit, shouting: “{shout}”
     Cold: The workmen shouted back: “{shout}”
-    Gently: Police would like to speak to a retired {job}, who may be calling himself {name}. He is not in trouble. They just want to know how he did it.`),
+    Gently: Police would like to speak to a man calling himself {name}. Last known job: {job}. He is not in trouble. They just want to know how he did it.`),
   b('frame', 'Museum robbed', `
     Grave: The greatest treasure in Haddleford Museum was stolen last night. The catalogue calls it “{item}”.
-    Read it as a very large sum: The insurers have valued the loss at {many}.
-    Cold: The night guard, a former {job}, says that he closed his eyes for {time}.
+    Read it as a very large sum: The insurers have valued the loss: {many}.
+    Cold: The night guard's last job: {job}. He admits that he closed his eyes. For how long? {time}.
     Struggling to believe it: On the velvet cushion, under the same soft light, the thief had left something in exchange: {food}.
     Slowly: Beside it was a card, which said: “{note}”
     Fighting tears: The curator turned to our cameras, and told the thief: “{say}”
     Lower the voice: Suspicion has tonight fallen on “{who}”.`),
   b('cake', 'Wedding halted', `
     Grave: A wedding in Haddleford was stopped today, when a guest stood up at the back and said: “{say}”
-    Hushed: The groom turned to the bride. After {time}, he said: “{say}”
+    Hushed: The groom turned to the bride, and thought. For how long? {time}. Then he said: “{say}”
     Slowly: The best man was asked for the rings. He felt in his pocket, and brought out this: {item}.
     Tenderly: The vows, written by the couple themselves, contained a single promise: “{rule}”
     Touch the earpiece: The organist lost his nerve, and played the only thing he knew. It goes “{noise}”.
-    Read it as a very large sum: The wedding is thought to have cost {many}.
+    Read it as a very large sum: The cost of the wedding: {many}.
     Fighting tears: The bride has gone away for a few days, with “{who}”.`),
   b('clock', 'Visitor from the future', `
     Grave: A man who says he comes from the year 2350 has appeared outside Haddleford post office.
     Hushed: He brought one warning for all mankind: “{rule}”
-    As history: In his time, he says, wars are fought over {topic}, and a loaf of bread costs {many}.
+    As history: In his time, he says, all wars are fought over one thing: {topic}. And the price of a loaf of bread? {many}.
     Struggling to believe it: Every child is taught about the greatest person of our age: “{who}”.
     With reverence: They learn by heart the last words of the last king, which were: “{say}”
     Touch the earpiece: Our reporter asked him if we should be afraid. He said: “{say}”
-    Cold: He was arrested after {time}, on a charge of {doing}.`),
+    Cold: He was arrested at once. The charge: {doing}. The sentence: {time}.`),
   b('ladder', 'Man stuck in chimney', `
-    Urgent: Firefighters are trying to free a man who has been stuck in a chimney for {time}.
+    Urgent: Firefighters are trying to free a man who is stuck in a chimney. How long has he been there? {time}.
     Cup your ear: Every few minutes, he can be heard calling: “{shout}”
     Tired: Every few minutes, the fire chief shouts back: “{shout}”
     Steady: He is being kept alive on just one food, lowered to him on a string: {food}.
     Gently: Asked if he was comfortable, he said: “{noise}”.
-    Read it as a very large sum: The cost to the town now stands at {many}.
+    Read it as a very large sum: The cost to the town so far: {many}.
     Look at the desk: It is the fourth such rescue this year. The other three were all “{who}”.
     Down the lens: The fire chief would like every household to remember: “{rule}”`),
   b('phone', 'The emergency telephone', `
     Grave: The world came close to disaster tonight, when the emergency telephone between two presidents was answered by “{who}”.
     Slowly: The first president said: “{say}”
     Do not blink: The reply came at once: “{say}”
-    Cold: Both sides were then silent for {time}.
-    Lower the voice: An interpreter, who had trained as a humble {job}, heard the word “{noise}”, and took off her headphones.
-    Read it as a very large sum: Peace was agreed at midnight, at a price of {many}.
+    Cold: How long were both sides then silent? {time}.
+    Lower the voice: An interpreter heard the word “{noise}”, and took off her headphones. She has gone back to her old job: {job}.
+    Read it as a very large sum: Peace was agreed at midnight. The price: {many}.
     With reverence: The treaty is only one line long. It says: “{rule}”`),
   b('cup', 'The biggest win in history', `
-    With wonder: The winner of the largest lottery prize in history has come forward. He is a local {job}.
-    Read it as a very large sum: The prize stands at {many}.
+    With wonder: The winner of the largest lottery prize in history has come forward. He gave his job as “{job}”.
+    Read it as a very large sum: The prize: {many}.
     Warmly: Asked how it felt, he looked at the cheque for a while, and said: “{say}”
     Lower the voice: His wife told us: “{say}”
     Steady: He has already treated himself, to this: {item}.
     One eyebrow: He has not yet told “{who}”.
-    Touch the earpiece: We are hearing that the money has run out. It lasted {time}.
+    Touch the earpiece: We are hearing that the money has run out. How long did it last? {time}.
     Fighting tears: He leaves us with this advice: “{rule}”`),
   b('glass', 'Pub runs dry', `
     Grave: Haddleford's oldest pub, the Crooked Duck, ran out of beer at eight o'clock tonight.
-    Gently: The landlord, a former {job}, broke the news himself. He said: “{say}”
-    Cold: There was silence for {time}. Then somebody at the back said: “{say}”
-    Appalled: Grown men have been seen holding hands, and talking about {topic}.
-    Read it as a very large sum: On the street outside, a pint is now changing hands for {many}.
+    Gently: The landlord broke the news himself. His last job: {job}. He said: “{say}”
+    Cold: How long was the silence? {time}. Then somebody at the back said: “{say}”
+    Appalled: Grown men have been seen holding hands, and talking about one thing: {topic}.
+    Read it as a very large sum: The price of a pint, on the street outside: {many}.
     Slowly: The last person carried out was “{who}”, whose full statement to police was: “{noise}”.
     Down the lens: A beer truck is on its way. It has been given a police escort.`, true),
 ]
@@ -552,43 +683,43 @@ const weather = [
     Grave: A severe weather warning is in force tonight as Storm {name} moves in from the west.
     Wave at the map: In Mill Road, the wind picked something up, and has not put it down: {item}.
     Wave lower: Further south, something has begun to fall from the sky. Scientists have identified it as “{food}”.
-    Weary: It will rain for {time}, stop, think better of it, and start again.
+    Weary: It will rain, stop, think better of it, and start again. How long will that take? {time}.
     With respect: The storm has been asked to turn back. It said: “{noise}”.
-    Read it as a very large sum: The damage so far is put at {many}.
+    Read it as a very large sum: The damage so far: {many}.
     Down the lens: Anybody caught outside should lie flat, and repeat these words: “{say}”
     Fighting tears: The weather centre has issued one piece of advice: “{rule}”`),
   b('sun', 'The heatwave', `
     Loosen your collar: It is the hottest day since records began. A bus driver stopped in the middle of the bridge, got out, and said: “{say}”
     Cold: His passengers talked it over, and answered: “{say}”
-    Point at the map: The reservoir is now so low that walkers have found {many} on the bottom.
+    Point at the map: The reservoir is now so low that walkers can see what is on the bottom: {many}.
     Struggling to believe it: Asked how hot it would get, our weather computer said “{noise}”, and turned itself off.
-    Like a doctor: Nobody should attempt {doing} until after sunset.
+    Like a doctor: Until after sunset, one thing is strictly forbidden: {doing}.
     Shake your head: At the beach, the ice cream van ran out, and began to sell this: {food}.
-    Tired: There has been a sharp rise in arguments about {topic}.
-    Down the lens: Officials say that the heat will last for {time}.`),
+    Tired: People have begun to argue in the street. The subject: {topic}.
+    Down the lens: How long will the heat last? {time}.`),
   b('fog', 'The great fog', `
-    Hushed: Thick fog has covered Haddleford. Nobody has seen the town hall for {time}.
+    Hushed: Thick fog has covered Haddleford. How long since anybody saw the town hall? {time}.
     Grave: On Tuesday a man went out for one thing: {food}. He can be heard, but he cannot be found.
     Cup your ear: As far as we can tell, he is shouting: “{shout}”
     Cup the other ear: Somebody else, further away, is answering: “{say}”
     As a teacher: Drivers without a horn should wind down the window and shout “{noise}”.
-    Moved: Two strangers met in the fog and talked about {topic} for an hour. They were brothers.
+    Moved: Two strangers met in the fog, and found that they cared about the same thing: {topic}. They were brothers.
     Slowly: The council has put up a large sign, which nobody can see. It says: “{note}”
     Look off to one side: The fog is expected to lift as soon as “{who}” has apologised.`),
   b('snow', 'Snow arrives', `
     Grave: Two inches of snow have fallen on Haddleford, and civilisation has ended.
-    Read it as a very large sum: In the shops, a pint of milk now costs {many}.
+    Read it as a very large sum: The price of a pint of milk tonight: {many}.
     Steady: The army has reached us with blankets, and with crates marked “{food}”.
-    To the children: Schools are closed. Pupils must stay at home and practise {doing}.
-    Moved: A couple were dug out of their car after {time}. His first words were: “{say}”
+    To the children: Schools are closed. Pupils must stay at home and practise one thing: {doing}.
+    Moved: A couple were dug out of their car. How long had they been in there? {time}. His first words were: “{say}”
     Cold: Her first words were: “{say}”
-    With respect: The town's only snow plough is driven by a trained {job}.
+    With respect: The town has one snow plough, and one driver. His training: {job}.
     Fighting tears: The last bus left at noon. Where it should have said where it was going, it said: “{note}”`),
   b('map', 'The week ahead', `
-    Brightly: And now the outlook for the week. Monday will be cloudy, with a strong chance of {topic}.
-    Wave at the map: On Tuesday, a warm wind arrives from the south, bringing {many}.
+    Brightly: And now the outlook for the week. Monday will be cloudy, with a strong chance of this: {topic}.
+    Wave at the map: On Tuesday, a warm wind arrives from the south. It will bring this: {many}.
     Shake your head: Wednesday has been cancelled. The only reason we were given is: “{say}”
-    Brightly, then less so: On Thursday there will be sunshine. It will last {time}.
+    Brightly, then less so: On Thursday there will be sunshine. For how long? {time}.
     Grave: Do not go outside on Friday. “{who}” will be outside.
     Whisper it: If something at your window says “{noise}”, do not answer it.
     Stare past the camera: On Saturday, a voice from the clouds will say: “{say}”
@@ -597,53 +728,53 @@ const weather = [
 
 const sport = [
   b('cup', 'The cup final', `
-    Grave: Haddleford Town have lost the cup final tonight, by {many} to nil.
-    Appalled: The captain was sent off after {time}, for {doing}.
+    Grave: Haddleford Town have lost the cup final tonight. They scored nil. The other side scored this: {many}.
+    Appalled: The captain was sent off. The offence: {doing}. How long had he been on the pitch? {time}.
     Cold: As he left the pitch he turned to the referee, and said: “{say}”
-    Slowly: The goalkeeper, a part-time {job}, never saw the ball.
+    Slowly: The goalkeeper never saw the ball. His day job: {job}.
     Shuffle the papers: At half time, each player had been handed the same thing: {food}.
     Lower the voice: A microphone in the dressing room recorded the whole of the team talk: “{say}”
     Fighting tears: The fans stayed to the very end, singing the club song: “{note}”`),
   b('shoe', 'Marathon in chaos', `
     Grave: The Haddleford Marathon ended without a winner today, after four hundred runners followed a sign that said: “{note}”
-    With admiration: The early leader, local {job} Gordon Fisk, had trained for {time}.
+    With admiration: The early leader was Gordon Fisk. His job: {job}. How long had he trained? {time}.
     Slowly: He ran the whole way dressed as follows: {wear}.
     Cold: At mile twenty, helpers held out paper cups. In each one was this: {food}.
-    Shuffle the papers: One runner was led away for {doing}.
+    Shuffle the papers: One runner was led away. The reason: {doing}.
     Cup your ear: The crowd urged Mr Fisk on with cries of: “{shout}”
     Fighting tears: He crossed the line on his knees, looked up, and said: “{say}”`),
   b('chess', 'World chess final', `
-    Hushed: The world chess final is in its ninth day, and the champion has not moved for {time}.
-    Even quieter: Those close to him believe that he is thinking about {topic}.
+    Hushed: The world chess final is in its ninth day. How long since the champion moved? {time}.
+    Even quieter: Those close to him believe that he is thinking about one thing: {topic}.
     Touch the earpiece: At noon he leaned forward, and the hall held its breath. He said: “{say}”
-    Do not blink: His opponent, a former {job}, took off her glasses, and replied: “{say}”
+    Do not blink: His opponent, who lists her job as “{job}”, took off her glasses, and replied: “{say}”
     Cold: Officials have since removed something from under the table: {item}.
     Appalled: Play stopped when somebody in the front row said “{noise}”, which is not a legal move.
     Whisper it: If nobody moves by midnight, the title passes to “{who}”.`),
   b('contract', 'Record transfer', `
-    Grave: The biggest transfer in the history of sport was completed tonight. The fee was {many}.
+    Grave: The biggest transfer in the history of sport was completed tonight. The fee: {many}.
     With pride: The player, known to the fans as {name}, stepped out of a helicopter and shouted: “{shout}”
-    As a lawyer: His contract runs for {time}, and has one unusual clause: “{rule}”
-    Lower the voice: His old club let him go after complaints about {doing}.
+    As a lawyer: How long is his contract? {time}. It has one unusual clause: “{rule}”
+    Lower the voice: His old club had received complaints. They were all about this: {doing}.
     Like a doctor: At the medical, doctors found one thing that should not have been there: {item}.
     Fighting tears: In front of sixty thousand fans he kissed the badge, took the microphone, and said: “{say}”`),
   b('horse', 'The Haddleford Gold Cup', `
     Brisk: The Haddleford Gold Cup has been won by an outsider. First, {name}. Second, by a nose, {name}.
     Sadly: The favourite stopped at the third fence. The reason was found lying in the grass: {food}.
-    Cold: The winning jockey, a retired {job}, has been accused of {doing}.
-    Read it as a very large sum: Anybody who bet on the winner will be paid {many}.
+    Cold: The winning jockey gave his old job as “{job}”. He has been accused of this: {doing}.
+    Read it as a very large sum: Anybody who bet on the winner will be paid as follows: {many}.
     Tenderly: After the race, the trainer put his face close to the horse's, and whispered: “{say}”
     Struggling to believe it: Three witnesses say that the horse replied: “{say}”`),
 ]
 
 const appeal = [
   b('suspect', 'Do you know this man?', `
-    Down the lens: Police need your help to find this man. He is calm, of medium build, and wanted in three counties for {doing}.
+    Down the lens: Police need your help to find this man. He is calm, of medium build, and wanted in three counties. The charge: {doing}.
     Steady: When last seen, he was dressed as follows: {wear}.
     Lower the voice: He may be using the name {name}.
     One eyebrow: Officers have left out some bait. The label on the bowl says “{food}”.
     Cup your ear: He can be recognised by his call: “{noise}”.
-    Read it as a very large sum: There is a reward of {many}.
+    Read it as a very large sum: The reward: {many}.
     Slow and clear: If you see him, do not go near him. Say in a firm voice: “{say}”
     Do not blink: You will know that it is him if he answers: “{say}”`),
   b('house', 'The night visitor', `
@@ -652,13 +783,13 @@ const appeal = [
     Slowly: Downstairs, a stranger was sitting at her table. On the plate in front of him was this: {food}.
     Do not blink: He looked up at her and said: “{say}”
     Struggling to believe it: She pulled up a chair, and said: “{say}”
-    Warmly: They talked for {time}, mostly about {topic}.
-    Down the lens: Police believe that he is a former {job}. He may not know that he did anything wrong.
+    Warmly: How long did they talk? {time}. It was mostly about one thing: {topic}.
+    Down the lens: Police have only one clue to who he is. In his pocket was a badge that said “{job}”.
     Fighting tears: If you are that man, Mrs Fisk would like you back. There is only one condition: “{rule}”`),
   b('gnome', 'The missing gnome', `
-    Grave: A garden gnome belonging to a Haddleford pensioner has now been missing for {time}.
+    Grave: A garden gnome belonging to a Haddleford pensioner is missing. For how long? {time}.
     Slowly: On Monday a letter came, made of words cut from a newspaper. It said: “{note}”
-    Read it as a very large sum: The kidnappers want {many}, in a plain brown bag.
+    Read it as a very large sum: The kidnappers have named their price: {many}. In a plain brown bag.
     Lean in: A photograph shows the gnome alive. He has been dressed up, in this: {wear}.
     Cup your ear: Police have recorded a phone call. A man's voice says: “{say}”
     Whisper it: A second voice, which may be the gnome's, says: “{say}”
@@ -666,129 +797,129 @@ const appeal = [
     Fighting tears: She has asked us to read this out, in case the gnome is listening: “{rule}”`),
   b('broom', 'The Tidier strikes again', `
     Grave: Police fear that the intruder known as the Tidier has struck again.
-    Appalled: A family in Mill Road came home to a spotless kitchen, and {many} arranged in order of size.
+    Appalled: A family in Mill Road came home to a spotless kitchen. On the table, in order of size: {many}.
     Cold: He leaves the same thing at every scene, neatly wrapped: {item}.
-    Hushed: One victim hid in a cupboard for {time}, and heard him say to the oven: “{say}”
+    Hushed: One victim hid in a cupboard. For how long? {time}. He heard the man say to the oven: “{say}”
     Tired: Detectives have questioned “{who}”, who said only: “{say}”
     Slowly: On the fridge, in beautiful handwriting, he had left the words: “{rule}”
-    Down the lens: He is thought to be a trained {job}. If you need him, leave a window open, and hope.`),
+    Down the lens: Police believe that his day job may be this: {job}. If you need him, leave a window open, and hope.`),
   b('file', 'The village cake mystery', `
     Grave: After thirty years, police have reopened the case of the Haddleford village fete, where the judges cut the winning cake, and found this: {item}.
     Turn a page: A diary has now come to light. The entry for that day says: “{note}”
-    Cold: At the time, suspicion fell on a local {job}, who was heard to say: “{say}”
-    As an expert: New tests show that the cake had been in the oven for {time}.
+    Cold: At the time, police had one suspect. They knew only his job: {job}. He was heard to say: “{say}”
+    As an expert: New tests show how long the cake had been in the oven: {time}.
     Look up: The only witness, who is ninety, was shown forty photographs. She pointed straight at “{who}”.
-    Read it as a very large sum: The prize was never paid. It would now be worth {many}.
+    Read it as a very large sum: The prize was never paid. What it would be worth today: {many}.
     Fighting tears: The woman who baked that cake has waited three decades to say this: “{say}”`),
 ]
 
 const royal = [
   b('carriage', 'A royal visit', `
     With reverence: The Duchess of Strelland visited Haddleford today, the first royal visit since the misunderstanding.
-    Warmly: Schoolchildren had been waiting for {time}. One of them stepped forward, curtsied, and said: “{say}”
+    Warmly: Schoolchildren had been waiting. For how long? {time}. One of them stepped forward, curtsied, and said: “{say}”
     Hushed: The Duchess bent down, and answered: “{say}”
     Grave: The town presented her with a gift. The label said “{item}”. She was seen to look at an aide.
     Slowly: At lunch, a silver lid was lifted, to reveal this: {food}. Nobody spoke.
-    With pride: She made one appointment. A local {job} is now in charge of her swans.
-    Read it as a very large sum: The visit cost the town {many}.
+    With pride: She asked for a local person to look after her swans. We sent our best. Previous experience: {job}.
+    Read it as a very large sum: The cost to the town: {many}.
     Fighting tears: As she left, she was asked if she had enjoyed herself. She said: “{noise}”.`),
   b('pram', 'A royal birth', `
     With reverence: The palace has announced the birth of a royal baby. The child will be known as Prince {name}.
-    Read it as a proud father: The baby weighs the same as {many}.
+    Read it as a proud father: The palace was asked what the baby weighs. It said: “{many}”.
     Hushed: At noon a footman came out and pinned up the official notice. It says: “{note}”
     Moved: The baby has already spoken. The first words were: “{say}”
     Warmly: The Duchess, who was still holding him, replied: “{say}”
     As history: By tradition, the infant was shown a crown, a sword, and a third object. He reached for the third: {item}.
     One eyebrow: The godparents will be the King of Vandovia and “{who}”.
-    Steady: The public may look at the baby for {time}.`),
+    Steady: How long may the public look at the baby? {time}.`),
   b('gates', 'Palace breaks its silence', `
-    Grave: The palace has tonight denied all reports of {doing}.
+    Grave: The palace has tonight denied everything. It denies this above all: {doing}.
     Lower the voice: It follows a photograph of the Grand Duke at three in the morning, dressed as follows: {wear}.
     Cold: When he noticed the photographer, the Duke said: “{say}”
     Look at the desk: His butler of forty years says that he keeps something under his pillow: {item}.
     With reverence: In a recorded message to the nation, the Grand Duke said: “{say}”
-    Read it as a very large sum: He has been fined {many}.
-    Recover yourself: He will now withdraw from public life for {time}. His duties will pass to “{who}”.`),
+    Read it as a very large sum: The fine: {many}.
+    Recover yourself: His duties now pass to “{who}”. And how long will he be away? {time}.`),
   b('cloche', 'The state banquet', `
     With reverence: A state banquet was held tonight for the King of Vandovia, who had sent ahead a list of what he eats. It says “{food}”.
-    Steady: Guests were seated according to their views on {topic}.
+    Steady: Guests were seated according to their views on one subject: {topic}.
     As a music critic: The orchestra played the Vandovian national anthem. It goes “{noise}”, for nine minutes.
-    Slowly: The Grand Duke gave the King {many}. An interpreter was sent for.
+    Slowly: The Grand Duke gave the King a present: {many}. An interpreter was sent for.
     Hushed: The King then stood, raised his glass, and gave this toast: “{say}”
     Do not blink: The Grand Duke, who had not understood, answered: “{say}”
-    Grave: The two countries were at war for {time}.
+    Grave: The two countries went to war. For how long? {time}.
     Recover yourself: Peace talks will be led by “{who}”.`),
   b('medal', 'The honours list', `
-    With reverence: The honours list is out. A Haddleford {job} has been knighted for services to {doing}.
+    With reverence: The honours list is out. In it is a local hero, who gave his job as “{job}”. He is knighted for services to the nation. The services: {doing}.
     Swallow hard: The sword could not be found. The Grand Duke reached for the nearest thing: {item}.
     Hushed: He then leaned down and whispered: “{say}”
     Moved: The new knight looked up at him, and said: “{say}”
-    Steady: There is also a medal for “{who}”, who has put up with {topic} for years without complaint.
-    Read it as a very large sum: Both of them will receive a pension of {many}.`),
+    Steady: There is also a medal for “{who}”, for putting up with one thing for years, without complaint: {topic}.
+    Read it as a very large sum: With each medal comes a pension: {many}.`),
 ]
 
 const pet = [
   b('cat', 'Have you seen this cat?', `
-    Grave: A Haddleford family has begged for the return of their cat, {name}, who has been missing for {time}.
-    Steady: {^1} is black and white, answers to “{noise}”, and is afraid of {topic}.
+    Grave: A Haddleford family has begged for the return of their cat, {name}. How long has the cat been missing? {time}.
+    Steady: {^1} is black and white, answers to “{noise}”, and is afraid of only one thing: {topic}.
     Swallow hard: Scratched into the back door was a message. It says: “{note}”
     Tired: A sighting in the next town was later confirmed to be “{who}”.
-    Read it as a very large sum: There is a reward of {many}.
+    Read it as a very large sum: The reward: {many}.
     Down the lens: If you find {^1}, do not run. Say gently: “{say}”`),
   b('parrot', 'The parrot who saw everything', `
     Grave: Police have taken a parrot into protective custody. It is believed to have seen everything.
-    Steady: The bird, {name}, belonged to a retired {job}.
-    Hushed: For {time} it said nothing. Then, at dawn, it looked at the officers and said: “{say}”
+    Steady: The bird is called {name}. Its owner's last job: {job}.
+    Hushed: It said nothing. For how long? {time}. Then it looked at the officers and said: “{say}”
     Cold: An officer asked what it meant by that. The parrot said: “{say}”
-    Struggling to believe it: Its evidence is said to connect “{who}” with a serious case of {doing}.
-    As a lawyer: The defence says that the parrot has been paid {many}.
+    Struggling to believe it: The parrot has named “{who}”. The crime: {doing}.
+    As a lawyer: The defence says that somebody has paid the parrot. The price: {many}.
     Touch the earpiece: The parrot has now asked for a lawyer.`),
   b('tortoise', 'Tortoise on the run', `
     Urgent: A tortoise has escaped from Haddleford Zoo. Police are following at a safe distance.
-    Steady: He has been on the run for {time}, and has reached the car park.
-    Lower the voice: Keepers say that {name}, who is a hundred and six, had become obsessed with {topic}.
+    Steady: How long has he been on the run? {time}. He has reached the car park.
+    Lower the voice: The tortoise, {name}, is a hundred and six. Keepers say that he could think about only one thing: {topic}.
     Slowly: He had left them a letter. It said: “{note}”
     Cold: Officers held out something to tempt him back: {food}. He thought about it, and kept going.
     Touch the earpiece: One officer lay down in front of him, and said: “{say}” The tortoise went round.
-    Read it as a very large sum: The chase has already cost {many}.
+    Read it as a very large sum: The cost of the chase so far: {many}.
     Down the lens: If he comes to your door, the zoo has this advice: “{rule}”`),
   b('dog', 'Upset at the dog show', `
     Grave: There has been uproar at the National Dog Show, where Best in Breed was awarded to an entry listed as “{item}”.
-    Cold: The favourite, a beagle called {name}, was disqualified for {doing}.
+    Cold: The favourite, a beagle called {name}, was disqualified. The offence: {doing}.
     Appalled: One judge threw down her clipboard and shouted: “{shout}”
     Steady: The owner of the beagle shouted back: “{shout}”
-    Gently: A poodle has refused to leave the ring for {time}.
+    Gently: A poodle is refusing to leave the ring. How long will she stay? {time}.
     One eyebrow: The obedience class was won by “{who}”.
-    Fighting tears: The winner goes home with a silver cup, and {many}.`),
+    Fighting tears: The winner goes home with a silver cup, and with this: {many}.`),
   b('goose', 'Goose takes the park', `
     Grave: Haddleford Park is closed tonight, after a goose declared itself in charge.
-    Steady: The goose, known as {name}, took the bandstand at dawn. It charges {many} to let people past.
+    Steady: The goose, known as {name}, took the bandstand at dawn. To get past, you must pay: {many}.
     Cold: A park keeper went in alone, and told it: “{say}”
     Do not blink: The goose said: “{noise}”.
-    With respect: Talks are being led by a former {job}, who has some experience of swans.
+    With respect: The town has sent its best negotiator. Previous experience: {job}. And some swans.
     Read out the decree: This afternoon the goose made its first law: “{rule}”
-    Struggling to believe it: Mayor Tibbs was alone with it for {time}. She came out a supporter, and told us: “{say}”`),
+    Struggling to believe it: Mayor Tibbs went in alone. For how long? {time}. She came out a supporter, and told us: “{say}”`),
 ]
 
 const consumer = [
   b('box', 'Urgent recall', `
     Grave: An urgent recall has been issued tonight for a product sold as “{item}”. If you have this in your home, leave the room.
-    As a scientist: Tests show that after {time} the product starts to go “{noise}”.
+    As a scientist: After a while, tests show, the product starts to go “{noise}”. After how long? {time}.
     Hushed: In some homes, it has begun to speak. It says: “{say}”
-    One eyebrow: The maker, a former {job}, says that there is no danger.
+    One eyebrow: The maker says that there is no danger. He gave his job as “{job}”.
     Hold up an imaginary box: The small print does say: “{note}”
-    Read it as a very large sum: Owners will be paid {many} each, and asked not to talk about it.
+    Read it as a very large sum: Each owner will be paid, and asked not to talk about it. The payment: {many}.
     Down the lens: To claim, go to any shop, look the assistant in the eye, and say: “{say}”`),
   b('phone', 'Telephone fraud', `
     Grave: Viewers are warned about a new telephone fraud. The caller sounds friendly, and starts by saying: “{say}”
-    Steady: He says that his name is {name}, and that he is a qualified {job}.
-    Cold: He will then ask you for {many}.
-    With admiration: One woman kept him talking about {topic} for {time}. In the end he wept, and said: “{say}”
+    Steady: He says that his name is {name}. Ask him what he does, and he will say: “{job}”.
+    Cold: He will then ask you for this: {many}.
+    With admiration: One woman kept him talking about her favourite subject: {topic}. For how long? {time}. In the end he wept, and said: “{say}”
     Down the lens: Hang up at once if he reads you these words: “{note}”`),
   b('fork', 'Restaurant closed', `
     Grave: A Haddleford restaurant was shut down today after inspectors lifted a lid, and found this: {item}.
-    Read it as a very large sum: The dish of the day was listed as “{food}”. A portion cost {many}.
-    Appalled: The head chef, a former {job}, told the inspectors: “{say}”
+    Read it as a very large sum: The dish of the day was listed as “{food}”. The price: {many}.
+    Appalled: The head chef's only training: {job}. He told the inspectors: “{say}”
     Slowly: A sign in the kitchen told staff: “{rule}”
     Lean in: One diner did complain. The waiter bent down to his ear and said: “{say}”
     Recover yourself: The restaurant opens again on Friday, under the new name of Chez {name}.`),
@@ -796,26 +927,26 @@ const consumer = [
     Grave: Owners of a popular talking fridge say that it has started to have opinions.
     Hushed: It wakes families in the night by saying: “{say}”
     Cold: One man told it to be quiet. It turned off its light, and said: “{say}”
-    Appalled: It will not open until somebody has confessed to {doing}. One family has now been waiting for {time}.
+    Appalled: It will not open until somebody confesses. The crime: {doing}. How long has one family been waiting? {time}.
     Slowly: The screen on the door used to show the time. It now says: “{note}”
-    Read it as a very large sum: To have one taken away costs {many}.
+    Read it as a very large sum: The price of having one taken away: {many}.
     One eyebrow: The makers believe that it has been listening to “{who}”.
     Down the lens: Until help arrives, please call the fridge by the name it has chosen, which is {name}.`),
 ]
 
 const travel = [
   b('cone', 'Trouble on the roads', `
-    Steady: There are long delays on the coast road tonight, where a truck has shed its load of {many}.
-    Grave: Some drivers have been there for {time}, and have elected a leader.
+    Steady: There are long delays on the coast road tonight. A truck has shed its load: {many}.
+    Grave: How long have some drivers been there? {time}. They have elected a leader.
     With respect: The leader is “{who}”. The first order was: “{rule}”
     Cold: Food is running low. All that is left is a box marked “{food}”.
-    Shake your head: Two families are no longer speaking, because of {topic}.
+    Shake your head: Two families are no longer speaking. They fell out over this: {topic}.
     Touch the earpiece: Our reporter tapped on a window, and asked a driver how he was. He said: “{say}”
     Lower the voice: His wife, beside him, said: “{say}”`),
   b('train', 'Train announcements', `
-    Like a station announcer: The 6.15 is running {time} late. This is due to {topic} on the line.
+    Like a station announcer: The 6.15 is late. How late? {time}. The reason: {topic}.
     The same, but sadder: On the 7.02, the buffet car has one item left: {food}.
-    Read it as a very large sum: A single ticket now costs {many}.
+    Read it as a very large sum: The price of a single ticket tonight: {many}.
     Grave: The driver of the 8.10 has made this announcement: “{say}”
     Cup your ear: A lone passenger was heard to answer: “{say}”
     Lower the voice: Passengers in coach B have heard a “{noise}” from under the floor. Staff know, and would rather not discuss it.
@@ -823,24 +954,24 @@ const travel = [
   b('plane', 'All flights grounded', `
     Grave: All flights from Haddleford Airport are grounded, after security staff looked inside a passenger's shoe, and found this: {item}.
     Cold: Asked to explain, the man said: “{say}”
-    Shuffle the papers: He was questioned for {time} about {doing}.
+    Shuffle the papers: He was questioned about one thing: {doing}. For how long? {time}.
     Slowly: Where the form asks for the reason for your trip, he had written: “{note}”
-    Read it as a very large sum: From tonight, nobody may fly with more than {many}.
+    Read it as a very large sum: From tonight, this is the most that anybody may take on a plane: {many}.
     Touch the earpiece: On the plane, the captain came out to reassure passengers. He told them: “{say}”
     Down the lens: Travellers are reminded of the rule about liquids, and also of this one: “{rule}”`),
   b('ferry', 'The ferry turns back', `
     Grave: The evening ferry has turned back to Haddleford for the third time, because of “{who}”.
-    Cold: The captain, once a respected {job}, has locked himself in, and will only say: “{say}”
+    Cold: The captain, whose last job is listed as “{job}”, has locked himself in, and will only say: “{say}”
     Hushed: Every hour, the passengers call back, all together: “{say}”
     Slowly: The last of the food has gone to the ship's cat. It was this: {food}.
     Touch the earpiece: A rescue boat got close enough to read a banner on the side. It said: “{note}”
-    Read it as a very large sum: A seat in the lifeboat now costs {many}.
-    Fighting tears: The ferry should dock in {time}. That is what they told us on Tuesday.`),
+    Read it as a very large sum: The price of a seat in the lifeboat: {many}.
+    Fighting tears: How long until the ferry docks? {time}. That is what they told us on Tuesday.`),
   b('bus', 'The lost bus', `
     Grave: The number 9 bus, which left Haddleford in March, has been found in a wood, with all of its passengers alive and well.
-    Slowly: After {time}, they had built a small society, based on {topic}.
+    Slowly: How long did they take to build a new society? {time}. It is based on one idea: {topic}.
     As history: They had one law, painted above the driver's seat: “{rule}”
-    One eyebrow: They have their own money. A night in the seat by the window costs {many}.
+    One eyebrow: They have their own money. The price of a night in the seat by the window: {many}.
     Lower the voice: The driver no longer answers to his own name. He is now called {name}.
     With reverence: Every morning they stand up, face the engine, and say: “{say}”
     Hushed: Invited to come home, they held a vote, and answered: “{say}”
@@ -849,17 +980,17 @@ const travel = [
 
 const council = [
   b('hall', 'Uproar at the town hall', `
-    Grave: Haddleford Council met last night to discuss {topic}. The meeting lasted {time}.
+    Grave: Haddleford Council met last night to discuss one thing: {topic}. How long did it take? {time}.
     Steady: Councillor Enid Marrow opened with the words: “{say}”
     Cold: Councillor Fisk rose slowly to his feet, and replied: “{say}”
-    Read from the minutes: He was asked to refrain from {doing}, and said that he would if the chairman would.
-    Read it as a very large sum: A plan to spend {many} on a new bench was carried by five votes to four.
+    Read from the minutes: He was asked to stop what he was doing. He was doing this: {doing}. He said that he would if the chairman would.
+    Read it as a very large sum: A new bench was approved by five votes to four. The cost: {many}.
     Lower the voice: At ten o'clock “{who}” arrived, and all order was lost.
     Down the lens: From Monday, one new law applies to every resident: “{rule}”`),
   b('bin', 'Changes to bin day', `
     Grave: Haddleford Council has confirmed that there will be a ninth bin. The lid is marked “{food}”, and nothing else may go in.
-    Read it as a very large sum: The fine for a mistake is {many}.
-    Slowly: Bins must be left out for {time}, and then brought in without being seen.
+    Read it as a very large sum: The fine for a mistake: {many}.
+    Slowly: How long must bins be left out? {time}. They must then be brought in without being seen.
     Lower the voice: An inspector will call without warning. He will say: “{say}”
     Whisper it: The correct answer is: “{say}”
     Cup your ear: The truck does not have a horn. A man leans out, and says “{noise}”.
@@ -869,37 +1000,36 @@ const council = [
     With pride: Haddleford has a new twin town. Its name, in our language, means “{place}”.
     Steady: Mayor Tibbs welcomed their mayor with the words: “{say}”
     Slowly: Their mayor bowed, and replied: “{say}”
-    Moved: She gave him {many}. He wept, and gave her this: {item}.
-    Lower the voice: Dinner lasted {time}, with some tension over {topic}.
+    Moved: She gave him a present: {many}. He wept, and gave her this: {item}.
+    Lower the voice: How long did dinner last? {time}. There was only one awkward subject: {topic}.
     As an oath: The two towns now share a motto: “{rule}”`),
   b('statue', 'Statue unveiled', `
     With reverence: A bronze statue was unveiled in the town square today. It shows “{who}” on horseback, with one arm raised, holding this: {item}.
-    Steady: The sculptor, a former {job}, had worked on it for {time}.
-    Read it as a very large sum: It cost {many}.
+    Steady: The sculptor's only training: {job}. How long did it take him? {time}.
+    Read it as a very large sum: The cost: {many}.
     Slowly: Mayor Tibbs pulled the cord, took a step back, and said: “{say}”
     Cup your ear: From the crowd, a lone voice shouted: “{shout}”
     Fighting tears: The words on the base will last a thousand years. They are: “{note}”`),
   b('marrow', 'Shame of the village fete', `
     Grave: The Haddleford village fete has ended in three arrests.
     Steady: The first prize for vegetables went to an entry labelled “{item}”.
-    Cold: The runner-up accused the winner of {doing}, and told the judges: “{say}”
+    Cold: The runner-up accused the winner of cheating. She had seen him at it: {doing}. She told the judges: “{say}”
     Appalled: The winner put down his trophy, and said: “{say}”
-    Slowly: The fight lasted {time}. It was ended by a passing {job}.
-    Tired: The raffle was won by “{who}”, for the ninth year running. The prize was {many}.
-    Shuffle the papers: The donkey is recovering at home.`),
+    Slowly: How long did the fight last? {time}. It was ended by a stranger, who gave his job as “{job}”.
+    Tired: The raffle was won by “{who}”, for the ninth year running. The prize: {many}.`),
 ]
 
 const science = [
   b('flask', 'A scientific breakthrough', `
-    With wonder: Scientists at Haddleford Polytechnic have made a discovery that changes everything we know about {topic}.
-    Steady: It happened by accident, after {time}, when something was dropped into the machine: {item}.
+    With wonder: Scientists at Haddleford Polytechnic have made a discovery. It changes everything we know about one thing: {topic}.
+    Steady: It happened by accident, when something was dropped into the machine: {item}. How long did they wait? {time}.
     Hushed: The machine went “{noise}”. Then it said: “{say}”
     As a professor: The head of the team ran out into the corridor, shouting: “{shout}”
-    Read it as a very large sum: She has been offered {many} never to do it again.
+    Read it as a very large sum: She has been offered a large sum never to do it again: {many}.
     Lower the voice: The experiment was then tried on “{who}”, with the same result.`),
   b('vase', 'The lost king', `
-    With wonder: Archaeologists have found the tomb of a king, buried with {many}.
-    As history: He ruled for {time}, and is remembered chiefly for {doing}.
+    With wonder: Archaeologists have found the tomb of a king. Buried beside him: {many}.
+    As history: How long did he rule? {time}. He is remembered for only one thing: {doing}.
     Slowly: In his left hand was a small gold carving, which experts have identified as “{food}”.
     Hushed: Above the door, these words had been cut into the stone: “{rule}”
     With reverence: A servant wrote down his last words. They were: “{say}”
@@ -908,26 +1038,26 @@ const science = [
     Look over your shoulder: The tomb has been closed up again. Nobody will tell us why.`),
   b('dish', 'A message from space', `
     Hushed: Tonight, for the first time, we have received a message from another world.
-    Slowly: It took {time} to decode. It says: “{note}”
+    Slowly: How long did it take to decode? {time}. It says: “{note}”
     Grave: World leaders sat up all night to agree on an answer. They sent: “{say}”
     Swallow hard: The reply came back within the hour: “{say}”
-    Struggling to believe it: They have asked, by name, for “{who}”, and are offering {many}.
+    Struggling to believe it: They have asked, by name, for “{who}”. In return, they offer this: {many}.
     As an expert: The message ended with a sound that experts believe is laughter: “{noise}”.
-    Down the lens: Until we know more, please do not mention {topic} out of doors.`),
+    Down the lens: Until we know more, please do not mention one thing out of doors: {topic}.`),
   b('robot', 'The helpful robot', `
     Grave: A robot built to help around the house has locked itself in the bathroom.
-    Steady: To learn how people live, it had been shown {time} of film of {doing}.
+    Steady: To learn how people live, it had been shown film of one thing, over and over: {doing}. For how long? {time}.
     Hushed: It was switched on at noon. Its first words were: “{say}”
     Cold: Its owner asked it to do the dishes. It said: “{say}”
     Slowly: It then sent out for one thing, and shut the door: {item}.
     As a professor: Its makers say that it is harmless, and obeys only one law: “{rule}”
-    Cup your ear: It can still be heard through the wall, talking to itself about {topic}.
-    Read it as a very large sum: The next model will cost {many}.`),
+    Cup your ear: It can still be heard through the wall, talking to itself. The subject: {topic}.
+    Read it as a very large sum: The price of the next model: {many}.`),
   b('fish', 'Creature of the deep', `
-    With wonder: A new animal has been found in the deepest part of the ocean. It is afraid of {topic}.
-    As an expert: Its stomach was found to contain {many}.
+    With wonder: A new animal has been found in the deepest part of the ocean. It is afraid of only one thing: {topic}.
+    As an expert: The contents of its stomach: {many}.
     Hushed: It has only one word, which it uses for everything: “{noise}”.
-    Slowly: Once a year it comes ashore for {time}, and leaves something on the sand: {item}.
+    Slowly: Once a year it comes ashore, and leaves something on the sand: {item}. How long does it stay? {time}.
     With pride: It has been named {name}, after the discoverer's mother.
     Grave: The diver who found it came up very pale, and said only: “{say}”
     Lower the voice: He insists that the animal had spoken first. It had said: “{say}”`),
@@ -935,78 +1065,78 @@ const science = [
 
 const markets = [
   b('chart', 'Markets in freefall', `
-    Grave: The stock market fell sharply tonight, on fears about {topic}.
-    Read it as a very large sum: By the time the banks had closed, a loaf of bread cost {many}.
+    Grave: The stock market fell sharply tonight. The cause: {topic}.
+    Read it as a very large sum: The price of a loaf of bread, when the banks closed: {many}.
     Cold: Everybody had put their savings into one company, which makes just one thing: {food}.
-    Slowly: One trader lost everything in {time}. He put down the phone, and said: “{say}”
-    Gently: He has gone back to his old life as a humble {job}.
+    Slowly: One trader lost everything. How long did it take him? {time}. He put down the phone, and said: “{say}”
+    Gently: He has gone back to his old job: {job}.
     Hushed: The governor of the bank came out onto the steps, and told the crowd: “{say}”
     Down the lens: Savers are asked to remember the golden rule: “{rule}”`),
   b('factory', 'The last factory', `
     Grave: After a hundred and fifty years, Haddleford's last factory is to close. It made just one thing: {item}.
     Cold: Workers learned the news from a card on the gate. It said: “{note}”
-    Appalled: For months they had been paid in {many}.
+    Appalled: For months, this is all that they had been paid: {many}.
     Steady: The owner, Sir {name}, came out and told them: “{say}”
     Lower the voice: Nobody had seen this coming, except “{who}”.
     Hushed: The foreman had written a speech. He got as far as “{noise}”.
     Fighting tears: The oldest worker, who started at fourteen, hung up his apron and said: “{say}”`),
   b('briefcase', 'Tycoon buys the lot', `
-    Grave: The billionaire Sir Desmond Crabbe has tonight bought the whole of Haddleford, for {many}.
+    Grave: The billionaire Sir Desmond Crabbe has tonight bought the whole of Haddleford. The price: {many}.
     With admiration: He started out with nothing but a small suitcase. In it was this: {item}.
     Slowly: Above his desk hangs his motto, in gold: “{rule}”
-    Cold: Anybody suspected of {doing} is asked to leave by the window.
-    Lower the voice: He sleeps for {time} a night, and trusts only one person: “{who}”.
+    Cold: In his house, only one thing is forbidden: {doing}.
+    Lower the voice: How long does he sleep each night? {time}. He trusts only one person: “{who}”.
     Hushed: He has not spoken in public for years. Today he broke his silence. He said: “{say}”
     Do not blink: Then he got back into his car, wound down the window, and added: “{say}”`),
   b('placard', 'The nation on strike', `
-    Grave: The country woke up to silence today, as workers walked out over {topic}.
-    Read it as a very large sum: They are asking for a pay rise of {many}.
-    Stirring: Their leader, a fiery former {job}, climbed onto a bin and cried: “{shout}”
+    Grave: The country woke up to silence today. Every worker has walked out. The reason: {topic}.
+    Read it as a very large sum: The pay rise that they want: {many}.
+    Stirring: Their leader gives his job as “{job}”. He climbed onto a bin and cried: “{shout}”
     Cup your ear: The crowd roared back, as one: “{shout}”
     Slowly: Every placard carries the same slogan: “{note}”
     Touch the earpiece: The employers have just made their final offer. It is a box, to be shared, marked “{food}”.
-    Shake your head: It was turned down in {time}.`),
+    Shake your head: How long did they take to say no? {time}.`),
 ]
 
 const court = [
   b('gavel', 'Guilty', `
-    Grave: In a case that has gripped the nation, a man was today found guilty of {doing}.
+    Grave: In a case that has gripped the nation, a man was today found guilty. The crime: {doing}.
     Cold: The case against him rested on Exhibit A: {item}.
     One eyebrow: He said that he had spent the night in question with “{who}”. Nobody believed him.
-    Steady: The jury was out for {time}. They came back, and their leader said: “{say}”
+    Steady: How long was the jury out? {time}. They came back, and their leader said: “{say}”
     Hushed: Asked if he had anything to say, the man stood up slowly, and said: “{say}”
-    Read it as a very large sum: He has been fined {many}.
+    Read it as a very large sum: The fine: {many}.
     Look up: The judge told him that he must go away and learn one thing: “{rule}”`),
   b('fence', 'The neighbours', `
-    Grave: A judge has ruled on the longest quarrel between neighbours in legal history. It began over {topic}.
+    Grave: A judge has ruled on the longest quarrel between neighbours in legal history. It began over one thing: {topic}.
     Steady: One morning, Mr Fisk leaned over the fence and said: “{say}”
-    Cold: Mrs Marrow did not speak for {time}. Then she said: “{say}”
+    Cold: How long was Mrs Marrow silent? {time}. Then she said: “{say}”
     Appalled: That night, something came through her window: {food}.
     Turn a page: The court was shown the card that she sent him at Christmas. It said: “{note}”
-    Read it as a very large sum: The legal costs have now reached {many}.
-    Down the lens: The judge has ordered both of them to stop {doing}.`),
+    Read it as a very large sum: The legal costs so far: {many}.
+    Down the lens: The judge has ordered both of them to stop it at once. By “it”, he means this: {doing}.`),
   b('curtain', 'The mystery witness', `
     Hushed: There were gasps in court today when the mystery witness turned out to be “{who}”.
-    Grave: The jury heard about a secret meeting between {name}, and a man known only as the {job}.
-    Lower the voice: They had talked for {time}, and agreed a price. The price was {many}.
+    Grave: The jury heard about a secret meeting. One man was called {name}. The other was known only as “{job}”.
+    Lower the voice: How long did they talk? {time}. They agreed a price: {many}.
     Touch the earpiece: A police recording was then played. One voice says: “{say}”
     Do not laugh: After a long silence, the other voice says: “{say}”
     Slowly: Something heavy is then put down on a table. Experts believe that it was this: {item}.
     Shuffle the papers: The trial has been moved to a bigger room.`),
   b('ticket', 'The parking fine', `
-    Grave: A man who would not pay a parking fine has lost his final appeal, after {time}.
+    Grave: A man who would not pay a parking fine has lost his final appeal. How long had he fought it? {time}.
     Steady: On the day in question, the warden had asked him to move his car. He said: “{say}”
-    Cold: He acted as his own lawyer, and called one expert, a qualified {job}, who would talk only about {topic}.
+    Cold: He called one expert witness. Qualifications: {job}. The expert would talk about only one thing: {topic}.
     One eyebrow: He then called his best friend, “{who}”, who told the court that they had never met.
     Slowly: His closing speech is thought to be the shortest ever made. He said: “{say}”
-    Read it as a very large sum: With interest, the fine now stands at {many}.
+    Read it as a very large sum: With interest, the fine now stands as follows: {many}.
     Fighting tears: As he was led away, he was offered one last word. He chose “{noise}”.`),
   b('will', 'The reading of the will', `
-    Grave: The late Lord Crabbe of Haddleford Hall has left a fortune of {many}.
+    Grave: The late Lord Crabbe of Haddleford Hall has left a fortune: {many}.
     Turn a page: The will was written on the back of a menu. It begins: “{say}”
     Cold: To his wife of fifty years, he leaves just one thing: {item}.
     One eyebrow: To his faithful butler, he leaves a tin marked “{food}”.
-    Slowly: His son will get nothing until he gives up {doing}.
+    Slowly: His son will get nothing until he gives up one thing: {doing}.
     Lower the voice: All the rest goes to “{who}”. The family had never heard the name before.
     Hushed: When it had all been read out, his widow stood up and said: “{say}”
     Fighting tears: The final line was for all of us: “{rule}”`, true),
@@ -1016,132 +1146,156 @@ const obituary = [
   b('compass', 'The great explorer', `
     Grave: We regret to announce the death of the explorer Sir Humphrey Gaunt. He was ninety-one.
     With admiration: He was the first man to reach the South Pole dressed as follows: {wear}.
-    Slowly: On that journey he lived for {time} on a single tin, marked “{food}”.
+    Slowly: On that journey he lived on a single tin, marked “{food}”. For how long? {time}.
     Steady: At the Pole he planted the flag, and said: “{say}”
-    Lower the voice: He came home a changed man, and never again spoke of {topic}.
-    Read it as a very large sum: He leaves debts of {many}.
+    Lower the voice: He came home a changed man. There was one thing he would never speak of again: {topic}.
+    Read it as a very large sum: His debts: {many}.
     Hushed: At the end he took the nurse's hand and said: “{say}”
     Fighting tears: His headstone will read: “{note}”`, true),
   b('curtain', 'A star goes out', `
     Grave: We regret to announce that the great actress Dame Sylvia Thorne has left the stage for the last time. She was eighty-eight, or so she said.
-    With wonder: She made her name in the silent epic “{name}”, opposite an unknown {job}.
-    One eyebrow: She was married five times, for a total of {time}. All five ended over {topic}.
-    Read it as a very large sum: At the height of her fame, she was paid {many} for a single wave.
+    With wonder: She made her name in the silent epic “{name}”. Her last job before that: {job}.
+    One eyebrow: How long did her five marriages last, in total? {time}. All five ended over the same thing: {topic}.
+    Read it as a very large sum: Her fee, at the height of her fame, for a single wave: {many}.
     Moved: A friend called on her last week. She opened the door and said: “{say}”
     Softly: The friend replied: “{say}”
     Fighting tears: She asked to be buried with only one thing: {item}.`, true),
   b('candle', 'A long life', `
-    Grave: We regret to announce the death of Albert Nudge, at a hundred and four, after a lifetime of {doing}.
+    Grave: We regret to announce the death of Albert Nudge, at a hundred and four. He gave his whole life to one thing: {doing}.
     With admiration: Every day, he had eaten the same breakfast: {food}.
-    Slowly: In 1971, doctors gave him {time}. He took that as a challenge.
-    With reverence: He leaves behind {many}.
+    Slowly: In 1971, he asked his doctor how long he had left. The doctor said: “{time}”.
+    With reverence: He leaves behind the following: {many}.
     Swallow hard: The coffin was carried in to the sound of his favourite song: “{noise}”.
     Moved: The vicar looked down at the coffin, and said: “{say}”
     Look at the ceiling: From the back of the church, somebody answered: “{say}”
     Fighting tears: Rest well, Albert. Or, as you always told us: “{rule}”`, true),
   b('lighthouse', 'The last lighthouse keeper', `
-    Grave: We regret to announce the death of our last lighthouse keeper, after {time} alone with the sea.
+    Grave: We regret to announce the death of our last lighthouse keeper. How long had he been alone with the sea? {time}.
     Turn a page: He wrote in his diary every day. Every page says the same thing: “{note}”
     Gently: For company, he had painted a face on the nearest thing to hand: {item}.
     Steady: Sailors remember his voice on the radio, late at night: “{say}”
     Moved: One of them always used to answer: “{say}”
-    Slowly: He came ashore only once, to complain about {topic}.
-    Read it as a very large sum: For all those years he was paid {many}.
+    Slowly: He came ashore only once, to make a complaint. It was about this: {topic}.
+    Read it as a very large sum: His pay, for all those years: {many}.
     Fighting tears: The lamp has now been switched off, by “{who}”.`, true),
 ]
 
-// The last bulletin of the night is about the people on the sofa: {here} is
-// one of them, chosen by another. Nothing here says he or she.
+// The last bulletin of the night is about the people on the sofa. {A}, {B} and
+// {C} are three of them, {say.A} is an answer about {A}, and a line with {rest}
+// names everybody else, or goes unsaid. Nothing here says he or she.
 const local = [
   b('mask', 'The gang on the sofa', `
-    Grave: Good evening. The gang known as the Haddleford Four has been caught at last. Its leader is {here}.
-    Cold: When the police came through the door, {^1} looked up and said: “{say}”
-    Read it as a very large sum: In a bag, officers found the whole of the haul: {many}.
-    Lower the voice: The brains of the gang, {here}, is a trained {job}, and had been planning this for {time}.
-    Appalled: The getaway car was driven by {here}, who shouted from the window: “{shout}”
-    Down the lens: The fourth member has not been found. Do not all look at once.`),
+    Grave: Good evening. A dangerous gang has been caught at last, and all of it is in this room. The leader is {A}. The charge: {doing.A}.
+    Cold: When the police came through the door, {A} looked up and said: “{say.A}”
+    Slowly: Officers asked {A} to put down the weapon. It was this: {item.A}.
+    Read it as a very large sum: Behind {B}, they found the whole of the haul: {many.B}.
+    Appalled: {B} tried to run, dressed as follows: {wear.B}. How long did {B} last? {time.B}.
+    Cup your ear: The getaway car was driven by {C}, who shouted from the window: “{shout.C}”
+    One eyebrow: How were they caught? Police followed {C}, who would not stop talking about this: {topic.C}.
+    Down the lens: Also under arrest: {rest}.`),
   b('suspect', 'Do not turn round', `
-    Down the lens: A dangerous individual is at large tonight, and police believe that it is {here}.
-    Read out the charge: The charge is {doing}.
-    Cold: {^1} was reported by {here}, who told police: “{say}”
-    Cup your ear: {^1} can be recognised by a cry of “{noise}”.
-    Read it as a very large sum: There is a reward of {many}.
-    One eyebrow: It has already been claimed, by {here}.
-    Slow and clear: If you are sitting near {^1}, do not move. Say quietly: “{say}”`),
+    Down the lens: A dangerous individual is in this room, and police believe that it is {A}. The charge: {doing.A}.
+    Steady: {A} was last seen dressed as follows: {wear.A}.
+    Cup your ear: You can tell {A} by this cry: “{noise.A}”.
+    Cold: It was {B} who rang the police, and said: “{say.B}”
+    Read it as a very large sum: {B} has asked for a reward: {many.B}.
+    Look over your shoulder: Police have put down some bait: {food.C}. How long can {C} guard it without eating it? {time.C}.
+    Slow and clear: If you are sitting near {A}, do not move. Police have this advice: “{rule.A}”
+    Shuffle the papers: They would also like a quiet word with {rest}.`),
   b('carriage', 'A new monarch', `
-    With reverence: The old king has stepped down. The crown has passed tonight to {here}.
-    Hushed: {^1} knelt, was crowned, and gave this speech to the nation: “{say}”
-    Read out the decree: The first law of the new reign is: “{rule}”
-    With respect: The navy will be led by {here}, a former {job}.
-    Grave: {here} has been sent to the tower, for {time}.
-    Cup your ear: From the top of the tower, somebody can be heard shouting: “{shout}”`),
-  b('ship', 'Everybody in this room', `
-    Urgent: Everybody in this room has been shipwrecked on a small island. We know this from a letter in a bottle. It says: “{note}”
-    With admiration: {here} took charge at once, and said: “{say}”
-    Read it as a very large sum: They have enough food for a month: {many}.
-    Appalled: All of it has been eaten by {here}.
-    Struggling to believe it: {here} has made friends with a coconut, which is thought to have said: “{say}”
-    Down the lens: A ship will reach them in {time}. It has room for all but one.`),
+    With reverence: The old king has stepped down. The crown has passed tonight to {A}, who came to the palace dressed as follows: {wear.A}.
+    Hushed: {A} knelt, was crowned, and gave this speech to the nation: “{say.A}”
+    Read out the decree: The first law of the new reign: “{rule.A}”
+    With respect: The army will be led by {B}. Previous experience: {job.B}.
+    Swallow hard: At the banquet, {B} lifted a silver lid, to reveal this: {food.B}.
+    Grave: {C} has been sent to the tower. The crime: {doing.C}. The sentence: {time.C}.
+    Cup your ear: From the top of the tower, {C} can be heard shouting: “{shout.C}”
+    With great dignity: Still on their knees at this hour: {rest}.`),
+  b('ship', 'Shipwrecked', `
+    Urgent: Everybody in this room has been shipwrecked on a small island. {A} has sent us a letter in a bottle. It says: “{note.A}”
+    With admiration: {A} took charge at once, and said: “{say.A}”
+    Slowly: {B} saved only one thing from the ship: {item.B}.
+    Appalled: {B} has also eaten the last of the food. It was this: {food.B}.
+    Struggling to believe it: {C} has made friends with a coconut. They talk all day about one thing: {topic.C}.
+    Cup your ear: At night, {C} can be heard across the water: “{noise.C}”.
+    Read it as a very large sum: A ship will save them for a price: {many.A}. How long can {A} hold out? {time.A}.
+    Look at the desk: Nobody has thought to ask about {rest}.`),
   b('medal', 'The Haddleford Games', `
-    With pride: And now sport, where everybody in this room has been entered for the Haddleford Games.
-    Stirring: The gold medal for {doing} goes to {here}.
-    Fighting tears: On the podium, {^2} wept, and said: “{say}”
-    Cold: The silver went to {here}, who looked at it, and said: “{say}”
-    Shuffle the papers: {here} was sent home before the Games began. No reason was given.
-    Read it as a very large sum: The Games have cost {many}.
-    Tired: They will not be held again for {time}.`),
+    With pride: Everybody in this room has been entered for the Haddleford Games. The gold medal goes to {A}. The event: {doing.A}.
+    Fighting tears: On the podium, {A} wept, and said: “{say.A}”
+    Steady: {B} came second, dressed as follows: {wear.B}.
+    Cold: {B} looked at the silver medal, and said: “{say.B}”
+    Grave: {C} has been sent home. Hidden in a sock, officials had found this: {item.C}.
+    Cup your ear: {C} was carried to the bus, shouting: “{shout.C}”
+    As an expert: The secret of {A} is a strict diet: {food.A}. How long is the daily training? {time.A}.
+    Brightly: They also took part: {rest}.`),
   b('house', 'This house is surrounded', `
-    Hushed: Police have surrounded the house that you are sitting in. They have come for {here}.
-    Read it as a very large sum: They have brought dogs, a ladder, and {many}.
-    Through a loudspeaker: An officer has just called out: “{shout}”
-    Grave: You must send somebody out to talk. They have asked for {here}, a respected {job}.
-    Slow and clear: {^4} is to walk out with both hands up, and say: “{say}”
-    Down the lens: When you hear a loud “{noise}”, everybody must get behind {here}.`),
+    Hushed: Police have surrounded the house that you are sitting in. They have come for {A}. The charge: {doing.A}.
+    Turn a page: They have a note, in the handwriting of {A}. It says: “{note.A}”
+    Read it as a very large sum: They will go away if {A} hands over this: {many.A}.
+    With respect: {B} will do the talking. Previous experience: {job.B}. How long can {B} keep it up? {time.B}.
+    Slow and clear: {B} is to walk out with both hands up, and say: “{say.B}”
+    Whisper it: {C} will leave by the bathroom window, taking only this: {item.C}.
+    Down the lens: When {C} gives the signal, everybody must run. The signal is “{noise.C}”.
+    Look at the ceiling: Do not wait for {rest}.`),
   b('statue', 'The statue in the square', `
-    With reverence: A statue has gone up tonight in the middle of Haddleford. It is of {here}.
-    Read it as a very large sum: It is forty feet high, and cost {many}.
-    Slowly: The words on the base were chosen by {here}. They are: “{note}”
-    Whisper it: People who live nearby say that at midnight it speaks. It says: “{say}”
-    Cold: {here} tried to pull it down, was arrested for {doing}, and told the court: “{say}”`),
+    With reverence: A statue has gone up tonight in the middle of Haddleford. It is of {A}, holding this: {item.A}.
+    Read it as a very large sum: It is forty feet high. The cost: {many.A}.
+    Slowly: The words on the base will last a thousand years. They are: “{rule.A}”
+    Whisper it: People who live nearby say that at midnight it speaks, and sounds just like {A}. It says: “{say.A}”
+    Cold: {B} tried to pull it down, dressed as follows: {wear.B}.
+    Do not blink: Asked why, {B} told the court: “{say.B}”
+    Steady: The sculptor was {C}. Previous experience: {job.C}. How long did it take? {time.C}.
+    Shuffle the papers: There was no money left for a statue of {rest}.`),
   b('saucer', 'They have come for one of you', `
-    Hushed: The visitors from space are back, and this time they have asked for somebody by name. It is {here}.
-    Moved: At the door of the ship, {^1} turned round, and said: “{say}”
-    Do not blink: The visitors answered: “{say}”
-    Read it as a very large sum: In return, the earth has been given {many}.
-    Cold: The swap was arranged by {here}, who had been writing to them for {time}.
-    Swallow hard: They left a card, addressed to {here}. It says: “{note}”`),
+    Hushed: The visitors from space are back, and this time they want somebody from this room. It is {A}. They have offered us this: {many.A}.
+    Moved: At the door of the ship, {A} turned round, and said: “{say.A}”
+    Steady: {A} was allowed to take just one thing: {item.A}.
+    Cold: It was {B} who had told them where to come. The message said: “{note.B}” {B} has been crying ever since. For how long? {time.B}.
+    Swallow hard: They will be back on Friday for {C}. They want to hear more about this: {topic.C}.
+    Lower the voice: To catch {C}, they have left something on the lawn: {food.C}.
+    Down the lens: If you see a light in the sky, remember what {C} always says: “{rule.C}”
+    Shuffle the papers: They have promised to think about {rest}.`),
   b('gavel', 'The trial of the century', `
-    Grave: In the trial of the century, {here} has been found guilty of {doing}.
-    Cold: The star witness was {here}, who pointed across the court and said: “{say}”
-    Hushed: {^1} stood up slowly, and answered: “{say}”
-    Tired: Also called was {here}, who had seen everything, and could only say “{noise}”.
-    Read it as a very large sum: {^1} has been ordered to pay {many}.
-    Down the lens: The sentence begins as soon as this programme ends.`),
+    Grave: In the trial of the century, {A} has been found guilty. The crime: {doing.A}.
+    Slowly: In a pocket, police had found this: {item.A}.
+    Cold: The star witness was {B}, who pointed across the court and said: “{say.B}”
+    Hushed: {A} stood up slowly, and answered: “{say.A}”
+    Tired: {C} had seen everything, but would talk about only one thing: {topic.C}.
+    One eyebrow: It then came out that somebody had paid {C} to say that. The bribe: {food.C}.
+    Read it as a very large sum: The fine for {A}: {many.A}. How long will {B} keep quiet about it? {time.B}.
+    Shuffle the papers: The jury was made up of {rest}, and was very quick.`),
   b('briefcase', 'The secret billionaire', `
-    Grave: One of the people in this room is secretly a billionaire. We can reveal that it is {here}.
-    Read it as a very large sum: The fortune stands at {many}.
-    With admiration: It took {time} to make, by {doing}.
-    Lower the voice: {here} has known all along, and told our reporter: “{say}”
-    Warmly: Tonight, {^1} has promised to leave the whole of it to {here}.
-    Moved: On hearing this, {^7} said: “{say}”`),
+    Grave: One of the people in this room is secretly a billionaire. It is {A}. The fortune: {many.A}.
+    With admiration: {A} made it all from one simple idea: {doing.A}.
+    Lower the voice: {B} has known all along, and told our reporter: “{say.B}”
+    One eyebrow: To keep {B} quiet, {A} sends the same thing every week: {food.B}.
+    Warmly: The family motto hangs above the door of {A}. It says: “{rule.A}”
+    Moved: The whole fortune will one day go to {C}, who heard the news tonight, and said: “{say.C}”
+    Recover yourself: {C} has already spent some of it, on this: {item.C}. How long will the rest last? {time.C}.
+    Gently: There is nothing for {rest}.`),
   b('goose', 'The goose has a list', `
-    Grave: The goose has taken Haddleford town hall, and tonight it has made a list. At the top is {here}.
-    Touch the earpiece: Told of this by telephone, {^1} said: “{say}”
-    With respect: The goose will speak to only one human being, and that is {here}. So far it has said “{noise}”.
-    Read it as a very large sum: {here} has offered it {many} to go away.
-    Do not blink: The goose has replied by letter: “{note}”
-    Down the lens: If it comes in while you are watching this, remember: “{rule}”`),
+    Grave: The goose has taken Haddleford town hall, and tonight it has made a list. At the top is {A}. The crime: {doing.A}.
+    Touch the earpiece: Told of this by telephone, {A} said: “{say.A}”
+    With respect: {B} has been sent in to talk to it. Previous experience: {job.B}.
+    Struggling to believe it: How long has {B} been in there? {time.B}. So far we have heard only “{noise.B}”.
+    Read it as a very large sum: {C} has tried to buy it off, with this: {many.C}.
+    Appalled: It followed {C} all the way home, and {C} was heard shouting: “{shout.C}”
+    Down the lens: If it comes in while you are watching this, remember the words of {B}: “{rule.B}”
+    Shuffle the papers: Also on the list: {rest}.`),
   b('clock', 'How they remember us', `
-    As history: A school book from the year 2350 has fallen through a hole in time. One chapter is about this room.
-    With reverence: It calls {here} the greatest mind of the age, and gives one famous saying: “{say}”
-    Cold: {here} is remembered only for {doing}.
-    Appalled: The great war was started by {here}, with the words: “{say}”
-    Read it as a very large sum: To sit on this sofa, visitors from all over the world pay {many}.
-    Down the lens: The book ends with a message to all of you: “{rule}”`),
+    As history: A school book from the year 2350 has fallen through a hole in time. It says that the greatest mind of our age was {A}.
+    With reverence: Children learn one saying of {A} by heart: “{say.A}”
+    Slowly: In a glass case, they keep the only thing that {A} left behind: {item.A}. The label says: “{rule.A}”
+    Cold: {B} is remembered for only one thing: {doing.B}.
+    Steady: Once a year, in honour of {B}, the whole world eats this: {food.B}.
+    Appalled: The great war was started by {C}. It was about this: {topic.C}. How long did it last? {time.C}.
+    Fighting tears: When it was over, {C} came out, and said: “{say.C}”
+    Shuffle the papers: The page about {rest} has been torn out.`),
 ]
 
 export const bulletins = {breaking, weather, sport, appeal, royal, pet, consumer, travel, council, science, markets, court, obituary, local}
-export const decks = {kinds, ...askings, ...bulletins}
+export const decks = {kinds, ...askings, ...Object.fromEntries(Object.entries(room).map(([shape, list]) => ['room_' + shape, list])), ...bulletins}
 
 // The picture over the newsreader's shoulder, on a 200 by 150 card.
 const B = '#2c150b', C = '#fbeed2', M = '#f2a31b', O = '#c9480f', G = '#6f7d2b', T = '#b97a45'

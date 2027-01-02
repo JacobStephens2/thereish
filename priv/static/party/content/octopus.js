@@ -9,38 +9,38 @@
 // Creatures: a face at the top, something to stand on at the bottom.
 const ANIMALS = `
 an octopus; Oct; opus; jellyfish, bald man, light bulb, balloon, ghost; spider, chandelier, mop, spaghetti, hula skirt
-a goose; Goos; oose; flamingo, bath tap, walking stick, sock puppet, snake; teapot, penguin, pillow, diver in flippers, chicken
-a giraffe; Giraff; iraffe; llama, lamp post, snail, dinosaur, periscope; leopard, table, cow, stepladder, ironing board
-a penguin; Peng; openguin/enguin; nun, waiter, bowling pin, seal, crow; egg, bell, duck, vase, diver in flippers
+a goose; Goos; oose; flamingo, bath tap, walking stick, sock puppet, snake; teapot, bowling shoe, pillow, diver in flippers, gravy boat
+a giraffe; Giraff; iraffe; llama, lamp post, snail, dinosaur, periscope; leopard-skin sofa, table, jigsaw puzzle, stepladder, ironing board
+a penguin; Peng; openguin/enguin; nun, waiter, bowling pin, seal, crow; egg, bell, waiter, vase, diver in flippers
 a snail; Snail; -; bull, cinnamon bun, alien, deer, old television;
-an elephant; Eleph; elephant/ephant; gas mask, vacuum cleaner, woolly mammoth, teapot, anteater; tree trunks, table, sofa, baggy trousers, hippo
+an elephant; Eleph; elephant/ephant; gas mask, vacuum cleaner, woolly mammoth, teapot, anteater; tree trunks, table, sofa, baggy trousers, grand piano
 a snake; Snak; -; sock puppet, garden hose, swan, worm, walking stick;
 a cow; Cow; acow; Viking, goat, snail, motorbike, dog with a bone; rubber glove, bagpipes, table, piano, jigsaw puzzle
 a sheep; Sheep; osheep; cloud, cauliflower, judge, poodle, granny with a perm; popcorn, bath mat, table, cloud, dandelion
 a pig; Pig; -; electric socket, bear, bat, button, mouse;
-a cat; Cat; acat; owl, fox, devil, masked burglar, castle; cushion, squirrel, question mark, sock, monkey
+a cat; Cat; acat; owl, fox, devil, masked burglar, castle; cushion, teapot, question mark, sock, skipping rope
 a poodle; Pood; oodle; cauliflower, judge, clown wig, cloud, sheep; ballerina, cheerleader, bottle brush, woolly socks, bunch of balloons
 a hedgehog; Hedg; -; pineapple, hairbrush, punk, mountain range, artichoke;
 a crab; Crab; -; boxer, kitchen tongs, alien, cactus, snail;
 a lobster; Lobster/Lobst; -; man in oven gloves, scorpion, boxer, beetle, cactus;
 a flamingo; Flaming/Flam; amingo; question mark, umbrella handle, hockey stick, swan, bath tap; garden rake, ballerina, cocktail stick, floor lamp, person doing yoga
-an ostrich; Ostrich/Ostr; ostrich; feather duster, periscope, microphone, meerkat, toilet brush; ballerina, haystack, chicken, runner in a tutu, bush on stilts
+an ostrich; Ostrich/Ostr; ostrich; feather duster, periscope, microphone, meerkat, toilet brush; ballerina, haystack, chandelier, runner in a tutu, bush on stilts
 a kangaroo; Kangar; angaroo; rabbit, deer, boxer, mouse, donkey; clown in big shoes, handbag, T. rex, skier, mail bag
-a rabbit; Rabbit; abbit; old television, pair of scissors, peace sign, donkey, grasshopper; snowball, fluffy slippers, egg, pillow, hamster
+a rabbit; Rabbit; abbit; old television, pair of scissors, peace sign, donkey, grasshopper; snowball, fluffy slippers, egg, pillow, kangaroo
 a squirrel; Squirrel/Squir; -; mouse, cat, bear, hamster, elf;
 a seahorse; Seahors/Seah; eahorse; trumpet, dragon, chess piece, question mark, horse; fishing hook, pig's tail, coiled spring, walking stick, snail
-an owl; Owl; owl; cat, binoculars, man in glasses, alien, teddy bear; pine cone, vase, chicken, egg, pineapple
-a T. rex; Tyrann; osaurus; crocodile, dragon, sock puppet, angry horse, stapler; kangaroo, chicken, frog, person in rain boots, lizard
+an owl; Owl; owl; cat, binoculars, man in glasses, alien, teddy bear; pine cone, vase, garden rake, egg, pineapple
+a T. rex; Tyrann; osaurus; crocodile, dragon, sock puppet, angry horse, stapler; kangaroo, roast chicken, weightlifter, person in rain boots, armchair
 a dragon; Dragon; -; crocodile, campfire, bat, kettle, sneezing horse;
 a unicorn; Unic; -; ice cream cone, narwhal, party hat, swordfish, wizard;
-a camel; Camel; amel; mountain range, llama, sofa, bridge, heart; table, giraffe, horse, coffee table, circus tent
+a camel; Camel; amel; mountain range, llama, sofa, bridge, heart; table, pantomime horse, piano, washing line, circus tent
 a whale; Whal; -; fountain, submarine, shower, hill, palm tree;
 a jellyfish; Jell; ellyfish/elly; umbrella, mushroom, lampshade, shower cap, bald man; spaghetti, mop, shower, hula skirt, curtain
 a bumblebee; Bumbl; -; fairy, alien, helicopter, ant, dizzy person;
 a butterfly; Butter; -; bow tie, fairy, old television, flower, open book;
 a frog; Frog; ofrog; swimming goggles, crocodile, alien, car headlights, hippo; weightlifter, diver in flippers, spring, man on a toilet, T. rex
-a chicken; Chick; icken; rubber glove, punk, crown, parrot, angry teacher; fork, feather duster, garden rake, ballerina, dinosaur
-a hippopotamus; Hippopot/Hipp; opotamus/otamus; frog, suitcase, sofa, cow, open purse; elephant, bathtub, piano, table, sofa
+a chicken; Chick; icken; rubber glove, punk, crown, parrot, angry teacher; fork, feather duster, garden rake, ballerina, pillow on stilts
+a hippopotamus; Hippopot/Hipp; opotamus/otamus; frog, suitcase, sofa, cow, open purse; row of barrels, bathtub, piano, table, sofa
 a lion; Lion; -; sunflower, sun, king, man with a big beard, hairbrush;
 a monkey; Monk; -; teacup, trophy, bearded man, baby, teddy bear;
 a reindeer; Reindeer/Rein; -; tree, coat stand, candlestick, hand, old television;

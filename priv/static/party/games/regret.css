@@ -15,14 +15,14 @@
 .phone.g-regret .ask:has(.opts.wide) h1{font-size:clamp(23px,6.6vw,32px)}.phone.g-regret .opts.wide{gap:8px}
 @media (max-height:620px){.phone.g-regret .opts.wide button{font-size:15px;padding:6px 11px 4px;min-height:44px}.phone.g-regret .opts.wide{gap:6px}.phone.g-regret .ask:has(.opts.wide) h1{font-size:22px}.phone.g-regret .ask:has(.opts.wide){gap:8px}}
 .phone.g-regret .title{font-family:var(--wire);font-size:19px;line-height:1.25;opacity:1;color:var(--accent)}
-.phone.g-regret:has(.ctl-button:only-child){background:#100804}
-.phone.g-regret:has(.ctl-button:only-child) .ask{justify-content:space-between}
-.phone.g-regret:has(.ctl-button:only-child) h1{font:700 clamp(26px,7.8vw,36px)/1.3 var(--body);text-wrap:pretty}
-.phone.g-regret:has(.ctl-button:only-child) .title{align-self:start;background:var(--accent);color:var(--ink);padding:7px 13px 4px;border-radius:4px}
-.phone.g-regret:has(.ctl-button:only-child) .go{min-height:88px;font:400 30px/1 var(--display);width:100%}
-.phone.g-regret:has(.ctl-button:only-child) .hint{font:700 clamp(20px,5.7vw,27px)/1.3 var(--body);opacity:1;text-wrap:pretty}
-.phone.g-regret:has(.ctl-button:only-child) .ctls{position:sticky;bottom:0;background:#100804;padding-block:10px}
-.p-hand.g-regret:has(.ctl-button:only-child) h1{font-size:24px}.p-hand.g-regret:has(.ctl-button:only-child) .go{min-height:62px;font-size:24px}
+.phone.g-regret:has(.title~.ctls .ctl-button){background:#100804}
+.phone.g-regret:has(.title~.ctls .ctl-button) .ask{justify-content:space-between}
+.phone.g-regret:has(.title~.ctls .ctl-button) h1{font:700 clamp(23px,6.6vw,30px)/1.28 var(--body);text-wrap:pretty}
+.phone.g-regret:has(.title~.ctls .ctl-button) .title{align-self:start;background:var(--accent);color:var(--ink);padding:7px 13px 4px;border-radius:4px}
+.phone.g-regret:has(.title~.ctls .ctl-button) .go{min-height:72px;font:400 27px/1 var(--display);width:100%}
+.phone.g-regret:has(.title~.ctls .ctl-button) .hint{font:700 clamp(18px,5.1vw,22px)/1.3 var(--body);opacity:1;text-wrap:pretty;margin-bottom:auto}
+.phone.g-regret:has(.title~.ctls .ctl-button) .ctls{gap:10px;padding-block:10px}
+.p-hand.g-regret:has(.title~.ctls .ctl-button) h1{font-size:24px}.p-hand.g-regret:has(.title~.ctls .ctl-button) .go{min-height:62px;font-size:24px}
 
 /* The TV */
 .tv.g-regret.play{background:#2c150b}
@@ -60,7 +60,6 @@
 .g-regret .rg-person{position:relative;width:calc(53*var(--u));aspect-ratio:200/196;flex:none;animation:rg-breathe 3.4s infinite ease-in-out;transform-origin:50% 100%;margin-bottom:calc(3*var(--u))}
 .g-regret .rg-person>svg:not(.face){position:absolute;inset:auto 0 0;width:100%;display:block}
 .g-regret .rg-person .face{position:absolute;left:50%;top:0;translate:-50% 0;width:62%;height:auto;aspect-ratio:1}
-.g-regret .rg-person.empty{animation:none}.g-regret .rg-person text{font-family:var(--wire)}
 @keyframes rg-breathe{50%{scale:1 1.012}}
 .g-regret .rg-screen{align-self:center;width:calc(62*var(--u));aspect-ratio:4/3;border:calc(1.6*var(--u)) solid #2c150b;outline:calc(.8*var(--u)) solid #f2a31b;border-radius:calc(5*var(--u))/calc(6*var(--u));overflow:hidden;margin-top:calc(6*var(--u));background:#2c150b}
 .g-regret .rg-pic{width:100%;height:100%;display:block}
@@ -124,20 +123,16 @@
 .g-regret q{quotes:"“" "”"}
 
 /* Corrections */
-.g-regret .rg-sorry{background:#f2a31b;color:#2c150b;padding:calc(9*var(--u)) calc(6*var(--u)) calc(4*var(--u));display:flex;flex-direction:column;justify-content:center;gap:calc(2.2*var(--u))}
-.g-regret .rg-sorry h2{font-size:calc(8*var(--u))}
-.g-regret .rg-sorry ul{display:grid;grid-template-columns:1fr 1fr;gap:calc(1.5*var(--u));text-align:left}
-.g-regret .rg-sorry ul li{background:#fbeed2;padding:calc(1.2*var(--u)) calc(1.8*var(--u));display:flex;gap:calc(1.8*var(--u));align-items:center;animation:rg-file .3s calc(.3s + var(--i)*.4s) both;font-size:calc(2.7*var(--u));line-height:1.2}
-.g-regret .rg-sorry ul .face,.g-regret .rg-desk-lamp{width:calc(8*var(--u));height:calc(8*var(--u));flex:none}.g-regret .rg-desk-lamp{display:grid;place-items:center;border-radius:50%;background:#2c150b;color:#fbeed2;font:400 calc(5*var(--u))/1 var(--display)}
-.g-regret .rg-sorry .q{font-family:var(--wire)}.g-regret .rg-sorry .q b{font:900 1em var(--body);margin-right:.2em}.g-regret .rg-sorry .a{font:400 calc(3.4*var(--u))/1.15 var(--display);color:var(--rust);overflow-wrap:anywhere}
+.g-regret .rg-sorry{background:#f2a31b;color:#2c150b;padding:calc(10*var(--u)) calc(8*var(--u)) calc(5*var(--u));display:flex;flex-direction:column;justify-content:center;gap:calc(4*var(--u))}
+.g-regret .rg-sorry h2{font-size:calc(9*var(--u));line-height:1}
+.g-regret .rg-sorry ul{display:flex;flex-direction:column;gap:calc(2*var(--u));text-align:left}
+.g-regret .rg-sorry ul li{background:#fbeed2;padding:calc(3*var(--u)) calc(4*var(--u));display:flex;gap:calc(4*var(--u));align-items:center;width:fit-content;min-width:60%;max-width:100%;margin-inline:auto;animation:rg-file .3s calc(.3s + var(--i)*.5s) both;font-size:calc(4*var(--u));line-height:1.25}
+.g-regret .rg-sorry ul .face{width:calc(20*var(--u));height:calc(20*var(--u));flex:none}
+.g-regret .rg-sorry .q{font-family:var(--wire)}.g-regret .rg-sorry .q b{font:900 1em var(--body)}.g-regret .rg-sorry .a{font:400 calc(7*var(--u))/1.12 var(--display);color:var(--rust);overflow-wrap:anywhere;margin-block:.12em}.g-regret .rg-sorry .fee{font-weight:700}
+.g-regret .n2 ul li,.g-regret .n3 ul li{padding-block:calc(1.5*var(--u));font-size:calc(3.3*var(--u))}.g-regret .n2 .a{font-size:calc(5*var(--u))}.g-regret .n3 .a{font-size:calc(4*var(--u))}.g-regret .n2 ul .face{width:calc(13*var(--u));height:calc(13*var(--u))}.g-regret .n3 ul .face{width:calc(9*var(--u));height:calc(9*var(--u))}.g-regret .n3{gap:calc(2.4*var(--u))!important}.g-regret .n3 h2{font-size:calc(6.4*var(--u))}
 @keyframes rg-file{from{opacity:0;translate:calc(-4*var(--u)) 0}}
-.g-regret .rg-sorry ul li.won{background:#2c150b;color:#fbeed2}.g-regret .rg-sorry .won .a{color:#f2a31b}
-.g-regret .rg-sorry ul li.air{background:none;border:calc(.3*var(--u)) dashed;font:700 calc(3*var(--u))/1.3 var(--body);justify-content:center;text-align:center}.g-regret.late .rg-sorry ul li.air{color:#fbeed2}
-.g-regret .rg-sorry ol{font:700 calc(3*var(--u))/1.2 var(--body);display:flex;flex-wrap:wrap;justify-content:center;gap:calc(1*var(--u)) calc(3.2*var(--u))}.g-regret .rg-sorry ol li{display:flex;align-items:center;gap:calc(.9*var(--u))}.g-regret .rg-sorry ol .face{width:calc(5*var(--u));height:calc(5*var(--u))}.g-regret .rg-sorry ol b{font:400 1.25em/1 var(--display)}
-.g-regret .rg-sorry ol:has(li:nth-child(7)){font-size:calc(2.6*var(--u));gap:calc(1*var(--u)) calc(1.8*var(--u))}
-.g-regret .rg-sorry .a span{font:700 calc(2.7*var(--u))/1.2 var(--body);color:#2c150b;margin-left:.5em;display:inline-block}.g-regret .rg-sorry .won .a span{color:#fbeed2}
-
-.g-regret .rg-sorry.full{gap:calc(1.6*var(--u))}.g-regret .full h2{font-size:calc(6*var(--u));line-height:1}.g-regret .full ul{gap:calc(1*var(--u)) calc(1.5*var(--u))}.g-regret .full ul li{padding-block:calc(.8*var(--u));font-size:calc(2.6*var(--u))}.g-regret .full .a{font-size:calc(2.9*var(--u));line-height:1.1}
+.g-regret .rg-sorry ol{font:700 calc(3.8*var(--u))/1.2 var(--body);display:flex;flex-wrap:wrap;justify-content:center;gap:calc(1.4*var(--u)) calc(5*var(--u))}.g-regret .rg-sorry ol li{display:flex;align-items:center;gap:calc(1.1*var(--u))}.g-regret .rg-sorry ol .face{width:calc(7*var(--u));height:calc(7*var(--u))}.g-regret .rg-sorry ol b{font:400 1.3em/1 var(--display)}.g-regret .rg-sorry ol i{font-style:normal;font-size:.8em}
+.g-regret .rg-sorry .air{font:700 calc(3*var(--u))/1.3 var(--body)}
 
 .g-regret .rg-tab i{font-style:normal;color:var(--accent)}
 .g-regret .rg-headline small{position:relative;margin-top:calc(3*var(--u));font:400 calc(3.6*var(--u))/1.3 var(--wire);animation:rg-word .3s 1.8s both}
@@ -150,7 +145,7 @@
 .g-regret.late .rg-lower small{color:#2c150b}
 .g-regret.late .rg-headline{background:#131d24}.g-regret.late .rg-rays{background:repeating-conic-gradient(#1d2b33 0 7.5deg,#131d24 0 15deg)}
 .g-regret.late .rg-headline h1{color:#f2a31b}
-.g-regret.late .rg-sorry{background:#1d2b33}.g-regret.late .rg-sorry h2{color:#f2a31b}.g-regret.late .rg-sorry ol{color:#fbeed2}
+.g-regret.late .rg-sorry{background:#1d2b33}.g-regret.late .rg-sorry h2{color:#f2a31b}.g-regret.late .rg-sorry :is(ol,.air){color:#fbeed2}
 
 @container (max-aspect-ratio:1/1){
 .g-regret .rg-ident h1{font-size:calc(15.5*var(--u))}
@@ -160,6 +155,5 @@
 .g-regret .rg-station{top:calc(12*var(--u))}
 .g-regret .rg-script{inset:calc(12*var(--u)) calc(4*var(--u)) calc(16*var(--u))!important;padding-left:calc(12*var(--u))}
 .g-regret .rg-script{font-size:calc(3.5*var(--u))}
-.g-regret .rg-sorry ul{grid-template-columns:1fr}.g-regret .rg-sorry{padding-top:calc(16*var(--u));justify-content:center;gap:calc(4*var(--u))}
-.g-regret .rg-sorry ul li{font-size:calc(3.2*var(--u))}.g-regret .rg-sorry .a{font-size:calc(4*var(--u))}
+.g-regret .rg-sorry{padding:calc(16*var(--u)) calc(4*var(--u)) calc(6*var(--u))}
 }
