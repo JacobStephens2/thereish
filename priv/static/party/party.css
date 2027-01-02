@@ -26,6 +26,7 @@ ul,ol{list-style:none;padding:0}
 .door h1{font-size:clamp(44px,14vw,68px)}
 .door form{display:grid;grid-template-columns:1fr auto;gap:10px}.door label{grid-column:1/-1;font-weight:700}
 .door nav{display:grid;gap:12px}
+.door footer{text-align:center}.door footer a{display:inline-block;padding:10px 14px;color:inherit;font-weight:700;text-underline-offset:.2em}
 .big{display:block;padding:15px 18px;border-radius:14px;border:2px solid #ffffff55;color:inherit;text-decoration:none;font-weight:700;text-align:center}
 .phone{background:var(--ground);color:var(--paper);display:flex;flex-direction:column;gap:14px;position:relative}
 #app.phone{min-height:100dvh}
@@ -94,7 +95,7 @@ details button{display:block;padding:12px 0;text-decoration:underline;min-height
 .seats{grid-column:1/-1;display:grid;grid-template-columns:repeat(8,1fr);gap:calc(1.6*var(--u));text-align:center}.seats li{display:grid;justify-items:center;gap:.2em;font-weight:700}.seats .face,.seats .empty span{width:calc(12*var(--u));height:calc(12*var(--u))}.seats .empty span{border:calc(.5*var(--u)) dashed #ffffff40;border-radius:50%}.seats .in .face{animation:hop .5s both cubic-bezier(.3,1.7,.5,1)}.seats i{color:var(--accent);font-style:normal;line-height:1}
 @keyframes hop{from{scale:0;translate:0 60%}}
 .shelf{grid-column:1/-1;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:calc(1.8*var(--u))}
-.card{width:100%;height:calc(27*var(--u));overflow:hidden;padding:calc(1.7*var(--u));border-radius:calc(2*var(--u));background:var(--ground);color:var(--paper);text-align:left;display:flex;flex-direction:column;border:calc(.4*var(--u)) solid #ffffff3a;font-size:calc(2.5*var(--u));line-height:1.14}.card b{font:400 calc(3.4*var(--u))/1 var(--display);color:var(--accent);margin-bottom:.35em;overflow-wrap:anywhere}.card small{margin-top:auto;font-size:inherit;opacity:.85}.card.short{opacity:.5}
+.card{width:100%;height:calc(27*var(--u));overflow:hidden;padding:calc(1.7*var(--u));border-radius:calc(2*var(--u));background:var(--ground);color:var(--paper);text-align:left;display:flex;flex-direction:column;border:calc(.4*var(--u)) solid #ffffff3a;font-size:calc(2.5*var(--u));line-height:1.14}.card b{font:400 calc(3.4*var(--u))/1 var(--display);color:var(--accent);margin-bottom:.35em;overflow-wrap:anywhere}.card span,.gamebtn span{display:block;text-wrap:balance}.card small{margin-top:auto;font-size:inherit;opacity:.85}.card.short{opacity:.5}
 .lobby>.menu{grid-column:1/-1;justify-self:center;margin-top:calc(-1*var(--u));padding:calc(1*var(--u)) calc(3*var(--u));border-radius:9em;background:#0004;font-weight:700}
 .need{grid-column:1/-1;text-align:center;font-weight:700}
 .over{width:100%;display:grid;gap:calc(3*var(--u));justify-items:center}.over h1{font-size:calc(12*var(--u));color:var(--accent)}
