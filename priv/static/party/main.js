@@ -19,7 +19,7 @@ function door() {
   // A TV has no use for the question, and a phone nearly always came to join.
   if (globalThis.partyDoor) return partyDoor(app)
   app.className = 'door'
-  app.innerHTML = text(html`<h1>Thereish<br>party pack</h1>
+  app.innerHTML = text(html`<h1>Biscuits and<br>Accusations</h1>
     <form><label for="code">Join a game</label><input id="code" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" spellcheck="false"><button class="go">Join</button></form>
     <nav><a class="big" href="#tv">This is the big screen</a><a class="big" href="#pass">Play with one phone</a></nav>`)
   app.querySelector('form').onsubmit = e => { e.preventDefault(); const c = app.querySelector('input').value.trim(); if (/^[a-z]{4}$/i.test(c)) location.hash = c.toUpperCase() }

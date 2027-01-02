@@ -245,7 +245,7 @@ The Arm an Experiment gives one Page, recorded blind when the Author is asked fo
 _Avoid_: allocation, bucket, variant
 
 **Pack**:
-The party pack: a shelf of short games for a TV and a phone each, separate from Thereish and played at a Table. Its games may keep points, which Thereish does not (ADR-0027).
+The party pack, sold as Biscuits and Accusations: a shelf of short games for a TV and a phone each, separate from Thereish and played at a Table. Its games may keep points, which Thereish does not (ADR-0027).
 _Avoid_: Jackbox mode, minigames, bundle
 
 **Table**:

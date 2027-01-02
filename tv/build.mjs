@@ -33,7 +33,7 @@ await writeFile(samsung + 'config.xml', `<?xml version="1.0" encoding="UTF-8"?>
   <tizen:application id="ThrshParty.Pack" package="ThrshParty" required_version="8.0"/>
   <content src="index.html"/>
   <icon src="icon.png"/>
-  <name>Thereish Party Pack</name>
+  <name>Biscuits and Accusations</name>
   <access origin="https://thereish.app" subdomains="false"/>
   <feature name="http://tizen.org/feature/screen.size.normal.1080.1920"/>
   <tizen:privilege name="http://tizen.org/privilege/internet"/>
@@ -45,7 +45,7 @@ await writeFile(samsung + 'config.xml', `<?xml version="1.0" encoding="UTF-8"?>
 
 const lg = await app('lg')
 await writeFile(lg + 'appinfo.json', JSON.stringify({
-  id: 'app.thereish.party', version, vendor: 'Thereish', type: 'web', main: 'index.html', title: 'Thereish Party Pack',
+  id: 'app.thereish.party', version, vendor: 'Biscuits and Accusations', type: 'web', main: 'index.html', title: 'Biscuits and Accusations',
   icon: 'icon.png', largeIcon: 'largeIcon.png', splashBackground: 'splash.png', bgColor: '#2a1a5e', resolution: '1920x1080', disableBackHistoryAPI: true, requiredACG: [],
 }, null, 2))
 execFileSync(here + 'node_modules/.bin/ares-package', ['--no-minify', lg, '-o', here + 'out'], {stdio: 'inherit'})

@@ -27,7 +27,7 @@ app.whenReady().then(() => {
   // Otherwise Chromium fetches a dictionary from Google when it starts.
   session.defaultSession.setSpellCheckerLanguages([])
   win = new BrowserWindow({
-    fullscreen: !process.env.PARTY_WINDOW, width: 1280, height: 720, minWidth: 960, minHeight: 540, backgroundColor: '#2a1a5e', title: 'Thereish Party Pack', autoHideMenuBar: true,
+    fullscreen: !process.env.PARTY_WINDOW, width: 1280, height: 720, minWidth: 960, minHeight: 540, backgroundColor: '#2a1a5e', title: 'Biscuits and Accusations', autoHideMenuBar: true,
     webPreferences: {sandbox: true, contextIsolation: true, nodeIntegration: false, preload: path.join(__dirname, 'preload.cjs'), additionalArguments: ['--party-server=' + SERVER], autoplayPolicy: 'no-user-gesture-required'},
   })
   // The game never leaves its own pages. A link out goes to the real browser.

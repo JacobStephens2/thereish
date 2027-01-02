@@ -1,5 +1,7 @@
 # The party pack
 
+It is sold as **Biscuits and Accusations**. In the code and the docs it is the party pack, and its address stays `/party`.
+
 Short games for three to eight people (Knock Once needs four), one TV and a phone each. Why it is built this way is in [ADR-0027](adr/0027-the-pack-runs-on-the-tv.md).
 
 ## Where things are

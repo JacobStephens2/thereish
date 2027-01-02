@@ -1,9 +1,9 @@
 {
-  "name": "thereish-party-pack",
-  "productName": "Thereish Party Pack",
+  "name": "biscuits-and-accusations",
+  "productName": "Biscuits and Accusations",
   "version": "0.1.0",
   "description": "Party games for one TV and a phone each",
-  "author": "Thereish",
+  "author": "Biscuits and Accusations",
   "license": "UNLICENSED",
   "private": true,
   "main": "main.cjs",

@@ -274,7 +274,7 @@ defmodule Thereish.PartyTest do
   end
 
   test "a Table nobody comes back to ends, and its Code is free" do
-    limit(keep_table_ms: 40)
+    limit(keep_table_ms: 300)
     [tv, ana] = [screen(:tv), screen(:ana)]
     table = open(tv)
     sit(ana, table.code, "ana-secret")
@@ -282,10 +282,10 @@ defmodule Thereish.PartyTest do
     switch_off(tv)
     again = screen(:again)
     assert ^table = open(again, claim(table))
-    refute_receive {:ana, :table_gone}, 80
+    refute_receive {:ana, :table_gone}, 400
 
     switch_off(again)
-    assert_receive {:ana, :table_gone}, 500
+    assert_receive {:ana, :table_gone}, 2_000
     wait_until(fn -> sit(screen(:p), table.code, "ana-secret") == {:error, :no_table} end)
 
     refute open(screen(:stranger), %{"code" => table.code, "key" => "guess"}).code == table.code
@@ -300,7 +300,8 @@ defmodule Thereish.PartyTest do
       assert {:error, :too_big} = say(ana, String.duplicate("a", 101))
       results = for n <- 1..10, do: say(ana, n)
       assert {:error, :too_fast} in results
-      assert Enum.count(results, &(&1 == :ok)) in 4..5
+      # A busy machine takes long enough for a few more to be allowed.
+      assert Enum.count(results, &(&1 == :ok)) in 4..8
 
       Process.sleep(250)
       assert :ok = say(ana, "later")

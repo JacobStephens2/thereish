@@ -32,7 +32,7 @@ export function tvScreen(el, {link, onCommand, onMenu, solo = false} = {}) {
     const join = link?.()
     const url = join?.url
     return html`<section class="lobby">
-      <div class="logo"><h1>Thereish<br>party pack</h1></div>
+      <div class="logo"><h1>Biscuits and<br>Accusations</h1></div>
       ${join ? html`<div class="join">${url ? html`<div class="qr">${raw(join.qr)}</div>` : ''}<div>${url ? html`<p>Scan, or go to <b>${url.replace(/^https?:\/\//, '').replace(/\/index\.html.*|#.*/g, '')}</b></p>` : html`<p>Open this page on your phone and type</p>`}<p class="code">${join.code}</p></div></div>` : link ? html`<p class="join">Opening your table…</p>` : ''}
       <ul class="seats">${Array.from({length: MAX_SEATS}, (_, i) => t.players[i]).map(p => p ? html`<li data-key="${p.id}" class="in">${face(p.color, p.online || solo ? 'done' : 'away', 96)}<b>${p.name}</b>${t.wins[p.id] ? html`<i>${'★'.repeat(Math.min(5, t.wins[p.id]))}</i>` : ''}</li>` : html`<li class="empty"><span></span></li>`)}</ul>
       <ul class="shelf">${table.games.map(g => html`<li><button class="card g-${g.id} ${short(t, g) ? 'short' : ''}" data-cmd="start" data-game="${g.id}" ${t.players.length < g.min ? html`disabled` : ''}><b>${g.name}</b><span>${g.tagline}</span><small>${short(t, g) ? `Needs ${g.min} players` : `${g.minutes} minutes`}</small></button></li>`)}</ul>
@@ -143,7 +143,7 @@ function remote(app, h) {
     if (playing && t.left === null) h.do('pause')
     menu.innerHTML = text(playing
       ? html`<h2>Paused</h2><button data-m="on">Carry on</button><button data-m="skip">Move on</button><button data-m="end">End this game</button><button data-m="sound">${sound.isMuted() ? 'Sound on' : 'Sound off'}</button>`
-      : html`<h2>Leave the party pack?</h2><button data-m="on">Stay</button><button data-m="sound">${sound.isMuted() ? 'Sound on' : 'Sound off'}</button><button data-m="leave">Leave</button>`)
+      : html`<h2>Leave the game?</h2><button data-m="on">Stay</button><button data-m="sound">${sound.isMuted() ? 'Sound on' : 'Sound off'}</button><button data-m="leave">Leave</button>`)
     menu.showModal(); menu.querySelector('button').focus()
   }
   const shut = () => { menu.close(); if (h.table.state.phase === 'play' && h.table.state.left !== null) h.do('pause') }
