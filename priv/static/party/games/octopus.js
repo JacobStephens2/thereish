@@ -10,6 +10,8 @@ const other = half => half === 'top' ? 'bottom' : 'top'
 const ERASER = inks.indexOf('#ffffff')
 const inked = strokes => strokes.filter(s => s[0] !== ERASER)
 const EACH = 100
+// Being recognised is nice, fooling somebody is better.
+const FOOL = 2
 // The last delivery pays double.
 const worth = (s, c) => c.wave === s.waves ? EACH * 2 : EACH
 
@@ -83,7 +85,7 @@ function close(s) {
 // Every artist then writes a false label for their own half: something else it
 // might be taken for. It goes among the answers, and pays them when somebody
 // falls for it, so nobody can tell a clear drawing from a trap.
-const LABEL_MAX = 28
+const LABEL_MAX = 34
 const plain = value => bare(String(value ?? '').toLowerCase().replace(/\s+/g, ' ').trim().replace(/[.!?,;:]+$/, '').slice(0, LABEL_MAX).trim())
 const same = (a, b) => a.replace(/[^\p{L}\p{N}]/gu, '').replace(/s$/, '') === b.replace(/[^\p{L}\p{N}]/gu, '').replace(/s$/, '')
 function label(half, value) {
@@ -91,7 +93,7 @@ function label(half, value) {
   if (!/[\p{L}\p{N}]/u.test(fake)) throw new Nope('Write a word or two.')
   if (same(fake, word) || fake.includes(word)) throw new Nope('That is the truth. Write something false.')
   // In the place of a choice that says the same, or else of any wrong one.
-  const wrong = half.options.filter(o => o !== word), twin = wrong.find(o => same(o, fake)), out = twin || wrong[half.art.length % wrong.length]
+  const wrong = half.options.filter(o => o !== word), twin = wrong.find(o => same(o, fake) || o.includes(fake) || fake.includes(o)), out = twin || wrong[half.art.length % wrong.length]
   half.options[half.options.indexOf(out)] = half.fake = fake
 }
 
@@ -105,9 +107,12 @@ const SIGNS = [
 ]
 const SIGN_MAX = 48
 const sign = s => SIGNS[(s.wave - 1) % SIGNS.length]
+// One each, and a second wherever there are signs to spare.
 function hang(s, c) {
-  const i = s.signs.findIndex(x => c.wave === x.wave && !made(c, x.by))
-  if (i >= 0) [c.sign] = s.signs.splice(i, 1)
+  const due = s.creatures.filter(x => x.wave === c.wave && !x.seen).length
+  const fits = s.signs.filter(x => c.wave === x.wave && !made(c, x.by)), all = s.signs.filter(x => c.wave === x.wave).length
+  c.signs = fits.slice(0, all - 1 > due ? 2 : 1)
+  s.signs = s.signs.filter(x => !c.signs.includes(x))
 }
 
 // ---- Reading the state -------------------------------------------------
@@ -132,16 +137,16 @@ const forSale = (s, pid) => shown(s).filter(c => ownToo(s, pid) || !made(c, pid)
 const buyers = (s, c) => Object.keys(s.bought).filter(pid => s.bought[pid] === s.creatures.indexOf(c))
 
 // Every payment is kept with its reason until the till has shown it.
-const pay = (s, pid, why) => {
-  s.points[pid] = (s.points[pid] || 0) + worth(s, now(s))
+const pay = (s, pid, why, times = 1) => {
+  s.points[pid] = (s.points[pid] || 0) + worth(s, now(s)) * times
   const g = s.gains[pid] ||= {}
-  g[why] = (g[why] || 0) + 1
+  g[why] = (g[why] || 0) + times
 }
 const WHY = ['The shop can see why.', 'It was a brave guess.', 'Nobody blames you.', 'The artist would like a word.']
 const REASONS = {
   knew: n => 'for ' + count(n, 'right guess', 'right guesses'),
   known: n => `because ${count(n, 'person', 'people')} knew the drawing`,
-  fooled: n => `because ${count(n, 'person', 'people')} fell for the false label`,
+  fooled: n => `because ${count(n / FOOL, 'person', 'people')} fell for the false label`,
 }
 const reasons = gain => Object.keys(REASONS).filter(k => gain?.[k]).map(k => [EACH * gain[k], REASONS[k](gain[k])])
 
@@ -149,7 +154,7 @@ function settle(s, g) {
   const c = now(s)
   for (const h of real(c)) {
     for (const pid of right(c, h)) { pay(s, pid, 'knew'); pay(s, c[h].by, 'known') }
-    for (const _ of fooled(c, h)) pay(s, c[h].by, 'fooled')
+    for (const _ of fooled(c, h)) pay(s, c[h].by, 'fooled', FOOL)
   }
 }
 const nextUp = s => {
@@ -158,7 +163,7 @@ const nextUp = s => {
   const c = s.creatures[i]
   s.at = i; c.seen = true; s.nth++
   hang(s, c)
-  c.caption = c.sign ? '' : caption(c, s)
+  c.caption = c.signs.length ? '' : caption(c, s)
   c.under = c.bottom.blank && !c.top.blank ? once(s, CARTS) : ''
   return 'first'
 }
@@ -217,7 +222,7 @@ export default {
   },
 
   steps: {
-    open: {secs: 7, next: () => 'draw', phone: () => ({}), tv: () => ({sfx: ['bell', 'honk'], bare: true, body: html`${SHOP}<section class="open">${SIGN}<div><h1 class="neon">Half Octopus</h1><h2>Two people draw one creature.<br>Neither knows what the other half is.</h2></div></section>`})},
+    open: {secs: 7, next: () => 'draw', phone: () => ({}), tv: () => ({sfx: ['bell', 'honk'], bare: true, body: html`${SHOP}<section class="open">${SIGN}<div><h1 class="neon">Half Octopus</h1><h2>Two people draw one creature, blind.<br>${EACH} if a friend knows your half. ${EACH * FOOL} if they fall for your false label.</h2></div></section>`})},
 
     draw: {
       secs: 95,
@@ -252,7 +257,7 @@ export default {
       phone(s, g, pid) {
         const {c, h} = job(s, pid)
         if (c[h].art.length && !c[h].fake && !g.passing) return {
-          say: `Yours is ${c[h].word}. What else could it pass for?`, hint: `Your false label goes among the answers. ${worth(s, {wave: s.wave})} for everyone who falls for it.`,
+          say: `Yours is ${c[h].word}. What else could it pass for?`, hint: `Your false label goes among the answers. You get ${worth(s, {wave: s.wave}) * FOOL} for everyone who falls for it.`,
           controls: [{kind: 'text', name: 'label', placeholder: 'Something it is not', max: LABEL_MAX, button: 'Stick it on'}],
         }
         if (c[h].art.length) {
@@ -281,13 +286,13 @@ export default {
     // One half on its own, stood on the turntable like a bust.
     first: {
       secs: s => s.nth > 2 ? 3.4 : 4.5, next: () => 'join', phone: () => ({}),
-      tv: (s, g) => ({key: 'first' + s.nth, sfx: ['bell', 'honk'], body: stage(tank(now(s), ['top'], 'drop'), html`<div class="words">${board(g, now(s))}${now(s).caption ? html`<h1>${now(s).caption}</h1>` : ''}${now(s).top.blank ? '' : artist(g, now(s), 'top', 'drew the top')}</div>`)}),
+      tv: (s, g) => ({key: 'first' + s.nth, sfx: ['bell', 'honk'], body: stage(tank(now(s), ['top'], 'drop'), html`<div class="words">${board(g, now(s), 'first')}${now(s).caption ? html`<h1>${now(s).caption}</h1>` : ''}${now(s).top.blank ? '' : artist(g, now(s), 'top', 'drew the top')}</div>`)}),
     },
     join: {
       secs: s => s.nth > 2 ? 2.8 : 3.5,
       next(s, g) { if (real(now(s)).length) return 'guess'; settle(s, g); return 'truth' },
       phone: () => ({}),
-      tv: (s, g) => ({key: 'join' + s.nth, sfx: ['whoosh', 'splat', 'laugh'], body: stage(tank(now(s), HALVES, 'rise'), html`<div class="words">${board(g, now(s))}${now(s).under ? html`<h1>${now(s).under}</h1>` : ''}${real(now(s)).map(h => artist(g, now(s), h, `drew the ${h}`))}</div>`)}),
+      tv: (s, g) => ({key: 'join' + s.nth, sfx: ['whoosh', 'splat', 'laugh'], body: stage(tank(now(s), HALVES, 'rise'), html`<div class="words">${board(g, now(s), 'join')}${now(s).under ? html`<h1>${now(s).under}</h1>` : ''}${real(now(s)).map(h => artist(g, now(s), h, `drew the ${h}`))}</div>`)}),
     },
 
     guess: {
@@ -311,11 +316,11 @@ export default {
           controls: mine.map(h => ({kind: 'choose', name: h, label: h === 'top' ? 'Top half' : 'Bottom half', options: c[h].options.map(o => ({id: o, label: o, ...(got[h] === o && {sub: 'Yours'})}))})),
         }
       },
-      tv: (s, g) => ({key: 'guess' + s.nth, sfx: 'pop', body: stage(tank(now(s), HALVES), html`<div class="words">${board(g, now(s))}<h1>${real(now(s)).length > 1 ? 'Half what, half what?' : 'Half what?'}</h1>${real(now(s)).some(h => now(s)[h].fake) ? html`<h2>Mind the false labels</h2>` : ''}</div>`)}),
+      tv: (s, g) => ({key: 'guess' + s.nth, sfx: 'pop', body: stage(tank(now(s), HALVES), html`<div class="words">${board(g, now(s), 'guess')}<h1>${real(now(s)).length > 1 ? 'Half what, half what?' : 'Half what?'}</h1>${real(now(s)).some(h => now(s)[h].fake) ? html`<h2>Mind the false labels</h2>` : ''}</div>`)}),
     },
 
     pile: {
-      secs: s => s.nth > 2 ? 2.8 : 3.5, next: () => 'truth', phone: () => ({}),
+      secs: s => s.nth > 2 ? 4.2 : 5, next: () => 'truth', phone: () => ({}),
       tv: (s, g) => ({key: 'pile' + s.nth, sfx: ['pop', 'pop', 'pop', 'drum'], body: stage(tank(now(s), HALVES), html`${real(now(s)).map(h => tags(g, now(s), h))}`)}),
     },
     truth: {
@@ -326,7 +331,7 @@ export default {
         const c = now(s), why = []
         for (const h of asks(c, pid)) if (right(c, h).includes(pid)) why.push([1, `for knowing ${named(c[h].word)}`])
         for (const h of real(c)) if (c[h].by === pid && right(c, h).length) why.push([right(c, h).length, `because ${count(right(c, h).length, 'person', 'people')} knew yours was ${c[h].word}`])
-        for (const h of real(c)) if (c[h].by === pid && fooled(c, h).length) why.push([fooled(c, h).length, `because ${list(fooled(c, h).map(g.name))} fell for ${c[h].fake}`])
+        for (const h of real(c)) if (c[h].by === pid && fooled(c, h).length) why.push([fooled(c, h).length * FOOL, `because ${list(fooled(c, h).map(g.name))} fell for ${c[h].fake}`])
         const n = why.reduce((sum, [k]) => sum + k, 0)
         const each = worth(s, c)
         if (n) return {say: `+${n * each}`, hint: why.map(([k, for_]) => `+${k * each} ${for_}.`).join(' ')}
@@ -512,7 +517,11 @@ const SIDE = {top: 'hi', bottom: 'lo'}
 const stage = (left, right) => html`${SHOP}<section class="show">${left}<div class="side">${right}</div></section>`
 const artist = (g, c, h, did) => html`<p class="maker ${SIDE[h]}">${face(g.color(c[h].by), 'done', 60)}<span><b>${g.name(c[h].by)}</b> ${did}</span></p>`
 
-const board = (g, c) => c.sign ? html`<div class="board" style="--n:${c.sign.words.length}"><i>${c.sign.label}:</i><b>${c.sign.words}</b><em>${g.name(c.sign.by)}</em></div>` : ''
+// The first sign is up when the top drops in, the second from the join on.
+const board = (g, c, step) => {
+  const i = step === 'first' ? 0 : c.signs.length - 1, x = c.signs[i]
+  return x ? html`<div class="board ${step === 'first' || (step === 'join' && i) ? 'new' : ''}" style="--n:${x.words.length}"><i>${x.label}:</i><b>${x.words}</b><em>${g.name(x.by)}</em></div>` : ''
+}
 
 // What people took it for is the joke, and the longer the answer the better it
 // usually is.
@@ -526,7 +535,7 @@ function missed(g, c, h) {
 function credit(g, c, h, each) {
   if (c[h].blank) return html`<div class="credit"><p class="maker">${face(g.color(c[h].by), 'wow', 60)}<span><b>${g.name(c[h].by)}</b> was sent ${named(c[h].lost)}. It got away</span></p></div>`
   const who = right(c, h), trap = fooled(c, h)
-  return html`<div class="credit"><p class="maker">${face(g.color(c[h].by), who.length ? 'done' : 'calm', 60)}<span><b>${g.name(c[h].by)}</b> drew ${named(c[h].word)}</span>${who.length + trap.length ? html`<strong>+${each * (who.length + trap.length)}</strong>` : ''}</p><p class="knew">${who.length ? html`${list(who.map(g.name))} knew it <strong>+${each}${who.length > 1 ? ' each' : ''}</strong>` : ''}</p>${trap.length ? html`<p class="knew wrong">${list(trap.map(g.name))} fell for the false label: ${c[h].fake}</p>` : missed(g, c, h) ? html`<p class="knew wrong">${missed(g, c, h)}</p>` : ''}</div>`
+  return html`<div class="credit"><p class="maker">${face(g.color(c[h].by), who.length ? 'done' : 'calm', 60)}<span><b>${g.name(c[h].by)}</b> drew ${named(c[h].word)}</span>${who.length + trap.length ? html`<strong>+${each * (who.length + trap.length * FOOL)}</strong>` : ''}</p><p class="knew">${who.length ? html`${list(who.map(g.name))} knew it <strong>+${each}${who.length > 1 ? ' each' : ''}</strong>` : ''}</p>${trap.length ? html`<p class="knew wrong">${list(trap.map(g.name))} fell for the false label: ${c[h].fake}</p>` : missed(g, c, h) ? html`<p class="knew wrong">${missed(g, c, h)}</p>` : ''}</div>`
 }
 
 function tags(g, c, h) {
@@ -536,7 +545,7 @@ function tags(g, c, h) {
 }
 
 function crateHalf(s, g, c, h) {
-  const p = c[h], later = p.wave > s.wave, done = p.art.length > 0
+  const p = c[h], later = p.wave > s.wave, done = p.art.length > 0 && (g.passing || p.wave < s.wave || !!p.fake)
   if (p.blank) return html`<div class="${SIDE[h]} ready">${face(g.color(p.by), 'wow', 70)}<span>${g.name(p.by)}, got away</span></div>`
   return html`<div class="${SIDE[h]} ${done ? 'ready' : ''} ${later ? 'later' : ''}">${later ? html`<b>?</b><span>Next delivery</span>` : html`${face(g.color(p.by), done ? 'done' : 'calm', 70)}<span>${g.name(p.by)}${done ? p.wave < s.wave ? ', earlier' : ', done' : ''}</span>`}</div>`
 }

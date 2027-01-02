@@ -226,10 +226,10 @@ test('octopus: early finishers write a sign, which hangs on a creature they had 
   assert.equal(phone(me).controls, undefined)
   for (const id of t.playing) if (id !== me) paint(id)
   assert.equal(t.s.step, 'first')
-  const at = t.s.creatures.find(x => x.sign)
+  const at = t.s.creatures.find(x => x.signs?.length)
   while (t.s.creatures[t.s.at] !== at) to('first')
   assert.match(text(table.tv().body), /Never let it &lt;b&gt;drive/)
-  assert.ok(at.sign.words.length <= 48)
+  assert.ok(at.signs[0].words.length <= 48)
   assert.ok(at.top.by !== me && at.bottom.by !== me)
 })
 
@@ -248,7 +248,7 @@ test('octopus: a false label goes among the answers and pays whoever wrote it', 
   to('guess'); while (s.creatures[s.at] !== c) { to('truth'); to('guess') }
   act(x, 'top', 'wet umbrella'); act(y, 'top', word)
   to('truth')
-  assert.deepEqual(s.points, {[a]: 200, [y]: 100})
+  assert.deepEqual(s.points, {[a]: 300, [y]: 100})
   assert.match(phone(a).hint, /fell for wet umbrella/)
 })
 
