@@ -64,7 +64,7 @@ function word(s, g, half, kind) {
   // this one, so that a long answer gives nothing away. None comes up twice.
   const odd = kind === 'odd' ? g.shuffle(decks[half + '_odd'].filter(c => !s.used.includes(c.word) && (!c.adult || card.adult))).slice(0, 2).map(c => c.word) : []
   s.used.push(...odd)
-  return {...rest, options: g.shuffle([bare(card.word), ...g.shuffle(alike).slice(0, alike.length - odd.length), ...odd.map(bare)])}
+  return {...rest, options: g.shuffle([bare(card.word), ...g.shuffle(alike).slice(0, 4 - odd.length), ...odd.map(bare)])}
 }
 
 // Somebody who drew nothing still gets a creature: the shop finds a paper bag
@@ -78,6 +78,21 @@ const SPARE = {
 const STAND = {top: {word: 'a paper bag', part: 'Bag'}, bottom: {word: 'a cart', part: 'ocart'}}
 function close(s) {
   for (const c of s.creatures) for (const h of HALVES) if (c[h].wave === s.wave && !c[h].art.length) Object.assign(c[h], {art: SPARE[h], blank: true, lost: c[h].word, ...STAND[h]})
+}
+
+// Every artist then writes a false label for their own half: something else it
+// might be taken for. It goes among the answers, and pays them when somebody
+// falls for it, so nobody can tell a clear drawing from a trap.
+const LABEL_MAX = 28
+const plain = value => bare(String(value ?? '').toLowerCase().replace(/\s+/g, ' ').trim().replace(/[.!?,;:]+$/, '').slice(0, LABEL_MAX).trim())
+const same = (a, b) => a.replace(/[^\p{L}\p{N}]/gu, '').replace(/s$/, '') === b.replace(/[^\p{L}\p{N}]/gu, '').replace(/s$/, '')
+function label(half, value) {
+  const fake = plain(value), word = bare(half.word)
+  if (!/[\p{L}\p{N}]/u.test(fake)) throw new Nope('Write a word or two.')
+  if (same(fake, word) || fake.includes(word)) throw new Nope('That is the truth. Write something false.')
+  // In the place of a choice that says the same, or else of any wrong one.
+  const wrong = half.options.filter(o => o !== word), twin = wrong.find(o => same(o, fake)), out = twin || wrong[half.art.length % wrong.length]
+  half.options[half.options.indexOf(out)] = half.fake = fake
 }
 
 // Whoever has finished drawing writes the sign for a tank they have not seen.
@@ -104,6 +119,7 @@ const left = (c, pid) => asks(c, pid).filter(h => !c.got[pid]?.[h])
 // Every answer to one half with the people who gave it, most popular first.
 const guesses = (c, h) => c[h].options.map(o => [o, Object.keys(c.got).filter(pid => c.got[pid][h] === o)]).filter(x => x[1].length).sort((a, b) => b[1].length - a[1].length)
 const right = (c, h) => Object.keys(c.got).filter(pid => c.got[pid][h] === bare(c[h].word))
+const fooled = (c, h) => c[h].fake ? Object.keys(c.got).filter(pid => c.got[pid][h] === c[h].fake) : []
 // They drew the goose, but they drew someone sneezing.
 const named = word => bare(word) === word ? word : 'the ' + bare(word)
 const called = c => blend(c.top, c.bottom)
@@ -125,12 +141,16 @@ const WHY = ['The shop can see why.', 'It was a brave guess.', 'Nobody blames yo
 const REASONS = {
   knew: n => 'for ' + count(n, 'right guess', 'right guesses'),
   known: n => `because ${count(n, 'person', 'people')} knew the drawing`,
+  fooled: n => `because ${count(n, 'person', 'people')} fell for the false label`,
 }
 const reasons = gain => Object.keys(REASONS).filter(k => gain?.[k]).map(k => [EACH * gain[k], REASONS[k](gain[k])])
 
 function settle(s, g) {
   const c = now(s)
-  for (const h of real(c)) for (const pid of right(c, h)) { pay(s, pid, 'knew'); pay(s, c[h].by, 'known') }
+  for (const h of real(c)) {
+    for (const pid of right(c, h)) { pay(s, pid, 'knew'); pay(s, c[h].by, 'known') }
+    for (const _ of fooled(c, h)) pay(s, c[h].by, 'fooled')
+  }
 }
 const nextUp = s => {
   const i = s.creatures.findIndex(c => c.wave === s.wave && !c.seen && !c.lost)
@@ -200,10 +220,14 @@ export default {
     open: {secs: 7, next: () => 'draw', phone: () => ({}), tv: () => ({sfx: ['bell', 'honk'], bare: true, body: html`${SHOP}<section class="open">${SIGN}<div><h1 class="neon">Half Octopus</h1><h2>Two people draw one creature.<br>Neither knows what the other half is.</h2></div></section>`})},
 
     draw: {
-      secs: 80,
-      wait: (s, g) => g.ids.filter(pid => { const j = job(s, pid); return j && !j.c[j.h].art.length }),
+      secs: 95,
+      wait: (s, g) => g.ids.filter(pid => { const j = job(s, pid); return j && !(j.c[j.h].art.length && (g.passing || j.c[j.h].fake)) }),
       act(s, g, pid, {name, value}) {
         const {c, h} = job(s, pid)
+        if (name === 'label') {
+          if (g.passing || !c[h].art.length || c[h].fake) throw new Nope('Your label is on.')
+          return label(c[h], value)
+        }
         if (name === 'sign') {
           const words = String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, SIGN_MAX)
           if (!c[h].art.length || s.signs.some(x => x.by === pid && x.wave === s.wave)) throw new Nope('Your sign is up.')
@@ -227,10 +251,14 @@ export default {
       },
       phone(s, g, pid) {
         const {c, h} = job(s, pid)
+        if (c[h].art.length && !c[h].fake && !g.passing) return {
+          say: `Yours is ${c[h].word}. What else could it pass for?`, hint: `Your false label goes among the answers. ${worth(s, {wave: s.wave})} for everyone who falls for it.`,
+          controls: [{kind: 'text', name: 'label', placeholder: 'Something it is not', max: LABEL_MAX, button: 'Stick it on'}],
+        }
         if (c[h].art.length) {
           const {ask, eg} = sign(s)
           if (g.passing || s.signs.some(x => x.by === pid && x.wave === s.wave)) return {say: 'It is in the tank', hint: 'Do not tell anyone what it was meant to be.'}
-          return {title: 'In the tank. While you wait', say: ask, hint: 'We hang your sign on somebody else’s creature.', controls: [{kind: 'text', name: 'sign', placeholder: `e.g. ${eg}`, max: SIGN_MAX, button: 'Hang it up'}]}
+          return {title: 'In the tank. While you wait', say: ask, hint: 'It may hang on somebody else’s creature.', controls: [{kind: 'text', name: 'sign', placeholder: `e.g. ${eg}`, max: SIGN_MAX, button: 'Hang it up'}]}
         }
         const mate = g.name(c[other(h)].by), top = h === 'top', waist = c[h].kind === 'person' ? ', at the waist' : ''
         return {
@@ -283,7 +311,7 @@ export default {
           controls: mine.map(h => ({kind: 'choose', name: h, label: h === 'top' ? 'Top half' : 'Bottom half', options: c[h].options.map(o => ({id: o, label: o, ...(got[h] === o && {sub: 'Yours'})}))})),
         }
       },
-      tv: s => ({key: 'guess' + s.nth, sfx: 'pop', body: stage(tank(now(s), HALVES), html`<div class="words"><h1>${real(now(s)).length > 1 ? 'Half what, half what?' : 'Half what?'}</h1></div>`)}),
+      tv: (s, g) => ({key: 'guess' + s.nth, sfx: 'pop', body: stage(tank(now(s), HALVES), html`<div class="words">${board(g, now(s))}<h1>${real(now(s)).length > 1 ? 'Half what, half what?' : 'Half what?'}</h1>${real(now(s)).some(h => now(s)[h].fake) ? html`<h2>Mind the false labels</h2>` : ''}</div>`)}),
     },
 
     pile: {
@@ -298,6 +326,7 @@ export default {
         const c = now(s), why = []
         for (const h of asks(c, pid)) if (right(c, h).includes(pid)) why.push([1, `for knowing ${named(c[h].word)}`])
         for (const h of real(c)) if (c[h].by === pid && right(c, h).length) why.push([right(c, h).length, `because ${count(right(c, h).length, 'person', 'people')} knew yours was ${c[h].word}`])
+        for (const h of real(c)) if (c[h].by === pid && fooled(c, h).length) why.push([fooled(c, h).length, `because ${list(fooled(c, h).map(g.name))} fell for ${c[h].fake}`])
         const n = why.reduce((sum, [k]) => sum + k, 0)
         const each = worth(s, c)
         if (n) return {say: `+${n * each}`, hint: why.map(([k, for_]) => `+${k * each} ${for_}.`).join(' ')}
@@ -421,6 +450,8 @@ function prizes(s, g) {
 // ---- Putting two drawings together --------------------------------------
 // People do not fill their square, so each half is slid (and a tiny one
 // enlarged) until its waist touches the join at y = 0 with its middle on x = 0.
+// Where the phone draws its two pink marks.
+const MARKS = [350, 650]
 function fit(strokes, half) {
   const own = inked(strokes), pts = own.flatMap(s => { const r = s[1] / 2, out = []; for (let i = 2; i + 1 < s.length; i += 2) out.push([s[i], s[i + 1], r]); return out })
   if (!pts.length) return null
@@ -429,7 +460,10 @@ function fit(strokes, half) {
   const k = Math.min(2, Math.max(1, 620 / Math.max(x1 - x0, y1 - y0)))
   const edge = half === 'top' ? y1 : y0
   const near = pts.filter(p => Math.abs(p[1] - edge) < 130).map(p => p[0])
-  const w0 = Math.min(...near), w1 = Math.max(...near), mid = (w0 + w1) / 2
+  // A line that begins on each of the two marks is where the body is, whatever
+  // tail or handbag sticks out beside it.
+  const onMark = m => (half === 'top' ? y1 > 850 : y0 < 150) && near.some(x => Math.abs(x - m) < 55), met = MARKS.every(onMark)
+  const [w0, w1] = met ? MARKS : [Math.min(...near), Math.max(...near)], mid = (w0 + w1) / 2
   return {k, dx: -mid * k, dy: -edge * k, left: (x0 - mid) * k, right: (x1 - mid) * k, tall: (y1 - y0) * k, waist: (w1 - w0) * k}
 }
 export function compose(c, halves) {
@@ -491,8 +525,8 @@ function missed(g, c, h) {
 // Who drew it, who knew it, and what each of them gets.
 function credit(g, c, h, each) {
   if (c[h].blank) return html`<div class="credit"><p class="maker">${face(g.color(c[h].by), 'wow', 60)}<span><b>${g.name(c[h].by)}</b> was sent ${named(c[h].lost)}. It got away</span></p></div>`
-  const who = right(c, h)
-  return html`<div class="credit"><p class="maker">${face(g.color(c[h].by), who.length ? 'done' : 'calm', 60)}<span><b>${g.name(c[h].by)}</b> drew ${named(c[h].word)}</span>${who.length ? html`<strong>+${each * who.length}</strong>` : ''}</p><p class="knew">${who.length ? html`${list(who.map(g.name))} knew it <strong>+${each}${who.length > 1 ? ' each' : ''}</strong>` : ''}</p>${missed(g, c, h) ? html`<p class="knew wrong">${missed(g, c, h)}</p>` : ''}</div>`
+  const who = right(c, h), trap = fooled(c, h)
+  return html`<div class="credit"><p class="maker">${face(g.color(c[h].by), who.length ? 'done' : 'calm', 60)}<span><b>${g.name(c[h].by)}</b> drew ${named(c[h].word)}</span>${who.length + trap.length ? html`<strong>+${each * (who.length + trap.length)}</strong>` : ''}</p><p class="knew">${who.length ? html`${list(who.map(g.name))} knew it <strong>+${each}${who.length > 1 ? ' each' : ''}</strong>` : ''}</p>${trap.length ? html`<p class="knew wrong">${list(trap.map(g.name))} fell for the false label: ${c[h].fake}</p>` : missed(g, c, h) ? html`<p class="knew wrong">${missed(g, c, h)}</p>` : ''}</div>`
 }
 
 function tags(g, c, h) {

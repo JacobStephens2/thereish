@@ -104,6 +104,7 @@
 /* A sign somebody wrote for it, blind. */
 .tv.g-octopus .board{justify-self:start;max-width:calc(74*var(--u));rotate:-2deg;background:#fff4e6;color:#2a0c33;padding:calc(1.8*var(--u)) calc(3*var(--u));border-radius:calc(1*var(--u));box-shadow:0 calc(.8*var(--u)) 0 #c22f7f;animation:late .3s .5s both}
 .tv.g-octopus .board i{display:block;font:700 calc(3.2*var(--u))/1.1 var(--body);color:#b31266}.tv.g-octopus .board b{display:block;font:400 calc(clamp(6.4,15 - var(--n)*.18,11)*var(--u))/1 var(--display);overflow-wrap:anywhere;margin:.12em 0}.tv.g-octopus .board em{font:600 calc(3*var(--u))/1.1 var(--body)}
+.tv.g-octopus .board~h1{font-size:calc(8*var(--u))}
 .tv.g-octopus .wrong{color:var(--gold);font-weight:700}
 
 /* Closing time */
@@ -118,7 +119,7 @@
 .tv.g-octopus .pets.n4 li{width:calc(37*var(--u));margin-inline:calc(-1.5*var(--u))}.tv.g-octopus .pets.n4 .tank{--w:29}
 /* The sticker goes over a corner and the buyers stand beside the tank, so that
    the creature itself stays in view. */
-.tv.g-octopus .pets .sold{position:absolute;left:calc(-1.4*var(--u));top:calc(-2.4*var(--u));rotate:-14deg;margin:0;background:#e01e6d;color:#fff;font-size:calc(3.4*var(--u));padding:calc(.4*var(--u)) calc(1.4*var(--u));border:calc(.5*var(--u)) solid #fff;border-radius:calc(.8*var(--u));animation:stamp .35s calc(var(--i)*.12s + .3s) both}
+.tv.g-octopus .pets .sold{position:absolute;left:calc(-1.4*var(--u));top:calc(3*var(--u));width:min-content;z-index:2;line-height:.95;text-align:center;rotate:-14deg;margin:0;background:#e01e6d;color:#fff;font-size:calc(3.4*var(--u));padding:calc(.4*var(--u)) calc(1.4*var(--u));border:calc(.5*var(--u)) solid #fff;border-radius:calc(.8*var(--u));animation:stamp .35s calc(var(--i)*.12s + .3s) both}
 @keyframes stamp{from{opacity:0;scale:2.6}}
 .tv.g-octopus .own{display:flex;justify-content:center;flex-wrap:wrap}.tv.g-octopus .pets .own{position:absolute;right:calc(.6*var(--u));bottom:calc(5*var(--u));flex-flow:column-reverse wrap;max-height:calc(24*var(--u))}.tv.g-octopus .own .face{width:calc(7*var(--u));height:calc(7*var(--u))}.tv.g-octopus .pets .own .face{width:calc(5.6*var(--u));height:calc(5.6*var(--u))}
 

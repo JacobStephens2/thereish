@@ -19,8 +19,10 @@ function sit(n, seed = 5, passing = false) {
   table.start('octopus', now)
   const to = step => { for (let i = 0; i < 400 && t.phase === 'play' && t.s.step !== step; i++) { now = t.due ?? now; table.skip(now) } return t.s }
   const act = (id, name, value) => table.act(id, {name, value}, now)
+  // Draws, and sticks on whatever false label is asked for.
+  const paint = id => { act(id, 'art', ART); if (table.phone(id, now).controls?.[0]?.name === 'label') act(id, 'label', 'umpteen ' + id) }
   const pick = (c, h, right) => right ? bare(c[h].word) : c[h].options.find(o => o !== bare(c[h].word))
-  return {t, table, to, act, pick, phone: id => table.phone(id, now)}
+  return {t, table, to, act, pick, paint, phone: id => table.phone(id, now)}
 }
 
 test('octopus: everyone draws one half in every delivery, and never both halves of one creature', () => {
@@ -38,9 +40,9 @@ test('octopus: everyone draws one half in every delivery, and never both halves 
 })
 
 test('octopus: guesses and drawings pay 100 for each right half', () => {
-  const {t, to, act, pick, phone} = sit(4)
+  const {t, to, act, pick, phone, paint} = sit(4)
   to('draw')
-  for (const id of t.playing) act(id, 'art', ART)
+  for (const id of t.playing) paint(id)
   const s = to('guess'), c = s.creatures[s.at], a = c.top.by, b = c.bottom.by, [x, y] = t.playing.filter(id => id !== a && id !== b)
   assert.deepEqual(phone(a).controls.map(k => k.name), ['bottom'], 'an artist is asked only about the other half')
   assert.deepEqual(phone(x).controls.map(k => k.name), HALVES)
@@ -62,8 +64,8 @@ test('octopus: guesses and drawings pay 100 for each right half', () => {
 })
 
 test('octopus: taking one home is for love: it pays nothing, names the favourite, and your own are greyed out', () => {
-  const {t, to, act, phone} = sit(4)
-  for (let w = 1; w <= 3; w++) { while (t.s.wave < w || t.s.step !== 'draw') to(t.s.step === 'draw' ? 'till' : 'draw'); for (const id of t.playing) act(id, 'art', ART) }
+  const {t, to, act, phone, paint} = sit(4)
+  for (let w = 1; w <= 3; w++) { while (t.s.wave < w || t.s.step !== 'draw') to(t.s.step === 'draw' ? 'till' : 'draw'); for (const id of t.playing) paint(id) }
   const s = to('buy'), pet = s.creatures[0], fans = t.playing.filter(id => id !== pet.top.by && id !== pet.bottom.by)
   assert.deepEqual(s.points, {}, 'nobody guessed')
   for (const id of t.playing) {
@@ -82,9 +84,9 @@ test('octopus: taking one home is for love: it pays nothing, names the favourite
 })
 
 test('octopus: with too few others to choose from, you may take your own', () => {
-  const {t, to, act} = sit(3, 5, true)
-  to('draw'); for (const id of [...t.playing]) act(id, 'art', ART)
-  to('till'); to('draw'); for (const id of [...t.playing]) act(id, 'art', ART)
+  const {t, to, act, paint} = sit(3, 5, true)
+  to('draw'); for (const id of [...t.playing]) paint(id)
+  to('till'); to('draw'); for (const id of [...t.playing]) paint(id)
   const s = to('buy'), me = t.playing[0], k = s.creatures.findIndex(c => c.top.by === me)
   act(me, 'pet', 'c' + k)
   to('sold')
@@ -92,12 +94,12 @@ test('octopus: with too few others to choose from, you may take your own', () =>
 })
 
 test('octopus: the shop makes up a missing half, names the creature after it, and pays nothing for it', () => {
-  const {t, table, to, act, phone} = sit(4)
+  const {t, table, to, act, phone, paint} = sit(4)
   to('draw')
   const c = t.s.creatures.find(c => c.wave === 1), a = c.top.by, b = c.bottom.by
   assert.throws(() => act(a, 'art', []), Nope)
   assert.throws(() => act(a, 'art', [[7, 46, 1, 1, 900, 900]]), Nope, 'white on white is blank')
-  act(a, 'art', ART)
+  paint(a)
   const s = to('join')
   assert.match(text(table.tv().body), /Here is a cart/)
   table.skip(1e9)
@@ -163,10 +165,10 @@ test('octopus: one half always has a face or legs, and only people have waists',
 })
 
 test('octopus: at an odd table the spare top comes back in the next delivery', () => {
-  const {t, to, act} = sit(5)
-  to('draw'); for (const id of t.playing) act(id, 'art', ART)
+  const {t, to, act, paint} = sit(5)
+  to('draw'); for (const id of t.playing) paint(id)
   assert.equal(t.s.creatures.filter(c => c.wave === 1).length, 2)
-  to('truth'); to('draw'); for (const id of t.playing) act(id, 'art', ART)
+  to('truth'); to('draw'); for (const id of t.playing) paint(id)
   assert.equal(t.s.creatures.filter(c => c.held && c.top.art.length && c.bottom.art.length).length, 1)
 })
 
@@ -210,21 +212,49 @@ test('octopus: no word is used twice in a game', () => {
 })
 
 test('octopus: early finishers write a sign, which hangs on a creature they had no part in', () => {
-  const {t, table, to, act, phone} = sit(4)
+  const {t, table, to, act, phone, paint} = sit(4)
   to('draw')
   const c = t.s.creatures[0], me = t.playing.find(id => id !== c.top.by && id !== c.bottom.by)
   assert.throws(() => act(me, 'sign', 'Bites'), Nope, 'draw first')
   act(me, 'art', ART)
+  assert.deepEqual(phone(me).controls.map(k => k.name), ['label'])
+  act(me, 'label', 'a small boat')
   assert.deepEqual(phone(me).controls.map(k => k.name), ['sign'])
   assert.throws(() => act(me, 'sign', '  '), Nope)
   act(me, 'sign', 'Never   let it <b>drive</b>' + 'x'.repeat(99))
   assert.throws(() => act(me, 'sign', 'Again'), Nope)
   assert.equal(phone(me).controls, undefined)
-  for (const id of t.playing) if (id !== me) act(id, 'art', ART)
+  for (const id of t.playing) if (id !== me) paint(id)
   assert.equal(t.s.step, 'first')
   const at = t.s.creatures.find(x => x.sign)
   while (t.s.creatures[t.s.at] !== at) to('first')
   assert.match(text(table.tv().body), /Never let it &lt;b&gt;drive/)
   assert.ok(at.sign.words.length <= 48)
   assert.ok(at.top.by !== me && at.bottom.by !== me)
+})
+
+test('octopus: a false label goes among the answers and pays whoever wrote it', () => {
+  const {t, to, act, phone, paint} = sit(4)
+  const s = to('draw'), c = s.creatures.find(c => c.wave === 1), a = c.top.by, b = c.bottom.by, [x, y] = t.playing.filter(id => id !== a && id !== b)
+  act(a, 'art', ART)
+  const word = bare(c.top.word)
+  for (const no of ['', ' ?! ', word, c.top.word.toUpperCase() + '!', 'a red ' + word]) assert.throws(() => act(a, 'label', no), Nope, no)
+  const before = c.top.options.length
+  act(a, 'label', '  The Wet   UMBRELLA. ')
+  assert.equal(c.top.options.length, before, 'it takes the place of a wrong answer')
+  assert.ok(c.top.options.includes('wet umbrella') && c.top.options.includes(word))
+  assert.throws(() => act(a, 'label', 'another'), Nope)
+  for (const id of [b, x, y]) paint(id)
+  to('guess'); while (s.creatures[s.at] !== c) { to('truth'); to('guess') }
+  act(x, 'top', 'wet umbrella'); act(y, 'top', word)
+  to('truth')
+  assert.deepEqual(s.points, {[a]: 200, [y]: 100})
+  assert.match(phone(a).hint, /fell for wet umbrella/)
+})
+
+test('octopus: halves meet at the marks, whatever sticks out beside them', () => {
+  const c = {top: {art: [[0, 10, 350, 980, 400, 300], [0, 10, 650, 980, 600, 300], [0, 10, 650, 900, 980, 900]]}, bottom: {art: [[0, 10, 350, 10, 350, 900], [0, 10, 650, 10, 650, 900]]}}
+  const m = compose(c, HALVES)
+  assert.equal(m.top.dx, -500 * m.top.k)
+  assert.equal(m.bottom.dx, -500 * m.bottom.k)
 })
