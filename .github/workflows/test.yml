@@ -58,6 +58,12 @@ jobs:
           key: mix-${{ runner.os }}-${{ hashFiles('mix.lock') }}
       # MediaOwnershipTest sets and reads extended ACLs.
       - run: sudo apt-get update -q && sudo apt-get install -yq acl
+      # The Scribe's prose gate, at the version the Dockerfile ships.
+      - name: Install Vale
+        run: |
+          version=$(sed -n 's/^ARG VALE_VERSION="\(.*\)"$/\1/p' Dockerfile)
+          curl -fsSL "https://github.com/vale-cli/vale/releases/download/v${version}/vale_${version}_Linux_64-bit.tar.gz" | sudo tar -xz -C /usr/local/bin vale
+          vale --version
       - run: mix deps.get
       - run: mix compile --warnings-as-errors
       - run: mix format --check-formatted
