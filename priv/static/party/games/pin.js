@@ -1,15 +1,16 @@
 // Put a Pin in It: an island on a souvenir tea towel, with a sign at each edge.
 // A card is about somebody at the table. They pin the truth, the others guess,
 // and a pin is a sentence: "Ana slides under the table and makes a speech".
-// After every card the worst guess has to be defended out loud, and is forgiven
-// or banished. At the end the best excuse of the night gets everybody home.
+// After every card the worst guess has to be defended out loud, by everybody who
+// made it, and is forgiven or banished. At the end there is a vote for the best
+// excuse of the night.
 //
 // A place on the map is {x, y, on}: x and y from 0 to 100, y growing downwards,
 // and `on` the one or two signs it means, or none in the bog.
 import {html, raw, Nope} from '../kit.js'
 import {face} from '../faces.js'
 import {lean} from '../controls.js'
-import {disasters, roles, endings} from '../content/pin.js'
+import {disasters, roles, endings, openers, leads, spares} from '../content/pin.js'
 
 // One rule: a sign guessed right is worth more than any excuse for a wrong one.
 export const COAST = 45, BOG = 15, SIGN = 100, MERCY = 50
@@ -25,35 +26,53 @@ export function land(v) {
   return {x: tenth(MID + x * k), y: tenth(MID + y * k), on: far < BOG ? [] : lean(x, y)}
 }
 
-// How many signs a guess got right. The bog is an answer like any other.
-export const right = (guess, truth) => truth.on.length ? truth.on.filter(k => guess.on.includes(k)).length : guess.on.length ? 0 : 2
-const all = truth => truth.on.length || 2
+// How many signs a guess got right. The bog has no signs, so it scores nothing.
+export const right = (guess, truth) => truth.on.filter(k => guess.on.includes(k)).length
+const full = (guess, truth) => truth.on.length > 0 && right(guess, truth) === truth.on.length
+const same = (a, b) => a.on.join() === b.on.join()
 
 // A subject earns as much as the best guess about them, so it pays to be found.
-export function score(pins, who) {
+export function score(pins, who, sign = SIGN) {
   const out = {}
-  for (const id of Object.keys(pins)) if (id !== who && right(pins[id], pins[who])) out[id] = SIGN * right(pins[id], pins[who])
+  for (const id of Object.keys(pins)) if (id !== who && right(pins[id], pins[who])) out[id] = sign * right(pins[id], pins[who])
   return Object.keys(out).length ? {...out, [who]: Math.max(...Object.values(out))} : {}
 }
 
-// Who has to explain: the worst guess, a trial already had counting for more
-// than a sign, so that everybody has about as many. Of two as bad it is the one
-// with no card of their own, and then the one furthest off. When the guess was
-// quite right, the question is how they knew.
-export function accuse({pins, who, tried = [], quiet = []}) {
-  const ids = Object.keys(pins).filter(id => id !== who)
-  if (!pins[who] || !ids.length) return null
-  const cost = id => right(pins[id], pins[who]) + 1.5 * tried.filter(t => t === id).length - (pins[id].on.length ? 0 : .5)
-  const lone = ids.sort((a, b) => cost(a) - cost(b) || quiet.includes(b) - quiet.includes(a) || apart(pins[b], pins[who]) - apart(pins[a], pins[who]))[0]
-  return {lone, charge: right(pins[lone], pins[who]) === all(pins[who]) ? 'knows' : 'wrong'}
+// Who has to explain: the worst guess, and everybody who made it. Of guesses as
+// bad as each other it is the one whose people have been tried least. Somebody
+// who was on trial a moment ago, or twice already, is let off when there is
+// another mistake to hear about, and then `spared` says who got away with it.
+const ENOUGH = 2
+export function accuse({pins, who, tried = [], last = []}) {
+  const ids = Object.keys(pins).filter(id => id !== who), truth = pins[who]
+  if (!truth || !ids.length) return null
+  const times = id => tried.filter(t => t === id).length, least = ids => Math.min(...ids.map(times))
+  const all = []
+  for (const id of ids) { const g = all.find(g => same(pins[g[0]], pins[id])); g ? g.push(id) : all.push([id]) }
+  const bad = g => right(pins[g[0]], truth), far = g => apart(pins[g[0]], truth)
+  all.sort((a, b) => bad(a) - bad(b) || least(a) - least(b) || pins[a[0]].on.length - pins[b[0]].on.length || far(b) - far(a))
+  const done = g => least(g) >= ENOUGH, tired = g => done(g) || g.every(id => last.includes(id))
+  const dock = all.find(g => !tired(g) && (done(all[0]) || !full(pins[g[0]], truth))) ?? all[0]
+  return {dock, charge: same(pins[dock[0]], truth) ? 'knows' : 'wrong', spared: all.filter(g => bad(g) < bad(dock)).flat()}
 }
 
 // Five cards, or six where that comes out even: two small disasters, something
-// stranger, and then the island itself. With four, the fifth card is about
-// whoever is behind by then.
-export function plan(ids, passing, shuffle) {
-  const mixed = shuffle(ids), n = ids.length, long = passing ? 4 : n === 4 || n === 5 ? 5 : 6
-  return Array.from({length: long}, (_, i) => ({who: mixed[i] ?? (n === 3 ? mixed[i - 3] : null), deck: i < 2 ? 'disasters' : i === long - 1 || i > 3 ? 'endings' : 'roles'}))
+// stranger, and then the island itself. Who each is about is settled as it is
+// dealt.
+export function plan(n, passing) {
+  const long = passing ? 4 : n === 4 || n === 5 ? 5 : 6
+  return Array.from({length: long}, (_, i) => ({who: null, deck: i < 2 ? 'disasters' : i === long - 1 || i > 3 ? 'endings' : 'roles'}))
+}
+
+// Who the next card is about: whoever has had fewest, and never the same person
+// twice running. The last card counts double, for the guessers and for whoever
+// it is about, so it never goes to somebody in front, who has theirs before it.
+export function subject({order, here, had, points, last, left}) {
+  const pts = id => points[id] || 0, top = Math.max(...here.map(pts)), or = (a, b) => a.length ? a : b
+  let pool = or(here.filter(id => id !== last), here)
+  if (left === 1) pool = or(pool.filter(id => pts(id) < top), pool)
+  const times = id => had.filter(h => h === id).length, sign = left === 1 ? 1 : left === 2 ? -1 : 0
+  return pool.sort((a, b) => times(a) - times(b) || sign * (pts(a) - pts(b)) || order.indexOf(a) - order.indexOf(b))[0]
 }
 
 // "slides under the table", said to the person: "slide under the table".
@@ -63,23 +82,14 @@ export const you = t => t.replace(/^\w+/, verb)
 // "{x} is a spy" on that person's own phone: "You are a spy".
 export const toYou = what => what.replace(/^\{x\}'s/, 'Your').replace(/^\{x\} (\w+)/, (_, v) => 'You ' + verb(v)).replaceAll("{x}'s", 'your').replaceAll('{x}', 'you')
 
+const final = s => s.i === s.rounds.length - 1
+const sign = s => final(s) ? 2 * SIGN : SIGN
 function begin(s, g) {
-  // A card about somebody who has wandered off goes to somebody who has had
-  // none, or waits while there is another to play, and is dropped in the end.
-  const last = s.rounds[s.i - 1]?.who, here = s.here?.length ? s.here : g.ids
-  const gone = r => r.who && !here.includes(r.who)
-  while (s.i < s.rounds.length && gone(s.rounds[s.i])) {
-    const spare = here.find(id => !s.rounds.some(r => r.who === id)), k = s.rounds.findIndex((r, j) => j > s.i && r.who && !gone(r))
-    if (spare) s.rounds[s.i].who = spare
-    else if (k < 0) s.rounds.splice(s.i, 1)
-    else [s.rounds[s.i].who, s.rounds[k].who] = [s.rounds[k].who, s.rounds[s.i].who]
-  }
-  if (s.i >= s.rounds.length) return s.quotes.length > 1 ? 'excuse' : 'end'
-  const now = s.rounds[s.i]
-  const able = here.filter(id => id !== last)
-  now.who ??= (able.length ? able : here).reduce((a, b) => (s.points[b] || 0) < (s.points[a] || 0) ? b : a)
+  if (s.i >= s.rounds.length) return s.trials.length > 1 ? 'excuse' : 'end'
+  const now = s.rounds[s.i], past = s.rounds.slice(0, s.i).map(r => r.who)
+  now.who = subject({order: s.order, here: s.here?.length ? [...s.here] : [...g.ids], had: past, points: s.points, last: past.at(-1), left: s.rounds.length - s.i})
   const card = g.deal(now.deck)[0]
-  Object.assign(s, {who: now.who, pins: {}, gain: {}, lone: null, charge: null, votes: {}, plea: null, mercy: null, lost: 0, before: {...s.points}})
+  Object.assign(s, {who: now.who, pins: {}, gain: {}, dock: [], spared: [], charge: null, votes: {}, plea: {}, mercy: null, lost: 0, before: {...s.points}})
   s.card = {...card, you: toYou(card.what), what: card.what.replaceAll('{x}', g.name(s.who))}
   return 'place'
 }
@@ -89,18 +99,23 @@ const pinned = s => Object.keys(s.pins)
 const guessers = (s, g) => g.ids.filter(id => id !== s.who && s.pins[id])
 const voted = (s, v) => Object.keys(s.votes).filter(id => s.votes[id] === v)
 // Three people are two sides and nobody in between, so there the person it was
-// about decides. So they do with one phone, which cannot go round twice.
-const alone = g => g.passing || g.ids.length === 3
-const bench = (s, g) => alone(g) ? [s.who] : g.ids.filter(id => id !== s.lone)
+// about decides. So they do with one phone, which cannot go round twice, and
+// when everybody else is in the dock.
+const bench = (s, g) => g.passing || g.ids.length === 3 ? [s.who] : g.ids.filter(id => !s.dock.includes(id))
+// One judge could banish a rival to get ahead, so then only the hat is at stake.
+const sole = (s, g) => bench(s, g).length === 1
 
 // How often somebody got a sign right about somebody else, out of how often
 // they tried, in either direction.
 function remember(s, g) {
+  const truth = s.pins[s.who]
+  if (!truth.on.length) return
   for (const a of guessers(s, g)) {
     let k = s.kin.find(k => k.a === a && k.b === s.who || k.a === s.who && k.b === a)
     if (!k) s.kin.push(k = {a, b: s.who, yes: 0, n: 0})
     k.n++
-    if (right(s.pins[a], s.pins[s.who])) k.yes++
+    if (right(s.pins[a], truth)) k.yes++
+    s.read[a] = [(s.read[a]?.[0] || 0) + right(s.pins[a], truth) / truth.on.length, (s.read[a]?.[1] || 0) + 1]
   }
 }
 
@@ -108,11 +123,11 @@ function remember(s, g) {
 
 const ends = t => /[.?]$/.test(t) ? t : t + '.'
 const and = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1)
-const some = (ids, g) => ids.length > 2 ? `${ids.length} of you` : and(ids.map(g.name))
+const some = (ids, g) => ids.length > 3 ? `${ids.length} of you` : and(ids.map(g.name))
 const each = (ids, n) => `+${n}${ids.length > 1 ? ' each' : ''}`
 const says = (card, p, say = t => t) => and(p.on.map(k => say(card[k]))) || say(SUNK)
 const does = (name, card, p) => `${name} ${says(card, p)}`
-const quote = (s, g) => `“${does(g.name(s.who), s.card, s.pins[s.lone])}”`
+const quote = (s, g) => `“${does(g.name(s.who), s.card, s.pins[s.dock[0]])}”`
 
 // Faces are drawn where they are scored, or two people would look closer than
 // they were. Only names and points step aside to stay readable; faces in the
@@ -204,12 +219,14 @@ function scene(s, {card = s.card, panel, on, extra, lit = [], cls = ''}) {
     ${on}${extra || ''}</div>
     <div class="panel">${panel}</div></div>`
 }
-const hero = (s, g, id, mood) => html`<div class="hero">${mug(s, g, id, mood, 150)}</div>`
-const deals = html`<p class="deal"><b>Forgive</b> +${MERCY}</p><p class="deal"><b>Banish</b> −${MERCY} and a seaweed hat</p>`
+const hero = (s, g, ids, mood) => html`<div class="hero ${ids.length > 3 ? 'mob' : ids.length > 1 ? 'two' : ''}">${ids.map(id => mug(s, g, id, mood, 150))}</div>`
+const stakes = (s, g) => sole(s, g) ? ['no hat', 'a seaweed hat'] : [`+${MERCY}${s.dock.length > 1 ? ' each' : ''}`, `−${MERCY} and a seaweed hat`]
+// The dock on the map: whoever is in it stands out.
+const docked = (s, g, mood, more = {}) => pinsOn({...s, gain: {}}, g, {mood: id => s.dock.includes(id) ? mood : 'calm', mark: id => s.dock.includes(id) ? 'lone' : 'dim', ...more})
 
-// The first pin takes three beats to be read; then one lands on every third.
+// The first pin takes three beats to be read; then one lands on every second.
 const BEAT = .26
-const fallsAt = i => tenth((2 + i * 3) * BEAT * 10) / 10
+const fallsAt = i => tenth((2 + i * 2) * BEAT * 10) / 10
 
 // ---- A waltz for a tired accordion ----
 
@@ -226,19 +243,15 @@ const music = {bpm: 104, swing: .08, voices: [
   {type: 'sawtooth', gain: .05, len: 3.2, cut: 2400, attack: .03, notes: tune(.14)},
 ], drums: {kick: 'x...........', hat: '....x...x...', wood: '......................x.'}}
 
-// From the truth to the dock, a little differently each time.
-const NEXT = [n => `And then there is ${n}.`, n => `${n}, a word.`, n => `Which brings us to ${n}.`, n => `Somebody ask ${n} about this.`, n => `The monster has a question for ${n}.`, n => `And what was that, ${n}?`]
-// For anybody who goes blank when the whole room looks at them.
-const START = [n => `“I once saw ${n}…”`, () => '“In my defence…”', n => `“You have not been on holiday with ${n}…”`, n => `“Look at ${n}. Look…”`, () => '“I have proof…”', n => `“Nobody else knows this about ${n}…”`]
 // The finale has night behind the shell's own words, so they turn cream.
 const DARK = 'pin-dark'
 
 export default {
   id: 'pin', name: 'Put a Pin in It', tagline: 'A goose is in the kitchen. What does Jo do?',
   min: 3, max: 8, minutes: 8, music,
-  decks: {disasters, roles, endings},
+  decks: {disasters, roles, endings, openers, leads, spares},
   setup(g) {
-    const s = {rounds: plan(g.ids, g.passing, g.shuffle), i: 0, points: {}, kin: [], read: {}, tried: [], weeds: [], quotes: [], here: null}
+    const s = {rounds: plan(g.ids.length, g.passing), order: g.shuffle(g.ids), i: 0, points: {}, kin: [], read: {}, tried: [], last: [], weeds: [], trials: [], here: null}
     begin(s, g)
     s.step = 'show'
     return s
@@ -259,62 +272,62 @@ export default {
         s.here = pinned(s)
         if (!s.pins[s.who]) return 'missed'
         remember(s, g)
-        pay(s, score(s.pins, s.who))
-        for (const id of guessers(s, g)) s.read[id] = [(s.read[id]?.[0] || 0) + right(s.pins[id], s.pins[s.who]) / all(s.pins[s.who]), (s.read[id]?.[1] || 0) + 1]
-        Object.assign(s, accuse({pins: s.pins, who: s.who, tried: s.tried, quiet: g.ids.filter(id => !s.rounds.some(r => r.who === id))}))
+        pay(s, score(s.pins, s.who, sign(s)))
+        Object.assign(s, accuse({pins: s.pins, who: s.who, tried: s.tried, last: s.last}))
+        // Words this table has not had yet, tonight or in the game before.
+        s.words = {opener: g.deal('openers')[0], lead: g.deal('leads')[0], spare: s.spared.length ? g.deal('spares')[0] : ''}
         return guessers(s, g).length ? 'guesses' : 'truth'
       },
       phone(s, g, pid) {
         if (s.pins[pid]) return {say: 'Pinned', hint: 'Now look up.'}
         const own = pid === s.who, name = g.name(s.who), {n, s: south, e, w} = s.card, say = own ? you : t => t
-        const controls = [{kind: 'pad', name: 'at', words: {n, s: south, e, w}, color: g.color(pid), says: {name: own ? 'You' : name, n: say(n), s: say(south), e: say(e), w: say(w), mid: say(SUNK), bog: BOG / 100}}]
+        const controls = [{kind: 'pad', name: 'at', words: {n, s: south, e, w}, color: g.color(pid), says: {idle: 'A corner means both signs.', name: own ? 'You' : name, n: say(n), s: say(south), e: say(e), w: say(w), mid: own ? `${you(SUNK)}. Nobody scores there` : `${SUNK}. The bog scores nothing`, bog: BOG / 100}}]
         return own ? {title: 'About you. Be honest.', say: `${ends(s.card.you)} What do you do?`, controls}
-          : {title: `Each sign right: +${SIGN}`, say: `${ends(s.card.what)} What does ${name} do?`, controls}
+          : {title: `${final(s) ? 'Last card. ' : ''}Each sign right: +${sign(s)}`, say: `${ends(s.card.what)} What does ${name} do?`, controls}
       },
       tv(s, g) {
         const name = g.name(s.who)
-        return {sfx: 'boom', body: scene(s, {cls: 'placing', panel: html`<p class="round">${s.i + 1} of ${s.rounds.length}</p>${hero(s, g, s.who, 'wow')}${big(s.card.what)}<p class="kick">What does ${name} do?</p><p class="sub">${name} pins the truth. Guess it: +${SIGN} a sign.</p>`})}
+        return {sfx: 'boom', body: scene(s, {cls: 'placing', panel: html`<p class="round">${final(s) ? 'Last card, worth double' : `${s.i + 1} of ${s.rounds.length}`}</p>${hero(s, g, [s.who], 'wow')}${big(s.card.what)}<p class="kick">What does ${name} do?</p><p class="sub">${name} pins the truth. Guess it: +${sign(s)} a sign.</p>`})}
       },
     },
 
     missed: {secs: 3.5, next: onward, phone: () => ({}), tv: (s, g) => ({sfx: 'aww', body: scene(s, {panel: html`<p class="kick">${s.card.what}</p>${big(`${g.name(s.who)} never said`)}<p class="sub">We may never know.</p>`})})},
 
-    guesses: {secs: (s, g) => fallsAt(guessers(s, g).length) + 1.2, next: () => 'truth', phone: () => ({}), tv(s, g) {
+    guesses: {secs: (s, g) => fallsAt(guessers(s, g).length) + .8, next: () => 'truth', phone: () => ({}), tv(s, g) {
       const ids = guessers(s, g), wet = ids.filter(id => !s.pins[id].on.length)
-      return {sfx: ['whoosh', 'tick', ...ids.flatMap(id => [wet.includes(id) ? 'splat' : 'thunk', 'tick', 'tick'])], body: scene(s, {
+      return {sfx: ['whoosh', 'tick', ...ids.flatMap(id => [wet.includes(id) ? 'splat' : 'thunk', 'tick'])], body: scene(s, {
         on: pinsOn(s, g, {ids, set: () => false, wait: id => fallsAt(ids.indexOf(id))}),
-        panel: html`${hero(s, g, s.who, 'calm')}${big(s.card.what)}<p class="kick">${wet.length ? `${some(wet, g)} went in the bog.` : 'This is what you think.'}</p>`})}
+        panel: html`${hero(s, g, [s.who], 'calm')}${big(s.card.what)}<p class="kick">${wet.length ? `${some(wet, g)} went in the bog.` : 'This is what you think.'}</p>`})}
     }},
 
-    truth: {secs: 10, next: s => { if (!s.lone) return 'scores'; s.tried.push(s.lone); return 'trial' }, phone: () => ({}), tv(s, g) {
-      const ids = guessers(s, g), at = s.pins[s.who], name = g.name(s.who), got = n => ids.filter(id => right(s.pins[id], at) === n), full = got(all(at)), half = all(at) > 1 ? got(1) : []
-      const why = [full.length && `${some(full, g)} got it: ${each(full, SIGN * all(at))}.`, half.length && `${some(half, g)} got half: ${each(half, SIGN)}.`, s.gain[s.who] && `${name} was found: +${s.gain[s.who]}.`].filter(Boolean).join(' ')
+    truth: {secs: s => s.spared.length ? 10.5 : 9, next: s => { s.last = s.dock; s.tried.push(...s.dock); return s.dock.length ? 'trial' : 'scores' }, phone: () => ({}), tv(s, g) {
+      const ids = guessers(s, g), at = s.pins[s.who], name = g.name(s.who), got = ids.filter(id => full(s.pins[id], at)), half = ids.filter(id => s.gain[id] && !got.includes(id))
+      const why = [got.length && `${some(got, g)} got it: ${each(got, sign(s) * at.on.length)}.`, half.length && `${some(half, g)} got half: ${each(half, sign(s))}.`, s.gain[s.who] && `${name} was found: +${s.gain[s.who]}.`].filter(Boolean).join(' ')
+      const many = s.spared.length > 1, off = s.spared.length ? s.words.spare.replace('{x}', s.spared.length > 2 ? `${s.spared.length} of you` : some(s.spared, g)).replace('{was}', many ? 'were' : 'was').replace('{has}', many ? 'have' : 'has') : ''
       return {music: null, sfx: ['drum', 'tick', 'tick', 'tick', 'tick', 'tick', 'thunk', 'boom', why ? 'tada' : 'aww'], body: scene(s, {cls: 'telling', lit: at.on,
         on: pinsOn(s, g, {set: id => id !== s.who, wait: () => 1.5, mood: id => id === s.who || s.gain[id] ? 'win' : 'wow', mark: id => id === s.who ? 'star' : s.gain[id] ? 'hot' : '', paid: true}),
-        panel: html`<p class="kick">${s.card.what}</p><div class="hush" aria-hidden="true">${mug(s, g, s.who, 'calm', 150)}${big(`And ${name}?`)}</div><div class="told">${big(does(name, s.card, at))}<p class="sub">${why || (ids.length ? 'Nobody saw that coming.' : 'Nobody guessed.')}</p>${s.lone ? html`<p class="kick hot late">${NEXT[s.i % NEXT.length](g.name(s.lone))}</p>` : ''}</div>`})}
+        panel: html`${off ? '' : html`<p class="kick">${s.card.what}</p>`}<div class="hush" aria-hidden="true">${mug(s, g, s.who, 'calm', 150)}${big(`And ${name}?`)}</div><div class="told">${big(does(name, s.card, at))}<p class="sub">${why || (!at.on.length ? 'Nobody scores in the bog.' : ids.length ? 'Nobody saw that coming.' : 'Nobody guessed.')}</p>${s.dock.length ? html`<p class="kick hot late">${off} ${s.words.lead.replace('{x}', some(s.dock, g))}</p>` : ''}</div>`})}
     }},
 
     // ---- The trial ----
     // Nobody can vote until the case is made.
     trial: {
       secs: 45, share: true,
-      wait: s => s.plea ? [] : [s.lone],
-      act(s, g, pid, {name, value}) { if (pid === s.lone && !s.plea && value === true && (name === 'done' || name === 'quiet')) s.plea = name },
-      next(s, g) {
-        s.quotes = [...s.quotes.filter(q => q.id !== s.lone), {id: s.lone, line: does(g.name(s.who), s.card, s.pins[s.lone])}]
-        return 'vote'
-      },
+      wait: s => s.dock.filter(id => !s.plea[id]),
+      act(s, g, pid, {name, value}) { if (s.dock.includes(pid) && !s.plea[pid] && value === true && (name === 'done' || name === 'quiet')) s.plea[pid] = name },
+      next(s, g) { s.trials.push({ids: s.dock, what: s.card.what, line: does(g.name(s.who), s.card, s.pins[s.dock[0]])}); return 'vote' },
       phone(s, g, pid) {
-        const name = g.name(s.lone), about = g.name(s.who)
-        if (pid !== s.lone) return {say: `Hear ${name} out`, hint: alone(g) ? (pid === s.who ? 'Then you decide.' : `Then ${about} decides.`) : 'Then you vote.'}
-        return {title: 'You are on trial. Out loud.', say: s.charge === 'knows' ? `${ends(does(about, s.card, s.pins[pid]))} How did you know?` : `Why would you say ${does(about, s.card, s.pins[pid])}?`, hint: `Stuck? Try ${START[s.i % START.length](about)}`,
+        const about = g.name(s.who), n = s.dock.length, rest = s.dock.filter(id => !s.plea[id] && id !== pid)
+        if (!s.dock.includes(pid)) return {say: `Hear ${some(s.dock, g)} out`, hint: !sole(s, g) ? 'Then you vote.' : pid === s.who ? 'Then you decide.' : `Then ${about} decides.`}
+        if (s.plea[pid]) return {say: s.plea[pid] === 'quiet' ? 'Fair enough' : 'Well said', hint: `Now ${some(rest, g)}.`}
+        const line = does(about, s.card, s.pins[pid]), all = n > 2 ? 'you all' : n > 1 ? 'you both' : 'you'
+        return {title: n > 1 ? 'On trial together. Out loud.' : 'You are on trial. Out loud.', say: s.charge === 'knows' ? `${ends(line)} How did ${all} know?` : `Why would ${all} say ${line}?`, hint: `Stuck? Try ${s.words.opener.replaceAll('{x}', about)}`,
           controls: [{kind: 'button', name: 'done', label: 'That is my case'}, {kind: 'button', name: 'quiet', label: 'No comment', quiet: true}]}
       },
       tv(s, g) {
-        const name = g.name(s.lone), about = g.name(s.who)
-        return {sfx: 'ghost', music: null, bare: true, body: scene(s, {cls: 'placing trial', lit: s.pins[s.lone].on,
-          on: pinsOn({...s, gain: {}}, g, {mood: id => id === s.lone ? 'wow' : 'calm', mark: id => id === s.lone ? 'lone' : 'dim'}),
-          panel: html`${hero(s, g, s.lone, 'wow')}${big(`Explain, ${name}`)}<p class="kick">${quote(s, g)}</p><p class="sub">${s.charge === 'knows' ? 'Quite right. How did you know?' : `The truth: ${does(about, s.card, s.pins[s.who])}.`}</p>`})}
+        const about = g.name(s.who), n = s.dock.length
+        return {sfx: 'ghost', music: null, bare: true, body: scene(s, {cls: 'placing trial', lit: s.pins[s.dock[0]].on, on: docked(s, g, 'wow'),
+          panel: html`${hero(s, g, s.dock, 'wow')}${big(`Explain, ${n > 3 ? `all ${n} of you` : and(s.dock.map(g.name))}`)}<p class="kick">${quote(s, g)}</p><p class="sub">${s.charge === 'knows' ? `Quite right. How did you ${n > 2 ? 'all ' : n > 1 ? 'both ' : ''}know?` : `The truth: ${does(about, s.card, s.pins[s.who])}.`}</p>`})}
       },
     },
 
@@ -326,78 +339,89 @@ export default {
         if (value !== 'forgive' && value !== 'banish') throw new Nope('Forgive or banish?')
         s.votes[pid] = value
       },
-      next(s) {
-        const yes = voted(s, 'forgive').length, no = voted(s, 'banish').length
+      next(s, g) {
+        const yes = voted(s, 'forgive').length, no = voted(s, 'banish').length, paid = !sole(s, g)
         // As many for as against: the person it was about decides.
         s.mercy = yes === no ? s.votes[s.who] !== 'banish' : yes > no
-        if (s.mercy) pay(s, {[s.lone]: MERCY})
+        if (s.mercy) pay(s, paid ? Object.fromEntries(s.dock.map(id => [id, MERCY])) : {})
         else {
-          s.lost = Math.min(MERCY, s.points[s.lone] || 0)
-          s.points[s.lone] = (s.points[s.lone] || 0) - s.lost
           s.gain = {}
-          if (!s.weeds.includes(s.lone)) s.weeds.push(s.lone)
+          s.worn = s.dock.every(id => s.weeds.includes(id))
+          for (const id of s.dock) {
+            const bite = paid ? Math.min(MERCY, s.points[id] || 0) : 0
+            s.points[id] = (s.points[id] || 0) - bite
+            s.lost += bite
+            if (!s.weeds.includes(id)) s.weeds.push(id)
+          }
         }
         return 'verdict'
       },
       phone(s, g, pid) {
-        const name = g.name(s.lone)
-        if (pid === s.lone) return {say: s.plea === 'quiet' ? 'Fair enough' : 'Well said', hint: 'Let us see.'}
+        const name = some(s.dock, g), n = s.dock.length, [good, bad] = stakes(s, g)
+        if (s.dock.includes(pid)) return {say: s.plea[pid] === 'quiet' ? 'Fair enough' : 'Well said', hint: 'Let us see.'}
         if (!bench(s, g).includes(pid)) return {say: `${g.name(s.who)} decides`, hint: 'Shouting is allowed.'}
         if (s.votes[pid]) return {say: s.votes[pid] === 'forgive' ? 'How kind' : 'Out to sea'}
-        return {title: alone(g) ? 'You are the judge' : `${name} is on trial`, say: pid === s.who ? `${name} says you ${says(s.card, s.pins[s.lone], you)}.` : quote(s, g),
-          controls: [{kind: 'choose', name: 'verdict', options: [{id: 'forgive', label: 'Forgive', sub: `+${MERCY} for ${name}`}, {id: 'banish', label: 'Banish', sub: `−${MERCY} and a seaweed hat`}]}]}
+        return {title: sole(s, g) ? 'You are the judge' : `${name} ${n > 1 ? 'are' : 'is'} on trial`, say: pid === s.who ? `${name} ${n > 1 ? 'say' : 'says'} you ${says(s.card, s.pins[s.dock[0]], you)}.` : quote(s, g),
+          controls: [{kind: 'choose', name: 'verdict', options: [{id: 'forgive', label: 'Forgive', sub: sole(s, g) ? 'No hat' : n > 1 ? good : `${good} for ${name}`}, {id: 'banish', label: 'Banish', sub: sole(s, g) ? 'A seaweed hat' : bad}]}]}
       },
-      tv: (s, g) => ({sfx: s.plea === 'quiet' ? 'aww' : 'gavel', music: null, bare: alone(g), body: scene(s, {cls: 'placing trial', lit: s.pins[s.lone].on,
-        on: pinsOn({...s, gain: {}}, g, {mood: id => id === s.lone ? 'wow' : 'calm', mark: id => id === s.lone ? 'lone' : 'dim'}),
-        panel: html`${hero(s, g, s.lone, s.plea === 'quiet' ? 'calm' : 'wow')}<p class="kick">${quote(s, g)}${s.plea === 'quiet' ? ' No comment.' : ''}</p>${big(alone(g) ? `${g.name(s.who)} decides` : 'Forgive or banish?')}${deals}`})}),
+      tv(s, g) {
+        const shy = s.dock.every(id => s.plea[id] === 'quiet'), one = sole(s, g), [good, bad] = stakes(s, g)
+        return {sfx: shy ? 'aww' : 'gavel', music: null, bare: one, body: scene(s, {cls: 'placing trial', lit: s.pins[s.dock[0]].on, on: docked(s, g, 'wow'),
+          panel: html`${hero(s, g, s.dock, shy ? 'calm' : 'wow')}<p class="kick">${quote(s, g)}${shy ? ' No comment.' : ''}</p>${big(one ? `${g.name(s.who)} decides` : 'Forgive or banish?')}<p class="deal"><b>Forgive</b> ${good}</p><p class="deal"><b>Banish</b> ${bad}</p>`})}
+      },
     },
 
-    verdict: {secs: 6.5, next: () => 'scores', phone: () => ({}), tv(s, g) {
-      const ok = s.mercy, name = g.name(s.lone), yes = voted(s, 'forgive'), no = voted(s, 'banish'), tie = yes.length === no.length
-      const how = !yes.length && !no.length ? 'Nobody objects.' : alone(g) ? `${g.name(s.who)} has spoken.` : tie ? (s.votes[s.who] ? `${yes.length} to ${no.length}, so ${g.name(s.who)} decides.` : `${yes.length} to ${no.length}. That will do.`) : `${Math.max(yes.length, no.length)} to ${Math.min(yes.length, no.length)}.`
+    verdict: {secs: 5.5, next: () => 'scores', phone: () => ({}), tv(s, g) {
+      const ok = s.mercy, n = s.dock.length, name = some(s.dock, g), one = sole(s, g), yes = voted(s, 'forgive'), no = voted(s, 'banish'), tie = yes.length === no.length, at = s.pins[s.dock[0]]
+      const how = !yes.length && !no.length ? 'Nobody objects.' : one ? `${g.name(s.who)} has spoken.` : tie ? (s.votes[s.who] ? `${yes.length} to ${no.length}, so ${g.name(s.who)} decides.` : `${yes.length} to ${no.length}. That will do.`) : `${Math.max(yes.length, no.length)} to ${Math.min(yes.length, no.length)}.`
+      const hat = s.worn ? `straightened the seaweed` : n > 1 ? 'handed out hats' : `gave ${name} a hat`
+      const then = ok ? (one ? `${name} ${n > 1 ? 'stay' : 'stays'} dry.` : `${each(s.dock, MERCY)} for ${name}.`) : one ? `The monster ${hat}.` : s.lost ? `The monster ate ${s.lost} points and ${hat}.` : `There were no points to eat. The monster ${hat}.`
       const sheet = ids => html`<span class="bench">${ids.map(v => mug(s, g, v, 'calm', 60))}</span>`
       return {sfx: ok ? ['gavel', 'tick', 'honk', 'tada'] : ['gavel', 'tick', 'tick', 'whoosh', 'tick', 'tick', 'splat', 'laugh'], body: scene(s, {cls: ok ? 'mercy' : 'gulp',
-        on: pinsOn(s, g, {mood: id => id === s.lone ? (ok ? 'win' : 'wow') : 'calm', mark: id => id === s.lone ? (ok ? 'kept' : 'eaten') : 'dim', paid: ok}),
-        extra: ok ? html`<div class="land" style="left:${s.pins[s.lone].x}%;top:${s.pins[s.lone].y}%">${PERCH}</div>` : '',
-        panel: html`<p class="kick">${how}</p>${hero(s, g, s.lone, ok ? 'win' : 'sad')}${big(ok ? 'Forgiven' : 'Banished')}<p class="sub">${ok ? `+${MERCY} for ${name}.` : s.lost ? `The monster ate ${s.lost} points and gave ${name} a hat.` : `${name} had no points to eat. The monster left a hat.`}</p>${alone(g) || tie && !yes.length ? '' : html`<p class="deal"><b>Forgive</b>${sheet(yes)}</p><p class="deal"><b>Banish</b>${sheet(no)}</p>`}`})}
+        on: docked({...s}, g, ok ? 'win' : 'wow', {mark: id => s.dock.includes(id) ? (ok ? 'kept' : 'eaten') : 'dim'}),
+        extra: ok ? html`<div class="land" style="left:${at.x}%;top:${at.y}%">${PERCH}</div>` : '',
+        panel: html`<p class="kick">${how}</p>${hero(s, g, s.dock, ok ? 'win' : 'sad')}${big(ok ? 'Forgiven' : 'Banished')}<p class="sub">${then}</p>${one || tie && !yes.length ? '' : html`<p class="deal"><b>Forgive</b>${sheet(yes)}</p><p class="deal"><b>Banish</b>${sheet(no)}</p>`}`})}
     }},
 
-    scores: {secs: 6, next: onward, phone: () => ({}), tv(s, g) {
+    scores: {secs: 4.5, next: onward, phone: () => ({}), tv(s, g) {
       const list = [...g.players].sort((a, b) => (s.points[b.id] || 0) - (s.points[a.id] || 0)), left = s.rounds.length - s.i - 1
-      return {sfx: ['tick', 'pop'], body: scene(s, {card: null, cls: 'table', panel: html`<p class="kick">${left > 1 ? `${left} cards to go` : left ? 'One card to go' : 'And now, the way home'}</p><ol class="tally">${list.map(p => { const up = (s.points[p.id] || 0) - (s.before[p.id] || 0); return html`<li>${mug(s, g, p.id, 'calm', 40)}<b>${p.name}</b><em class="${up < 0 ? 'down' : ''}">${up ? (up > 0 ? '+' : '−') + Math.abs(up) : ''}</em><span>${s.points[p.id] || 0}</span></li>` })}</ol>`})}
+      return {sfx: ['tick', 'pop'], body: scene(s, {card: null, cls: 'table', panel: html`<p class="kick">${left > 1 ? `${left} cards to go` : left ? 'One card to go, worth double' : 'One vote to go'}</p><ol class="tally">${list.map(p => { const up = (s.points[p.id] || 0) - (s.before[p.id] || 0); return html`<li>${mug(s, g, p.id, 'calm', 40)}<b>${p.name}</b><em class="${up < 0 ? 'down' : ''}">${up ? (up > 0 ? '+' : '−') + Math.abs(up) : ''}</em><span>${s.points[p.id] || 0}</span></li>` })}</ol>`})}
     }},
 
     // ---- The way home ----
+    // Every trial of the night comes back, with its question, and so do the
+    // excuses. Nobody votes for a trial of their own.
     excuse: {
-      secs: 35, share: true,
-      wait: (s, g) => g.passing ? (Object.keys(s.picks ?? {}).length ? [] : [s.here?.[0] ?? g.ids[0]]) : g.ids.filter(id => !s.picks?.[id]),
+      secs: 40, share: true,
+      wait: (s, g) => g.passing ? (Object.keys(s.picks ?? {}).length ? [] : [s.here?.[0] ?? g.ids[0]]) : g.ids.filter(id => !s.picks?.[id] && s.trials.some(t => !t.ids.includes(id))),
       act(s, g, pid, {name, value}) {
         if (name !== 'best' || s.picks?.[pid]) return
-        if (!s.quotes.some(q => q.id === value) || (value === pid && !g.passing)) throw new Nope('Pick somebody else.')
+        const t = s.trials.find((_, i) => value === 't' + i)
+        if (!t || (t.ids.includes(pid) && !g.passing)) throw new Nope('Pick somebody else.')
         s.picks = {...s.picks, [pid]: value}
       },
       next(s, g) {
-        const got = {}
-        for (const id of Object.values(s.picks ?? {})) got[id] = (got[id] || 0) + 1
-        s.got = got
-        s.best = Object.keys(got).filter(id => got[id] === Math.max(...Object.values(got)))
-        pay(s, Object.fromEntries(Object.entries(got).map(([id, n]) => [id, MERCY * n * (g.passing ? 2 : 1)])))
+        const got = s.trials.map((_, i) => Object.values(s.picks ?? {}).filter(v => v === 't' + i).length), gain = {}
+        s.best = got.flatMap((n, i) => n && n === Math.max(...got) ? [i] : [])
+        s.trials.forEach((t, i) => { if (got[i]) for (const id of t.ids) gain[id] = (gain[id] || 0) + MERCY * got[i] * (g.passing ? 2 : 1) })
+        pay(s, gain)
         return 'past'
       },
       phone(s, g, pid) {
         if (s.picks?.[pid]) return {say: 'Good choice'}
-        return {title: g.passing ? 'All point at once' : `+${MERCY} a vote`, say: 'Who had the best excuse tonight?', controls: [{kind: 'choose', name: 'best', wide: true, options: s.quotes.filter(q => g.passing || q.id !== pid).map(q => ({id: q.id, label: g.name(q.id), sub: q.line, color: g.color(q.id)}))}]}
+        const options = s.trials.flatMap((t, i) => g.passing || !t.ids.includes(pid) ? [{id: 't' + i, label: some(t.ids, g), sub: `${ends(t.what)} “${t.line}”`, color: g.color(t.ids[0])}] : [])
+        return options.length ? {title: g.passing ? 'All point at once' : `+${MERCY} a vote`, say: 'Which was the best excuse?', controls: [{kind: 'choose', name: 'best', wide: true, options}]} : {say: 'You were in all of them'}
       },
       tv: (s, g) => ({sfx: ['boom', 'creak'], look: DARK, bare: g.passing, body: scene(s, {card: null, cls: 'placing parade',
-        on: html`<ul class="quotes ${s.quotes.length > 4 ? 'many' : ''}">${s.quotes.map(q => html`<li>${mug(s, g, q.id, 'calm', 60)}<p><b>${g.name(q.id)}</b>“${q.line}”</p></li>`)}</ul>`,
-        panel: html`<p class="kick">The monster blocks the way home.</p>${big('Who can talk us past it?')}<p class="sub">Vote for the best excuse tonight.</p>`})}),
+        on: html`<ul class="quotes ${s.trials.length > 4 ? 'many' : ''}">${s.trials.map(t => html`<li><span class="saidby">${t.ids.slice(0, 3).map(id => mug(s, g, id, 'calm', 60))}</span><p><b>${some(t.ids, g)} <small>${t.what}</small></b>“${t.line}”</p></li>`)}</ul>`,
+        panel: html`<p class="kick">The monster blocks the way home. It wants one good excuse.</p>${big('Which was the best?')}<p class="sub">+${MERCY} a vote.</p>`})}),
     },
 
     past: {secs: 9, next: () => 'end', phone: () => ({}), tv(s, g) {
-      const best = s.best, line = best.length === 1 && s.quotes.find(q => q.id === best[0]).line
+      const best = s.best, who = [...new Set(best.flatMap(i => s.trials[i].ids))], one = best.length === 1 && s.trials[best[0]]
       return {music: null, look: DARK, sfx: best.length ? ['drum', 'tick', 'tick', 'tick', 'tick', 'tick', 'whoosh', 'tick', 'tada', 'win'] : ['drum', 'tick', 'tick', 'tick', 'tick', 'tick', 'splat', 'laugh'], body: scene(s, {card: null, cls: 'ride',
-        on: best.length ? html`<div class="riders">${best.slice(0, 3).map(id => mug(s, g, id, 'win', 150))}</div>` : '',
-        panel: best.length ? html`${big(`${and(best.map(g.name))} ${best.length > 1 ? 'talk' : 'talks'} us home`)}${line ? html`<p class="kick">“${line}”</p>` : ''}<p class="sub">${Object.entries(s.gain).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${g.name(id)} +${n}`).join(', ')}.</p>` : html`${big('Nobody gets past it')}<p class="sub">You live here now.</p>`})}
+        on: best.length ? html`<div class="riders">${who.slice(0, 3).map(id => mug(s, g, id, 'win', 150))}</div>` : '',
+        panel: best.length ? html`${big(`The monster believes ${some(who, g)}`)}${one ? html`<p class="kick">${ends(one.what)} “${one.line}”</p>` : ''}<p class="sub">${Object.entries(s.gain).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${g.name(id)} +${n}`).join(', ')}.</p>` : html`${big('The monster believes nobody')}<p class="sub">You live here now.</p>`})}
     }},
   },
   // Each line is said only when the evening bears it out.

@@ -122,7 +122,7 @@ export const roles = [
   mess('{x} gets a statue', 'looks heroic', 'looks lost', 'rides a goose', 'holds a sandwich'),
   mess('{x} moves in next door', 'borrows the ladder', 'builds a moat', 'waves every morning', 'practises the trumpet'),
   mess('{x} goes on a cruise', 'runs the quiz', 'hides from the quiz', 'lives at the buffet', 'sleeps in the lifeboat'),
-  mess('{x} trains a dog', 'succeeds in a day', 'learns the tricks instead', 'eats the biscuits', 'shouts at the owner'),
+  mess('{x} trains a dog', 'succeeds in a day', 'learns the tricks instead', 'eats the biscuits', 'sleeps in the basket'),
   mess('{x} is in the dog show', 'wins best in show', 'bites the judge', 'rolls in the mud', 'eats the rosette'),
   mess('{x} becomes royal', 'waves perfectly', 'falls off the balcony', 'knights the geese', 'abolishes Mondays'),
   mess('{x} runs the school play', 'plays every part', 'sleeps through it', 'weeps at the back', 'adds a car chase'),
@@ -158,7 +158,7 @@ export const endings = [
   mess('The island floats out to sea', 'takes the wheel', 'naps on the beach', 'waves at home', 'eats the map'),
   mess('Something knocks at the lighthouse', 'opens the door', 'turns off the light', 'offers it tea', 'offers it a friend'),
   mess('The tide takes the only bridge', 'swims for it', 'moves in forever', 'sings about it', 'blames a fish'),
-  mess('The lighthouse goes out', 'climbs up to fix it', 'goes back to bed', 'waves a ham', 'sets fire to a hat'),
+  mess('The lighthouse goes out', 'climbs up to fix it', 'goes back to bed', 'shouts directions all night', 'opens a shipwreck shop'),
   mess('Every gull on earth arrives', 'feeds them all', 'declares war', 'wears a saucepan', 'learns to fly'),
   mess('The island is a giant turtle', 'feeds it', 'pretends not to notice', 'gives it a name', 'asks it to turn round'),
   mess('The sun forgets to come up', 'sends a search party', 'goes back to bed', 'sings to the moon', 'walks into every wall'),
@@ -173,3 +173,11 @@ export const endings = [
   mess('The monster wants a word', 'kneels before it', 'hides behind a friend', 'offers it a goose', 'tickles it'),
   mess('A storm takes the roof off', 'holds on to the roof', 'finishes dinner', 'sings at the thunder', 'waves the roof goodbye'),
 ]
+
+// For anybody who goes blank when the whole room looks at them. {x} is whoever
+// the card was about.
+export const openers = ['“I once saw {x}…”', '“In my defence…”', '“You have not been on holiday with {x}…”', '“Look at {x}. Look…”', '“I have proof…”', '“Nobody else knows this about {x}…”', '“Ask anyone who was there…”', '“It started at breakfast…”', '“{x} told me never to say this…”', '“I have thought about this for years…”', '“Remember last summer…”', '“My finger slipped, but…”', '“{x} has done it before…”', '“I can explain, and it involves a goose…”']
+// From the truth to the dock.
+export const leads = ['And then there is {x}.', '{x}, a word.', 'Which brings us to {x}.', 'Somebody ask {x} about this.', 'And what was that, {x}?', 'Please stand up, {x}.', 'Nobody leaves until we hear from {x}.', 'Now look at {x}.']
+// Somebody else was further out, and is let off this once.
+export const spares = ['{x} {was} worse, but {has} only just sat down.', '{x} {was} worse, but the monster is still chewing.', '{x} {was} worse, but {has} a season ticket.', '{x} {was} worse, but we all need a rest.']

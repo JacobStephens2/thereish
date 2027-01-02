@@ -22,6 +22,8 @@
 @media (max-height:640px){.g-pin.phone .ask{gap:8px}.g-pin.phone .ask h1{font-size:21px}.g-pin.phone .title{font-size:18px;padding:4px 9px 6px}.g-pin .ctl-pad .go{min-height:50px;padding:10px}}
 /* While there is a map, the map gets the room. */
 .g-pin.phone:has(.pad) .ask h1{font-size:clamp(19px,5.8vw,23px);line-height:1.1}.g-pin.phone:has(.pad) .ask{gap:8px}.g-pin.phone:has(.pad) .title{font-size:18px;padding:4px 9px 6px}
+/* Every trial of the night has to fit. */
+.g-pin.phone:has(.opts.wide) .ask h1{font-size:24px;line-height:1.1}.g-pin.phone .opts.wide{gap:8px}.g-pin.phone .opts.wide button{min-height:0;padding:7px 12px 9px;text-align:left}
 .g-pin .pad b.lit{background:var(--accent);z-index:3}
 .g-pin .pad .pin{box-shadow:0 0 0 2px var(--paper),-6px 6px 6px #0d3f4266;z-index:2}
 .g-pin.phone .opts button small{opacity:.9}
@@ -118,6 +120,9 @@
 .g-pin .demo{animation:pin-demo 7s both;z-index:20;font-size:0}.g-pin .demo .hd{scale:1.9}.g-pin .demo .sh{scale:1.8}@keyframes pin-demo{from{left:50%;top:-60%}10%,46%{left:50%;top:13%}58%,to{left:78%;top:23%}}
 .g-pin .show .n span{animation:pin-dark 7s both}.g-pin .show .e span{animation:pin-dusk 7s both}@keyframes pin-dark{from,10%{background:var(--paper)}12%,to{background:var(--accent)}}@keyframes pin-dusk{from,57%{background:var(--paper)}59%,to{background:var(--accent)}}
 
+/* Several in one dock. */
+.g-pin .hero:is(.two,.mob){display:flex;flex-wrap:wrap;gap:calc(1*var(--u))}.g-pin .hero.two .face{width:calc(11*var(--u));height:calc(11*var(--u))}.g-pin .hero.mob .face{width:calc(7*var(--u));height:calc(7*var(--u))}
+
 /* After every card, how it stands. */
 .g-pin .table .tally{grid-template-columns:1fr;border:0;padding:0;margin:0;gap:calc(1.1*var(--u))}.g-pin .table .tally li{gap:calc(1.6*var(--u));background:#fffaf0;color:#0d3f42;border:calc(.4*var(--u)) solid #0d3f42;border-radius:calc(1.4*var(--u));padding:calc(.5*var(--u)) calc(1.6*var(--u))}.g-pin .table .tally .face{width:calc(5.6*var(--u));height:calc(5.6*var(--u))}.g-pin .table .tally b{font-size:calc(4.2*var(--u))}.g-pin .table .tally span{margin:0;min-width:3ch;text-align:right;font-size:calc(5*var(--u))}.g-pin .table .tally em{margin-left:auto;font:400 calc(3.4*var(--u))/1 var(--signs);color:#0f7a6d}.g-pin .table .tally .down{color:#bd3a24}
 
@@ -126,7 +131,7 @@
 .g-pin .quotes{position:absolute;z-index:4;left:-22%;right:-26%;top:-4%;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:calc(2*var(--u));text-align:left}
 .g-pin .quotes li{display:flex;align-items:center;gap:calc(2*var(--u));background:#fffaf0;color:#0d3f42;border-radius:calc(1.6*var(--u));padding:calc(1.4*var(--u)) calc(2.4*var(--u));animation:pin-in .4s both}.g-pin .quotes li:nth-child(even){margin-left:calc(5*var(--u))}.g-pin .quotes li:nth-child(odd){margin-right:calc(5*var(--u))}
 .g-pin .quotes li:nth-child(2){animation-delay:.5s}.g-pin .quotes li:nth-child(3){animation-delay:1s}.g-pin .quotes li:nth-child(4){animation-delay:1.5s}.g-pin .quotes li:nth-child(5){animation-delay:2s}.g-pin .quotes li:nth-child(6){animation-delay:2.5s}
-.g-pin .quotes .face{width:calc(9*var(--u));height:calc(9*var(--u))}.g-pin .quotes p{font:400 calc(4*var(--u))/1.08 var(--signs);letter-spacing:.01em}.g-pin .quotes b{display:block;font:400 calc(3.4*var(--u))/1.2 var(--display);color:#bd3a24}
+.g-pin .quotes .face{width:calc(9*var(--u));height:calc(9*var(--u))}.g-pin .quotes p{font:400 calc(4*var(--u))/1.08 var(--signs);letter-spacing:.01em}.g-pin .quotes .saidby{display:flex;flex:none}.g-pin .quotes .mug+.mug{margin-left:calc(-2*var(--u))}.g-pin .quotes small{font:600 .82em/1.2 var(--body,inherit);color:#0d3f42;margin-left:.5em}.g-pin .quotes b{display:block;font:400 calc(3.4*var(--u))/1.2 var(--display);color:#bd3a24}
 .g-pin .quotes.many{gap:calc(1*var(--u))}.g-pin .quotes.many li{padding-block:calc(.5*var(--u))}.g-pin .quotes.many .face{width:calc(6.5*var(--u));height:calc(6.5*var(--u))}.g-pin .quotes.many p{font-size:calc(3.3*var(--u))}.g-pin .quotes.many b{font-size:calc(2.8*var(--u))}
 .g-pin .parade .panel{bottom:calc(34*var(--u))}.g-pin .parade .monster{left:-118%;bottom:-16%;width:50%}
 .g-pin .ride .monster{left:-6%;bottom:2%;width:96%;z-index:5;animation:pin-sail 8s both linear}@keyframes pin-sail{from{transform:translateX(-26%)}to{transform:translateX(14%)}}.g-pin .ride .isle{translate:54% 0;scale:.5}

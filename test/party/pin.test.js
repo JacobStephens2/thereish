@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {holds} from './harness.js'
-import game, {land, right, score, accuse, plan, spread, you, toYou, SIGN, MERCY} from '../../priv/static/party/games/pin.js'
-import {roles, disasters, endings} from '../../priv/static/party/content/pin.js'
+import game, {land, right, score, accuse, plan, subject, spread, you, toYou, SIGN, MERCY} from '../../priv/static/party/games/pin.js'
+import {roles, disasters, endings, openers, leads, spares} from '../../priv/static/party/content/pin.js'
 import {lean} from '../../priv/static/party/controls.js'
 import {makeTable, newTable} from '../../priv/static/party/table.js'
 import {text, Nope} from '../../priv/static/party/kit.js'
@@ -34,7 +34,7 @@ test('pin: a pin means the signs it leans to, and a hair to one side does not co
 
 test('pin: every sign right is worth the same, and nothing else pays', () => {
   const r = (a, b) => right(at(...AT[a]), at(...AT[b]))
-  assert.deepEqual([r('ne', 'ne'), r('n', 'ne'), r('nw', 'ne'), r('sw', 'ne'), r('n', 'n'), r('ne', 'n'), r('bog', 'ne'), r('ne', 'bog'), r('bog', 'bog')], [2, 1, 1, 0, 1, 1, 0, 0, 2])
+  assert.deepEqual([r('ne', 'ne'), r('n', 'ne'), r('nw', 'ne'), r('sw', 'ne'), r('n', 'n'), r('ne', 'n'), r('bog', 'ne'), r('ne', 'bog'), r('bog', 'bog')], [2, 1, 1, 0, 1, 1, 0, 0, 0])
   // Standing on one sign never beats saying a whole sentence.
   const places = Object.keys(AT).filter(k => k !== 'bog')
   const worth = mine => places.reduce((n, truth) => n + r(mine, truth), 0)
@@ -42,38 +42,56 @@ test('pin: every sign right is worth the same, and nothing else pays', () => {
   const pins = {jo: at(...AT.ne), a: at(...AT.ne), b: at(...AT.n), c: at(...AT.sw)}
   assert.deepEqual(score(pins, 'jo'), {a: 200, b: 100, jo: 200})
   assert.deepEqual(score({jo: pins.jo, c: pins.c}, 'jo'), {})
+  assert.deepEqual(score(pins, 'jo', 2 * SIGN), {a: 400, b: 200, jo: 400}, 'the last card')
   assert.ok(MERCY < SIGN, 'being forgiven pays less than being half right')
 })
 
 test('pin: who is put on trial, and what for', () => {
   const pins = {a: at(...AT.ne), b: at(...AT.ne), c: at(...AT.sw), d: at(...AT.n)}, f = (more, p = pins) => accuse({pins: p, who: 'a', ...more})
-  assert.deepEqual(f(), {lone: 'c', charge: 'wrong'}, 'the worst guess')
-  assert.equal(f({tried: ['c']}).lone, 'd', 'then it is somebody else’s turn')
-  assert.equal(f({tried: ['c', 'd']}).lone, 'c', 'but nobody is tried for being right while others are this wrong')
-  assert.deepEqual(f({tried: ['c', 'd', 'c', 'd']}), {lone: 'b', charge: 'knows'})
-  assert.equal(f({}, {...pins, c: at(...AT.w), d: at(...AT.bog)}).lone, 'd', 'the bog takes some explaining')
+  assert.deepEqual(f(), {dock: ['c'], charge: 'wrong', spared: []}, 'the worst guess')
+  assert.deepEqual(f({tried: ['c']}), {dock: ['c'], charge: 'wrong', spared: []}, 'even for a second time')
+  assert.deepEqual(f({tried: ['c'], last: ['c']}), {dock: ['d'], charge: 'wrong', spared: ['c']}, 'but not twice running, and then it says so')
+  assert.deepEqual(f({tried: ['c', 'c']}).spared, ['c'], 'and not three times')
+  assert.deepEqual(f({tried: ['c'], last: ['c']}, {a: pins.a, b: pins.b, c: pins.c}).dock, ['c'], 'nobody is tried for being right to spare somebody wrong')
+  assert.deepEqual(f({tried: ['c', 'c']}, {a: pins.a, b: pins.b, c: pins.c}), {dock: ['b'], charge: 'knows', spared: ['c']}, 'unless they have had their share')
+  assert.deepEqual(f({}, {...pins, b: pins.c}).dock, ['b', 'c'], 'the same pin is the same trial')
+  assert.deepEqual(f({tried: ['c'], last: ['c']}, {...pins, b: pins.c}).dock, ['b', 'c'])
+  assert.deepEqual(f({tried: ['c']}, {...pins, d: at(...AT.w)}), {dock: ['d'], charge: 'wrong', spared: []}, 'of two as bad, whoever has been tried less')
+  assert.deepEqual(f({}, {...pins, c: at(...AT.w), d: at(...AT.bog)}).dock, ['d'], 'the bog takes some explaining')
   assert.equal(accuse({pins: {a: pins.a}, who: 'a'}), null)
   assert.equal(accuse({pins: {b: pins.b}, who: 'a'}), null)
 })
 
 test('pin: five or six cards, and it ends on the island', () => {
   for (let n = 3; n <= 8; n++) for (const passing of [false, true]) {
-    const rounds = plan(NAMES.slice(0, n), passing, a => a), about = rounds.map(r => r.who)
+    const rounds = plan(n, passing)
     assert.equal(rounds.length, passing ? 4 : n === 4 || n === 5 ? 5 : 6)
     assert.equal(rounds[0].deck, 'disasters')
     assert.equal(rounds.at(-1).deck, 'endings')
-    about.forEach((id, i) => assert.ok(!id || id !== about[i - 1], 'not the same face twice running'))
-    if (n === 3 && !passing) for (const id of NAMES.slice(0, 3)) assert.equal(about.filter(x => x === id).length, 2)
   }
 })
-test('pin: with four, the last card is about whoever is behind', () => {
-  const table = sit(4)
-  while (table.state.s.i < 3) table.state.s.step === 'place' ? table.waiting(0).forEach(id => pin(table, id, 80, 20)) : table.skip(0)
-  const before = table.state.s.who
-  while (table.state.s.i < 4) { table.state.s.step === 'scores' && (table.state.s.points = Object.fromEntries(['p0', 'p1', 'p2', 'p3'].map((id, k) => [id, id === before ? 0 : 100 + k]))); table.state.s.step === 'place' ? table.waiting(0).forEach(id => pin(table, id, 80, 20)) : table.skip(0) }
-  assert.equal(table.state.s.who, ['p0', 'p1', 'p2', 'p3'].find(id => id !== before))
+test('pin: the last card is never about somebody in front', () => {
+  const f = more => subject({order: ['a', 'b', 'c'], here: ['a', 'b', 'c'], had: ['a', 'b', 'c', 'a', 'b'], points: {a: 300, b: 100, c: 200}, last: 'b', left: 1, ...more})
+  assert.equal(f(), 'c')
+  assert.equal(f({points: {a: 100, b: 200, c: 300}}), 'a', 'not even when it is their turn')
+  assert.equal(f({had: ['a', 'b', 'c'], last: 'c', left: 2}), 'a', 'so whoever is in front goes before it')
+  assert.equal(f({had: [], points: {}, last: undefined, left: 6}), 'a')
+  for (let n = 3; n <= 8; n++) for (let seed = 1; seed < 15; seed++) {
+    const about = []
+    let step = -1
+    whole(sit(n, {seed}), (id, s) => { const a = Number(id[1]) * 2.4 + s.i * 1.7 + seed; return {x: .5 + .34 * Math.cos(a), y: .5 + .34 * Math.sin(a)} }, s => {
+      if (s.step !== 'place' || step === s.i) return
+      step = s.i
+      assert.notEqual(s.who, about.at(-1), 'nor the same face twice running')
+      about.push(s.who)
+      const all = NAMES.slice(0, n).map((_, i) => s.points['p' + i] || 0), top = Math.max(...all)
+      if (s.i === s.rounds.length - 1 && all.some((p, i) => p < top && 'p' + i !== about.at(-2))) assert.ok((s.points[s.who] || 0) < top)
+    })
+    const each = NAMES.slice(0, n).map((_, i) => about.filter(id => id === 'p' + i).length)
+    assert.ok(Math.max(...each) <= (n === 3 ? 3 : 2), String(each))
+    if (n < 6) assert.ok(Math.min(...each) >= 1, String(each))
+  }
 })
-
 // Plays a whole game, everybody guessing by `place`, and notes what came up.
 function whole(table, place, each = () => {}) {
   let now = 0
@@ -83,7 +101,7 @@ function whole(table, place, each = () => {}) {
     if (!wait.length) { now = table.state.due ?? now; table.tick(now); continue }
     // About twenty seconds to place a pin, and as long to make a case.
     now += s.step === 'place' ? 22000 : s.step === 'trial' ? 22000 : s.step === 'excuse' ? 15000 : 7000
-    for (const id of wait) table.act(id, s.step === 'place' ? {name: 'at', value: place(id, s)} : s.step === 'trial' ? {name: 'done', value: true} : s.step === 'vote' ? {name: 'verdict', value: 'forgive'} : {name: 'best', value: s.quotes.find(q => q.id !== id).id}, now)
+    for (const id of wait) table.act(id, s.step === 'place' ? {name: 'at', value: place(id, s)} : s.step === 'trial' ? {name: 'done', value: true} : s.step === 'vote' ? {name: 'verdict', value: 'forgive'} : {name: 'best', value: 't' + s.trials.findIndex(t => !t.ids.includes(id))}, now)
   }
   return now
 }
@@ -98,11 +116,12 @@ test('pin: every card with a guess has a trial, and everybody has about as many'
   for (let n = 3; n <= 8; n++) for (let seed = 1; seed < 12; seed++) for (const tight of [true, false]) {
     const table = sit(n, {seed}), tried = [], cards = table.state.s.rounds.length
     let step = -1
-    whole(table, (id, s) => { const a = tight ? 1 : (Number(id[1]) * 2.4 + s.i * 1.7 + seed); return {x: .5 + .34 * Math.cos(a), y: .5 + .34 * Math.sin(a)} }, s => { if (s.step === 'trial' && table.state.stepNo !== step) { step = table.state.stepNo; tried.push(s.lone); assert.notEqual(s.lone, s.who) } })
+    whole(table, (id, s) => { const a = tight ? 1 : (Number(id[1]) * 2.4 + s.i * 1.7 + seed); return {x: .5 + .34 * Math.cos(a), y: .5 + .34 * Math.sin(a)} }, s => { if (s.step === 'trial' && table.state.stepNo !== step) { step = table.state.stepNo; tried.push(s.dock); assert.ok(!s.dock.includes(s.who)) } })
     assert.equal(tried.length, cards)
-    const count = NAMES.slice(0, n).map((_, i) => tried.filter(id => id === 'p' + i).length)
-    assert.ok(Math.max(...count) <= (n === 3 ? 3 : 2), `${n} players, trials each: ${count}`)
-    if (n <= 4) assert.ok(Math.min(...count) >= 1, `${n} players, trials each: ${count}`)
+    const count = NAMES.slice(0, n).map((_, i) => tried.filter(ids => ids.includes('p' + i)).length)
+    if (tight) continue
+    assert.ok(Math.max(...count) <= 3, `${n} players, trials each: ${count}`)
+    if (n === 3) assert.ok(Math.min(...count) >= 1, `${n} players, trials each: ${count}`)
   }
 })
 
@@ -111,7 +130,9 @@ test('pin: the phone reads out the sentence a pin makes, and only on that phone'
     const table = sit(4, {passing}), who = table.state.s.who, other = ['p0', 'p1', 'p2', 'p3'].find(id => id !== who)
     const own = table.phone(who, 0).controls[0].says, guess = table.phone(other, 0).controls[0].says
     assert.equal(own.name, 'You')
-    assert.equal(own.mid, 'fall in the bog')
+    assert.equal(own.mid, 'fall in the bog. Nobody scores there')
+    assert.equal(own.idle, 'A corner means both signs.')
+    assert.match(guess.mid, /The bog scores nothing$/)
     assert.equal(guess.name, NAMES[who[1]])
     assert.equal(guess.n, table.state.s.card.n)
     const rest = () => JSON.stringify(['p0', 'p1', 'p2', 'p3'].filter(id => id !== other).map(id => table.phone(id, 0))), before = text(table.tv().body), was = rest()
@@ -129,11 +150,11 @@ function toTrial(n = 4, opts) {
   for (const id of table.waiting(0)) pin(table, id, ...(pins[id] ?? AT.ne))
   while (table.state.s.step !== 'trial') table.skip(0)
   assert.equal(table.state.s.i, 0, 'on the very first card')
-  assert.equal(table.state.s.lone, n === 3 ? 'p2' : 'p3')
+  assert.equal(table.state.s.dock.join(), n === 3 ? 'p2' : 'p3')
   return table
 }
 const vote = (table, id, value) => table.act(id, {name: 'verdict', value}, 0)
-const plead = table => table.act(table.state.s.lone, {name: 'done', value: true}, 0)
+const plead = table => { for (const id of table.waiting(0)) table.act(id, {name: 'done', value: true}, 0) }
 test('pin: nobody votes until the case is made', () => {
   const table = toTrial()
   assert.deepEqual(table.waiting(0), ['p3'])
@@ -163,11 +184,16 @@ test('pin: with three, the person it was about is the judge', () => {
     assert.match(JSON.stringify(table.phone('p1', 0)), /Then Ana decides/)
     plead(table)
     assert.deepEqual(table.waiting(0), ['p0'])
+    const was = {p2: 0, ...table.state.s.points}
+    table.state.s.points = {...was}
     vote(table, 'p1', 'banish')
     vote(table, 'p0', value)
     assert.equal(table.state.s.step, 'verdict')
     assert.equal(table.state.s.mercy, value === 'forgive')
     assert.match(text(table.tv().body), /Ana has spoken/)
+    // The judge has nothing to gain by it.
+    assert.deepEqual(table.state.s.points, was)
+    assert.equal(table.state.s.weeds.length, value === 'forgive' ? 0 : 1)
   }
 })
 test('pin: a tie goes the way of the person it was about', () => {
@@ -201,6 +227,32 @@ test('pin: with one phone, one person counts the hands', () => {
   assert.deepEqual(table.waiting(0), ['p0'])
 })
 
+test('pin: the same pin is one trial, and both speak before anybody votes', () => {
+  const table = sit(4)
+  table.state.s.who = table.state.s.rounds[0].who = 'p0'
+  for (const id of table.waiting(0)) pin(table, id, ...({p0: AT.ne, p1: AT.ne}[id] ?? AT.sw))
+  while (table.state.s.step !== 'trial') table.skip(0)
+  const names = s => s.replace('Jo and Grandad', 'Grandad and Jo')
+  assert.deepEqual(table.waiting(0).sort(), ['p2', 'p3'])
+  assert.match(names(text(table.tv().body)), /Explain, .*Grandad and.*Jo/s)
+  assert.match(table.phone('p2', 0).say, /you both/)
+  table.act('p2', {name: 'done', value: true}, 0)
+  assert.equal(table.state.s.step, 'trial')
+  assert.match(table.phone('p2', 0).hint, /Now Grandad/)
+  table.act('p3', {name: 'quiet', value: true}, 0)
+  assert.deepEqual(table.waiting(0).sort(), ['p0', 'p1'])
+  assert.match(names(table.phone('p0', 0).say), /^Grandad and Jo say you /)
+  vote(table, 'p0', 'forgive'); vote(table, 'p1', 'forgive')
+  assert.deepEqual(table.state.s.points, {p0: 200, p1: 200, p2: 50, p3: 50})
+})
+test('pin: the TV says who was let off', () => {
+  const table = sit(4)
+  Object.assign(table.state.s, {who: 'p0', last: ['p3'], tried: ['p3']})
+  for (const id of table.waiting(0)) pin(table, id, ...{p0: AT.ne, p1: AT.ne, p2: AT.n, p3: AT.sw}[id])
+  while (table.state.s.step !== 'truth') table.skip(0)
+  assert.match(text(table.tv().body), /Grandad was worse, but .*Jo/s)
+})
+
 test('pin: nobody reads about themselves in the third person', () => {
   const table = toTrial(), to = id => JSON.stringify(table.phone(id, 0))
   assert.ok(!to('p3').includes('Grandad'))
@@ -216,7 +268,7 @@ test('pin: nobody reads about themselves in the third person', () => {
     ['slide under the table', 'cry', 'lie on the floor', 'push it home', 'guess', 'deny everything', 'have karaoke', 'finish', 'teach it', 'go first', 'apologise', 'fly', 'pose', 'miss'])
 })
 
-test('pin: at the end the best excuse gets everybody home', () => {
+test('pin: at the end every trial is up for best excuse', () => {
   const table = sit(4)
   while (table.state.s.step !== 'excuse') {
     const s = table.state.s
@@ -225,16 +277,19 @@ test('pin: at the end the best excuse gets everybody home', () => {
     else if (s.step === 'vote') for (const id of table.waiting(0)) vote(table, id, 'banish')
     else table.skip(0)
   }
-  const s = table.state.s, ids = s.quotes.map(q => q.id), pick = (id, value) => table.act(id, {name: 'best', value}, 0)
-  assert.equal(new Set(ids).size, ids.length, 'one each')
-  for (const q of s.quotes) assert.ok(text(table.tv().body).includes(NAMES[q.id[1]]))
-  assert.throws(() => pick(ids[0], ids[0]), Nope)
-  assert.throws(() => pick(ids[0], 'nobody'), Nope)
+  const s = table.state.s, trials = s.trials, pick = (id, value) => table.act(id, {name: 'best', value}, 0), everyone = ['p0', 'p1', 'p2', 'p3']
+  assert.equal(trials.length, s.rounds.length, 'every trial of the night')
+  const tv = text(table.tv().body)
+  for (const t of trials) assert.ok(tv.includes(t.what.replaceAll("'", '&#39;')) || tv.includes(t.what), t.what)
+  for (const id of everyone) assert.equal(table.phone(id, 0).controls?.[0].options.length ?? 0, trials.filter(t => !t.ids.includes(id)).length)
+  assert.throws(() => pick(trials[0].ids[0], 't0'), Nope)
+  assert.throws(() => pick('p0', 'nobody'), Nope)
   s.points = {}
-  for (const id of ['p0', 'p1', 'p2', 'p3']) pick(id, id === ids[0] ? ids[1] : ids[0])
+  const voters = table.waiting(0), want = {}
+  for (const id of voters) { const i = trials.findIndex(t => !t.ids.includes(id)); for (const x of trials[i].ids) want[x] = (want[x] || 0) + 50; pick(id, 't' + i) }
   assert.equal(table.state.s.step, 'past')
-  assert.deepEqual(table.state.s.points, {[ids[0]]: 150, [ids[1]]: 50})
-  assert.match(text(table.tv().body), new RegExp(`${NAMES[ids[0][1]]} talks us home`))
+  assert.deepEqual(table.state.s.points, want)
+  assert.match(text(table.tv().body), /The monster believes/)
   table.skip(0)
   assert.equal(table.state.phase, 'over')
 })
@@ -319,4 +374,18 @@ test('pin: the cards', () => {
   for (const c of roles) assert.match(c.what, /\{x\}/)
   for (const c of endings) assert.doesNotMatch(c.what, /\{x\}/)
   assert.equal(new Set([...roles, ...disasters, ...endings].map(d => d.what)).size, disasters.length + roles.length + endings.length)
+})
+
+test('pin: lines are not heard again until all of them have been', () => {
+  assert.ok(openers.length >= 12 && leads.length >= 6)
+  for (const l of [...leads, ...spares]) assert.match(l, /\{x\}/)
+  for (const l of [...openers, ...leads, ...spares]) assert.doesNotMatch(l, /!|\u2014/)
+  const table = sit(3), heard = []
+  for (let game = 0; game < 2; game++) {
+    let step = -1
+    whole(table, id => ({x: .8, y: .2 + Number(id[1]) / 5}), s => { if (s.step === 'trial' && step !== s.i) { step = s.i; heard.push(s.words.opener) } })
+    table.start('pin', 0); table.skip(0)
+  }
+  assert.equal(heard.length, 12)
+  assert.equal(new Set(heard).size, 12)
 })

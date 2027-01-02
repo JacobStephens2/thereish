@@ -120,7 +120,8 @@ const KINDS = {
   // Drag a pin on a square with a word on each side. Sends {x, y} from 0 to 1,
   // x growing east and y growing south. With `says` ({name, n, s, e, w, mid,
   // bog}) the signs it stands by light up, and a line under the map reads out
-  // the sentence they make; within `bog` of the middle it reads `mid`.
+  // the sentence they make; within `bog` of the middle it reads `mid`, and
+  // `idle` before there is a pin.
   pad(box, c, send, draft) {
     const w = c.words
     box.innerHTML = text(html`<div class="pad" tabindex="0" role="application" aria-label="Map. Drag the pin, or use the arrow keys."><b class="n">${w.n}</b><b class="s">${w.s}</b><b class="w">${w.w}</b><b class="e">${w.e}</b><i class="pin" style="--c:${c.color || '#ff5a4e'}"><em>${c.label || ''}</em></i></div>${c.says ? html`<p class="saying" aria-live="polite"></p>` : ''}<button type="button" class="go">${c.button || 'Drop the pin'}</button>`)
@@ -131,7 +132,7 @@ const KINDS = {
       if (!c.says) return
       const by = at ? Math.hypot(at.x - .5, at.y - .5) < c.says.bog ? [] : lean(at.x - .5, at.y - .5) : null
       for (const k of ['n', 's', 'e', 'w']) pad.querySelector('.' + k).classList.toggle('lit', !!by?.includes(k))
-      const line = by ? `${c.says.name} ${by.map(k => c.says[k]).join(' and ') || c.says.mid}.` : `${c.says.name}…`, out = box.querySelector('.saying')
+      const line = by ? `${c.says.name} ${by.map(k => c.says[k]).join(' and ') || c.says.mid}.` : c.says.idle || `${c.says.name}…`, out = box.querySelector('.saying')
       if (out.textContent !== line) out.textContent = line
     }
     const move = e => { const r = pad.getBoundingClientRect(); at = {x: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))}; paint() }
