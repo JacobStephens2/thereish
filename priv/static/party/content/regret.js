@@ -353,6 +353,12 @@ const roomAskings = {
     ['What would NAME shout on finding a spider?', 'Get a glass'],
     ['NAME is driving, and is stuck behind a tractor. What does NAME shout?', 'Any day now'],
     ['What would NAME shout to get everybody’s attention?', 'There is cake'],
+    ['NAME has found a mouse. What does NAME shout?', 'It looked at me'],
+    ['What would NAME shout at a football match?', 'Mind your knees'],
+    ['NAME is first to the top of a mountain. What does NAME shout?', 'Is there a café?'],
+    ['What would NAME shout at the sea?', 'Keep it down'],
+    ['NAME has lost the car in a car park. What does NAME shout?', 'It was blue'],
+    ['The alarm clock goes off. What does NAME shout?', 'Five more minutes'],
   ]),
   note: questions([
     ['What would NAME write in a birthday card, in a hurry?', 'Happy birthday. Sorry about the vase'],
@@ -367,6 +373,11 @@ const roomAskings = {
     ['What would NAME write in the visitors’ book of a bad hotel?', 'Very nice towels'],
     ['Write a one-line review of NAME as a house guest.', 'Quiet, but the milk went'],
     ['What would the sign on NAME’s bedroom door say?', 'Not before ten'],
+    ['What would NAME write on a leaving card for the boss?', 'Best of luck to the next lot'],
+    ['What does a message from NAME usually look like?', 'ok. ok. sorry, ok'],
+    ['What would NAME write to the council?', 'The swings are too small'],
+    ['What is the first thing in NAME’s diary for tomorrow?', 'Nothing before eleven'],
+    ['What would NAME write in wet cement?', 'Sorry about this'],
   ]),
   rule: questions([
     ['What does NAME tell everybody to do, all the time?', 'Put a coat on'],
@@ -381,6 +392,10 @@ const roomAskings = {
     ['How do you calm NAME down? Give the instruction.', 'Put the kettle on'],
     ['What is the rule in NAME’s car?', 'No singing before nine'],
     ['How do you wake NAME safely? Give the instruction.', 'Stand back and use a broom'],
+    ['NAME is running a school. What is the first rule?', 'No running, unless there is cake'],
+    ['What would NAME tell you to do with your life?', 'Get a proper coat'],
+    ['You are about to cook for NAME. What is the one rule?', 'Nothing green'],
+    ['What must nobody touch in the home of NAME?', 'Leave the remote where it is'],
   ]),
   noise: questions([
     ['NAME is carrying something heavy. Spell the noise.', 'Hnnngh'],
@@ -391,6 +406,12 @@ const roomAskings = {
     ['What noise does NAME make getting into cold water? Spell it.', 'hoo hoo hoo'],
     ['What noise does NAME make at a good pudding? Spell it.', 'Mmmmmf'],
     ['NAME treads on something sharp. Spell the noise.', 'Yow yow yow'],
+    ['What noise does NAME make on seeing a puppy? Spell it.', 'Awwwww'],
+    ['NAME has lost the keys again. Spell the noise.', 'Gnnnnh'],
+    ['What does NAME sound like when singing? Spell it.', 'laa la LAAAH'],
+    ['NAME bites into something far too hot. Spell the noise.', 'hah hah hah'],
+    ['What noise does NAME make on getting out of bed? Spell it.', 'Urrrrgh'],
+    ['Spell the noise NAME would make on a trampoline.', 'wheeeEEEP'],
   ]),
   item: questions([
     ['What is the oddest thing in the home of NAME? Guess.', 'a stuffed badger'],
@@ -405,6 +426,10 @@ const roomAskings = {
     ['What would NAME borrow and never give back?', 'a ladder'],
     ['What would NAME buy at a car boot or yard sale?', 'a lamp shaped like a duck'],
     ['What does NAME lose most often?', 'the other glove'],
+    ['What would NAME steal from a hotel?', 'a very small kettle'],
+    ['What would be in a museum about NAME?', 'a chewed pencil'],
+    ['What would NAME win at a fair?', 'a giant blue bear'],
+    ['What is NAME secretly very fond of?', 'a wooden spoon'],
   ]),
   food: questions([
     ['What would NAME eat every day, if allowed?', 'cheese on toast'],
@@ -416,6 +441,11 @@ const roomAskings = {
     ['What did NAME have for breakfast? Guess.', 'half a banana'],
     ['What does NAME only pretend to like?', 'olives'],
     ['What would NAME order, wherever you went?', 'a cheese omelette'],
+    ['What would NAME serve to a king?', 'fish fingers, cut up small'],
+    ['What food could you use to trap NAME?', 'a warm sausage roll'],
+    ['What did NAME refuse to eat as a child? Guess.', 'boiled cabbage'],
+    ['What would NAME eat off the floor?', 'a fallen chip'],
+    ['What does NAME put in a sandwich?', 'crisps and more crisps'],
   ]),
   many: questions([
     ['What does NAME own too many of, and how many?', 'eleven tote bags'],
@@ -426,6 +456,9 @@ const roomAskings = {
     ['What does NAME have on the bed, and how many? Guess.', 'six pillows'],
     ['What has NAME started and never finished, and how many?', 'three jigsaw puzzles'],
     ['You could swap NAME for something. What, and how many?', 'two goats and a kettle'],
+    ['What would NAME bring to a picnic, and how many?', 'forty napkins'],
+    ['What is hidden in NAME’s home, and how many? Guess.', 'nine bars of chocolate'],
+    ['What could NAME carry in one go, and how many?', 'eleven shopping bags'],
   ]),
   wear: questions([
     ['What will NAME still be wearing in twenty years?', 'those boots'],
@@ -437,6 +470,11 @@ const roomAskings = {
     ['Dress NAME for a fancy dress party.', 'a bin bag and a paper crown'],
     ['What does NAME sleep in? Guess, politely.', 'a T-shirt from a fun run'],
     ['What is the brightest thing in NAME’s wardrobe? Guess.', 'orange trousers'],
+    ['What would NAME wear on the moon?', 'a ski suit and flip-flops'],
+    ['What should NAME never have bought to wear?', 'white leather trousers'],
+    ['What would NAME wear to a first date?', 'a shirt with parrots on it'],
+    ['Put NAME in a uniform. What is it?', 'a lifeguard’s shorts and a top hat'],
+    ['What does NAME wear to take the rubbish out? Guess.', 'a coat over pyjamas'],
   ]),
   topic: questions([
     ['What could NAME talk about for an hour?', 'the best way to the airport'],
@@ -447,6 +485,12 @@ const roomAskings = {
     ['What did NAME last complain about?', 'the parking'],
     ['What does NAME only pretend to understand?', 'cricket'],
     ['What is NAME quietly proud of?', 'a very straight hedge'],
+    ['What would NAME start an argument about?', 'how to make tea'],
+    ['What has nobody ever managed to teach NAME?', 'reversing'],
+    ['What does NAME know far too much about?', 'trains'],
+    ['What would NAME write a whole book about?', 'my enemies, the pigeons'],
+    ['What tiny thing can ruin NAME’s day?', 'a wet sleeve'],
+    ['What does everybody love, except NAME?', 'brunch'],
   ]),
   job: questions([
     ['What job would NAME be worst at?', 'air traffic controller'],
@@ -455,6 +499,10 @@ const roomAskings = {
     ['What job would you trust NAME with for one day only?', 'zoo keeper'],
     ['What job would NAME do just for the uniform?', 'train driver'],
     ['What job does NAME do at home without being paid?', 'spider remover'],
+    ['What job would NAME have in a circus?', 'lion’s hairdresser'],
+    ['What job would NAME have had 500 years ago?', 'turnip inspector'],
+    ['What job would NAME have on a ship?', 'assistant cook'],
+    ['What job does NAME look as if they do?', 'wedding magician'],
   ]),
   doing: questions([
     ['What does NAME do that drives other people mad?', 'leaving cupboard doors open'],
@@ -469,6 +517,10 @@ const roomAskings = {
     ['What does NAME do at a red light? Guess.', 'singing to the radio'],
     ['What does NAME do at a party after midnight?', 'talking to the dog'],
     ['What would NAME do all day, if nobody stopped it?', 'rearranging the furniture'],
+    ['What does NAME do on a long train journey?', 'eating lunch at ten past nine'],
+    ['What does NAME do when the music starts?', 'pointing at the ceiling'],
+    ['What would NAME do for a small amount of money?', 'eating a raw onion'],
+    ['What does NAME do while everybody else is tidying up?', 'looking for a special cloth'],
   ]),
 }
 
@@ -678,8 +730,8 @@ const room = [
     Cold: The star witness was {P}, who pointed across the court at {1}, and said: “{say}”
     One eyebrow: Somebody had paid {P} to say nothing. The bribe: {food}.
     Turn a page: A letter was read out, in the handwriting of {P}. It says: “{note}”
-    Appalled: The leader of the jury was {P}, who came to court dressed as follows: {wear}.
-    Look up: The judge was {P}, who has ordered everybody here to go home and learn one thing: “{rule}”`),
+    Appalled: {P} came to court dressed as follows: {wear}.
+    Look up: The judge gave the last word to {P}, who wants everybody here to go home and learn one thing: “{rule}”`),
   b('bus', 'Travel', 'The lost bus', `
     Grave: A bus that left Haddleford in March has been found in a wood. Everybody in this room is on it. {P} had been driving, and said: “{say}”
     As history: They have made their own laws. {P} painted the first one above the door: “{rule}”
@@ -789,7 +841,7 @@ const local = [
     With respect: {P} will lead the army. Under “experience”, the form says: “{job}”.
     Swallow hard: At the banquet, {P} lifted a silver lid, to reveal this: {food}.
     Grave: {P} has been sent to the tower. The crime was “{doing}”.
-    Cup your ear: {P} went to the tower too, and can be heard at the window, shouting: “{shout}”
+    Cup your ear: At midnight, {P} was heard on the palace roof, shouting: “{shout}”
     One eyebrow: {P} is next in line to the throne, and has sent a card to {1}. It says: “{note}”`),
   b('ship', 'Final Edition', 'Shipwrecked', `
     Urgent: Everybody in this room has been shipwrecked on a small island. {P} took charge at once, and said: “{say}”
@@ -826,15 +878,15 @@ const local = [
     Lower the voice: To catch {P}, they have left something on the lawn: {food}.
     Struggling to believe it: They think that {P} is the leader of the earth, because of the clothes: {wear}.
     Cup your ear: {P} is the only one of you who speaks their language. It goes “{noise}”.
-    Down the lens: At the door of the ship, {P} turned round, and gave us one last piece of advice: “{rule}”`),
+    Down the lens: At the door of the ship, they turned round, and gave us some advice. They had learned it from {P}: “{rule}”`),
   b('briefcase', 'Final Edition', 'The secret billionaire', `
     Grave: Somebody in this room is secretly a billionaire. It is {P}, who made it all from one simple idea: “{doing}”.
     Lower the voice: {P} keeps just one thing in the family safe: {item}.
     One eyebrow: {P} found out years ago, and has been paid to keep quiet, in this: {food}.
-    Warmly: The whole fortune will one day go to {P}, who heard the news tonight, and said: “{say}”
+    Warmly: The whole fortune will one day go to {P}, who was told so tonight, and said: “{say}”
     Cold: {P} will get nothing. The will gives the reason: “{topic}”.
     Appalled: {P} has already borrowed a million, and spent it on this: {wear}.
-    Turn a page: {P} has written to ask for a small loan. The letter says: “{note}”
+    Turn a page: {P} has sent a card to the tax office. It says: “{note}”
     Fighting tears: There is one condition. To see a penny, all of you must live by the words of {P}: “{rule}”`),
   b('goose', 'Final Edition', 'The goose has a list', `
     Grave: A goose has taken Haddleford town hall, and has made a list of everybody in this room. At the top is {P}. The crime: “{doing}”.
@@ -843,7 +895,7 @@ const local = [
     Struggling to believe it: The goose seems to like {P}. Through the door, we heard “{noise}”.
     Cold: {P} has tried to buy it off, with this: {food}.
     Appalled: It followed {P} all the way home. Neighbours heard shouts of: “{shout}”
-    One eyebrow: It has made {P} its deputy, and picked out a uniform: {wear}.
+    One eyebrow: To make peace, it wants to see {P} dressed as follows: {wear}.
     Down the lens: If it comes in while you are watching this, do as {P} says: “{rule}”`),
   b('clock', 'Final Edition', 'How they remember us', `
     As history: A school book has come back to us from the year 2350. It calls {P} the greatest mind of our age, because of these words: “{say}”
@@ -870,7 +922,7 @@ const local = [
     Cold: There is a switch on the back of {P}. If anybody presses it, you will hear “{noise}”.
     Steady: Robots can run on only one fuel. {P} has just had some: {food}.
     Turn a page: {P} drew the plans, on the back of an envelope. They say: “{note}”
-    Appalled: There may be two of them. {P} has gone very quiet, except to say: “{say}”
+    Appalled: There may be more of them. Everybody was asked one simple question, and {P} said: “{say}”
     Down the lens: If you are worried about {P}, ask for a favourite subject. A human being would not say “{topic}”.`),
 ]
 

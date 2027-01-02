@@ -69,7 +69,7 @@
 .g-regret .rg-jaw{animation:rg-jaw .3s var(--n) ease-in-out}@keyframes rg-jaw{45%{transform:translateY(9px)}}
 .g-regret .rg-nod{animation:rg-nod .5s ease-out;transform-origin:50% 100%}.g-regret .rg-nod .rg-brow{animation:rg-brow .9s}@keyframes rg-nod{30%{transform:rotate(-5deg) translateY(-3px)}60%{transform:rotate(2deg)}}@keyframes rg-brow{20%,80%{transform:translateY(-8px)}}
 .g-regret .rg-person.roy{animation:none}.g-regret .rg-plate{position:absolute;z-index:2;left:50%;bottom:calc(-1*var(--u));translate:-50%;background:#fbeed2;color:#2c150b;font:400 calc(4.4*var(--u))/1 var(--display);padding:calc(.8*var(--u)) calc(2.6*var(--u)) calc(1*var(--u))}
-.g-regret .rg-person:not(.roy) .rg-plate{bottom:calc(2.6*var(--u))}
+.g-regret .rg-person:not(.roy) .rg-plate{bottom:calc(2.6*var(--u))}.g-regret .offer .roy .rg-plate{bottom:calc(4.5*var(--u))}
 .g-regret .offer .rg-set{justify-content:center;gap:0}.g-regret .offer .rg-person{animation:rg-seat .6s both cubic-bezier(.3,1.5,.5,1)}
 @keyframes rg-seat{from{translate:0 60%}}
 

@@ -7,12 +7,12 @@ import {face} from '../faces.js'
 import {decks, PICS} from '../content/regret.js'
 
 const DECKS = ['opening', 'room', 'local'], BULLETINS = DECKS.length
-// A vote and a right guess are worth the same, so there is one number to know.
-// Votes pay double in the last bulletin, which lets somebody far behind still
-// win; the line of the night is paid too, so its writer never comes last.
-const POINTS = {vote: 100, spotted: 100, reader: 50, night: 200}
+// Votes pay half as much again in the last bulletin, and the line of the night
+// is paid too: enough to turn a game, and not enough to wipe one out. With three
+// at the table a guess is the toss of a coin, and a right one pays less. With
+// five or more there are many to fool, and each pays less.
+const POINTS = {vote: 100, spotted: 100, fooled: 50, reader: 50, night: 100}
 const CHOICES = 6
-const CLOSING = [x => `Roy’s fee for tonight: ${x}.`, x => `Still waiting at the lost property office: ${x}.`, x => `To be sent to everybody affected by tonight’s programme: ${x}.`]
 
 // ---- Making an answer fit the sentence it lands in ----
 
@@ -28,14 +28,14 @@ const HINT = {
   note: 'Word for word.',
 }
 const ABOUT = {...HINT, food: 'Just name the food.', say: 'The exact words.', shout: 'The exact words.'}
-const hint = x => (x.about ? ABOUT : HINT)[x.shape] || `Like: ${x.eg}`
+const hint = x => (x.about && x.about !== x.to ? ABOUT : HINT)[x.shape] || `Like: ${x.eg}`
 
 // People leave the question mark off, and "NOW WHAT WAS I DOING." is flat.
 const ASKS = /^(?:(?:now|so|and|but|oh|ok|well|sorry)[, ]+)*(?:(?:who|what|where|when|why|how|which)(?:['’](?:s|re|d)|(?: (?!i |you |we |he |she |it |they )[\w’']+)? (?:is|are|am|was|were|do|does|did|can|could|will|would|have|has|should))|(?:is|are|am|was|were|do|does|did|can|could|will|would|shall|should|has|have|had) (?:i|you|we|he|she|it|they|that|this|there|any\w+|some\w+)|(?:is|are|was|were|does) (?:an?|the|my|your)) .*$/i
 
 // Capitals everywhere, as on a real teleprompter: it marks the answer, and no
 // capital letter can then be in the wrong place.
-export function fit(shape, answer) {
+export function fit(shape, answer, names = []) {
   const bare = v => v.replace(/^'(.*)'([.!?]?)$/, '$1$2').trim()
   let v = bare(line(answer, MAX[shape] || 60).replace(/[“”"]/g, "'"))
   if (shape === 'say') v = bare(v.replace(/^i(?:'d|’d| would)?(?: just| usually| always)? say[:,]? +(?=\S)/i, ''))
@@ -51,8 +51,22 @@ export function fit(shape, answer) {
   if (shape === 'wear') drop(/^wearing +/i)
   if (shape === 'topic') drop(/^(?:about|over) +/i)
   if (shape === 'doing') drop(/^(?:by|i was|i am|i'm|i’m|just) +/i)
+  if (shape === 'item' && single(v) && !names.some(n => n.toLowerCase() === v.toLowerCase()) || shape === 'food' && DISH.test(v)) v = 'a ' + v
   v = v.replace(/^a (?=[ai]|e(?!u|w)|o(?!ne|nce)|u(?=mb|gl|p|n[^ai]))/i, 'an ')
   return caps(v)
+}
+
+// "It wants only one thing: PHONE." A plain single thing is given its A. When in
+// doubt it is left alone: BUTTER is better than A BUTTER.
+const OPENS = /^(?:an?|the|my|our|your|his|her|their|its|some|any|no|not|this|that|these|those|half|both|all|several|many|lots|loads|too|more|most|another|every|each|what\w*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|me|you|him|it|us|them|i|\w+self|(?:any|some|every|no)(?:thing|body|one|where)|dunno|idk|none|never|\S+['’]s?|\d.*)$/i
+const LOOSE = /^(?:people|children|men|women|feet|teeth|mice|sheep|scissors|money|cash|change|water|milk|bread|toast|cheese|butter|paper|cardboard|plastic|metal|wood|string|tape|sellotape|glue|soap|shampoo|toothpaste|deodorant|perfume|aftershave|make-?up|lipstick|clothing|underwear|knitwear|furniture|jewell?e?ry|luggage|rubbish|trash|garbage|junk|stuff|dust|fluff|lint|hair|dirt|mud|sand|sugar|salt|flour|tea|coffee|wine|beer|gin|whisky|vodka|chocolate|food|gum|foil|wrap|paint|wool|rice|pasta|fur|equipment|cutlery|crockery|china|medicine|cream|sunscreen|lotion|polish|bleach|ink|chalk|lego|homework|post|mail|music|love|hope|time|patience|pride|air|fire|ice|snow|art|cheddar|garlic|paracetamol|floss|slime|cologne|petrol|oil|vinegar|ketchup|mustard|jam|honey)$/i
+const DISH = /^(?!(?:an?|the|my|some|half|one|two|\d\S*) )(?:[\w-]+ ){0,2}(?:sandwich|pie|omelette|banana|apple|orange|pear|peach|burger|egg|biscuit|cookie|pancake|bagel|muffin|sausage|sausage roll|baguette|croissant|doughnut|donut|crumpet|scone|potato|tomato|carrot|pickle|onion|chip|pasty)$/i
+function single(v) {
+  if (/[,;:.!?&/]| (?:and|or|then) /i.test(v)) return false
+  const head = v.split(/ (?=(?:with|without|for|from|of|in|on|that|which|who|i|to|by|under|at|like|shaped|about|my|the|a|an) )/i)[0].split(' '), last = head.at(-1)
+  if (head.length > 3 || OPENS.test(head[0]) || LOOSE.test(last)) return false
+  if (/ \p{Lu}/u.test(v) && v !== v.toUpperCase()) return false
+  return !/(?:[^su]s|ness|ity)$/i.test(last) && !(/ing$/i.test(last) && !/^(?:\w*ring|swing|wing|painting|drawing|pudding)$/i.test(last))
 }
 const caps = v => v.replace(/'/g, '’').toLocaleUpperCase('en')
 
@@ -64,11 +78,13 @@ export function cut(lines) {
   return lines.map(({how, text, about}) => ({how, bits: text.replace(/'/g, '’').split(SLOT).map((t, i) => i % 2 === 0 ? t : {at: n++, shape: t, ...(about ? {about} : {})}).filter(b => b !== '')}))
 }
 // Shares the lines that are about somebody among the people at the table: one
-// each while there are enough people, and otherwise two or three running, which
-// makes a little story of it. Nobody is ever left out of a full one.
+// each while there are enough people, and otherwise two running, which makes a
+// little story of it. With three, the first two come round again at the end, so
+// the last two lines must suit whoever lines one to four were about.
 export function seats(k, n) {
   return Array.from({length: k}, (_, i) => {
     if (k <= n) return i
+    if (k > 2 * n) return i < 2 * n ? Math.floor(i / 2) : (i - 2 * n) % n
     const big = k % n, size = Math.floor(k / n), edge = big * (size + 1)
     return i < edge ? Math.floor(i / (size + 1)) : big + Math.floor((i - edge) / size)
   })
@@ -114,7 +130,7 @@ function commission(s, g) {
   const card = g.deal(DECKS[s.round])[0]
   const people = g.shuffle(g.players).sort((a, b) => s.starred[a.id] - s.starred[b.id])
   const lines = cut(starring(card.lines, people.map(({id, name}) => ({id, name}))))
-  const slots = lines.flatMap(l => l.bits).filter(b => b.shape).map(({shape, about = null}) => ({shape, about, ...ask(shape, g, about), who: null, raw: '', shown: '', funny: 0}))
+  const slots = lines.flatMap(l => l.bits).filter(b => b.shape).map(({shape, about = null}) => ({shape, about, who: null, raw: '', shown: '', funny: 0}))
   for (const x of slots) if (x.about) s.starred[x.about]++
   const even = g.shuffle(g.ids).sort((a, b) => s.asked[a] - s.asked[b])
   const behind = g.shuffle(g.ids).sort((a, b) => s.points[a] - s.points[b])
@@ -123,14 +139,17 @@ function commission(s, g) {
   for (let k = 0; queue.length < slots.length; k++) queue.push(...behind.filter(id => share[id] > k))
   const order = g.shuffle(slots.map((_, i) => i)).sort((a, b) => EASY[slots[a].shape] - EASY[slots[b].shape])
   for (const [k, i] of order.entries()) { slots[i].to = queue[k]; s.asked[queue[k]]++ }
-  // Nobody is asked about themselves, except at a table of three, where it would
-  // leave only one person who could have written the line.
-  if (g.ids.length > 3) for (const x of slots) if (x.about === x.to) {
+  // Nobody is asked about themselves, except once or twice at a table of three,
+  // where the third could otherwise always tell who wrote a line.
+  const own = []
+  for (const x of g.shuffle(slots)) if (x.about === x.to) {
+    if (g.ids.length === 3 && own.length < Math.floor(slots.filter(y => y.about).length / 4) && x.shape !== 'job' && !own.includes(x.to)) { own.push(x.to); continue }
     const far = y => Math.abs(EASY[y.shape] - EASY[x.shape])
     const y = order.map(i => slots[i]).filter(y => y.to !== x.to && y.about !== x.to).sort((a, b) => far(a) - far(b))[0]
     if (y) [x.to, y.to] = [y.to, x.to]
   }
-  Object.assign(s, {card: {pic: card.pic, head: card.head, title: card.title}, lines, slots, at: 0, part: 0, invited: [], yes: [], no: [], cast: [], shared: false, passed: false, laughs: lines.map(() => []), ballots: {}, votes: {}, guesses: {}, picks: [], pick: null, turned: false, gains: Object.fromEntries(g.ids.map(id => [id, {}]))})
+  for (const x of slots) Object.assign(x, ask(x.shape, g, x.about === x.to ? null : x.about))
+  Object.assign(s, {card: {pic: card.pic, head: card.head, title: card.title}, lines, slots, at: 0, part: 0, invited: [], yes: [], no: [], cast: [], shared: false, laughs: lines.map(() => []), ballots: {}, votes: {}, guesses: {}, picks: [], pick: null, turned: false, gains: Object.fromEntries(g.ids.map(id => [id, {}]))})
 }
 
 // An example must never be somebody in the room: it would look like an answer,
@@ -147,7 +166,8 @@ const mine = (s, pid) => s.slots.map((x, i) => ({...x, i})).filter(x => x.to ===
 const words = s => spoken(s.lines[s.at].bits, s.slots).split(/\s+/).length
 const isLast = s => s.at === s.lines.length - 1
 const late = s => s.round === BULLETINS - 1
-const worth = (s, what) => POINTS[what] * (late(s) && what === 'vote' ? 2 : 1)
+const seated = s => Object.keys(s.points).length, three = s => seated(s) === 3
+const worth = (s, what) => POINTS[what] * (what === 'vote' && late(s) ? 1.5 : what === 'spotted' && three(s) || what === 'fooled' && seated(s) > 4 ? .5 : 1)
 function pay(s, id, what, n = 1) {
   if (!n) return
   s.points[id] += n * worth(s, what)
@@ -165,19 +185,12 @@ function invite(s, g) {
 const reader = s => s.cast[s.at] ?? null
 
 // Whoever turns the page, or fails to. A reader who has gone quiet, or gone
-// home, is relieved by the others, and if there are none, by Roy.
+// home, is relieved by the other reader, and if there is none, by Roy.
 function relieve(s) {
-  const gone = reader(s), rest = [...new Set([...s.cast.slice(s.at), ...s.cast])].filter(id => id && id !== gone)
-  s.cast = s.cast.map((id, i) => i < s.at ? id : s.shared ? rest[Math.max(0, i - s.at - 1) % rest.length] ?? null : id === gone ? rest[0] ?? null : id)
+  const gone = reader(s), other = s.shared ? null : [...s.cast.slice(s.at), ...s.cast].find(id => id && id !== gone) ?? null
+  s.cast = s.cast.map((id, i) => i >= s.at && id === gone ? other : id)
 }
 function turnPage(s, g) {
-  if (s.passed) {
-    relieve(s)
-    s.cast[s.at] = null
-    s.passed = false
-    s.part = 0
-    return 'roll'
-  }
   if (s.step === 'read' && !s.turned) relieve(s)
   s.turned = false
   if (isLast(s)) { s.ballots = ballots(s, g); return 'vote' }
@@ -210,15 +223,23 @@ function afterVote(s, g) {
   if (!real.length) return 'sorry'
   for (const i of real) s.slots[i].funny = Object.values(s.votes).filter(v => v === i).length
   const most = Math.max(...real.map(i => s.slots[i].funny))
-  s.picks = most ? real.filter(i => s.slots[i].funny === most) : []
+  const level = n => real.filter(i => s.slots[i].funny === n)
+  s.picks = most ? loudest(s, level(most)) : []
+  s.split = s.picks.length === 1 && level(most).length > 1
   for (const i of real) pay(s, s.slots[i].who, 'vote', s.slots[i].funny)
   for (const i of s.picks) { const {shown, raw, who} = s.slots[i]; s.best.push({shown, raw, who, votes: most}) }
   const secret = real.filter(i => !signed(s.slots[i], g)), open = secret.length ? secret : real
   const next = Math.max(...open.map(i => s.slots[i].funny))
-  s.pick = hardest(s, g, open.filter(i => s.slots[i].funny === next))
+  s.pick = hardest(s, g, loudest(s, open.filter(i => s.slots[i].funny === next)))
   s.sources.push(s.slots[s.pick].who)
   // With one writer in the whole bulletin there is nothing to guess.
   return new Set(real.map(i => s.slots[i].who)).size > 1 ? 'source' : 'lights'
+}
+// Three votes often go three ways. Then the laughs on the TV settle it.
+const roar = (s, i) => s.laughs[s.lines.indexOf(lineOf(s, i))].length
+function loudest(s, tied) {
+  const top = Math.max(...tied.map(i => roar(s, i)))
+  return three(s) ? tied.filter(i => roar(s, i) === top) : tied
 }
 const signed = (x, g) => ` ${x.raw.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `.includes(` ${g.name(x.who).toLowerCase()} `)
 
@@ -272,7 +293,7 @@ function caption(s, g) {
   let t = .5
   const {bits, how} = s.lines[s.at], long = spoken(bits, s.slots).length, roying = !reader(s)
   const ha = html`<div class="rg-ha">${s.laughs[s.at].slice(0, 24).map((id, i) => html`<b data-key="ha${s.at}-${i}" style="--c:${g.color(id)}">Ha</b>`)}</div>`
-  return html`<div class="rg-lower ${long > 165 ? 'long' : long < 88 ? 'short' : ''}" data-key="line${s.at}${roying ? 'r' : ''}"><b class="rg-tab">${s.card.head}</b>${ha}<p>${phrases(bits, s.slots).map((p, i) => {
+  return html`<div class="rg-lower ${long > 165 ? 'long' : long < 88 ? 'short' : ''}" data-key="line${s.at}"><b class="rg-tab">${s.card.head}</b>${ha}<p>${phrases(bits, s.slots).map((p, i) => {
     if (roying) t = 0
     const from = t
     t += p.n * PACE
@@ -288,7 +309,7 @@ function script(s) {
   const long = s.lines.map(l => spoken(l.bits, s.slots).length)
   const tall = f => 11 + long.reduce((n, c) => n + Math.ceil((c + 5) * f * .56 / 132) * f * 1.3 + f * .42, 0)
   const size = [3.9, 3.6, 3.3, 3, 2.8].find(f => tall(f) < 68) || 2.6
-  return html`<section class="rg-script" style="--f:${size}"><h2>${s.card.title}</h2>${s.lines.map((l, n) => html`<p>${l.bits.map(b => typeof b === 'string' ? b : html`<em>${s.slots[b.at].shown}</em>${s.slots[b.at].who ? '' : FILED}`)}${s.laughs[n].length ? html` <i class="rg-hn">ha × ${s.laughs[n].length}</i>` : ''}</p>`)}<footer>Vote on your phone for the funniest. Each vote is worth ${worth(s, 'vote')} to whoever wrote the line.</footer></section>`
+  return html`<section class="rg-script" style="--f:${size}"><h2>${s.card.title}</h2>${s.lines.map((l, n) => html`<p>${l.bits.map(b => typeof b === 'string' ? b : html`<em>${s.slots[b.at].shown}</em>${s.slots[b.at].who ? '' : FILED}`)}${s.laughs[n].length ? html` <i class="rg-hn">ha × ${s.laughs[n].length}</i>` : ''}</p>`)}<footer>Vote on your phone for the funniest. Each vote is worth ${worth(s, 'vote')} to whoever wrote the line.${three(s) ? ' Laughs settle a tie.' : ''}</footer></section>`
 }
 
 // The anonymous source: a figure lit from behind, until the lights come up.
@@ -301,7 +322,10 @@ function inContext(s) {
 }
 
 // How the vote went, on the same breath as the next question.
-const verdict = s => !s.picks.includes(s.pick) ? '' : `${s.picks.length > 1 ? 'Joint funniest' : 'Voted funniest'}, ${count(s.slots[s.pick].funny, 'vote')}. `
+const verdict = s => !s.picks.includes(s.pick) ? '' : s.split ? `A tie, settled by ${count(roar(s, s.pick), 'laugh')}. ` : `${s.picks.length > 1 ? 'Joint funniest' : 'Voted funniest'}, ${count(s.slots[s.pick].funny, 'vote')}. `
+
+// With three, the question alone would give its writer away, so it comes later.
+const asked = s => html`<p class="q">We had asked: <q>${s.slots[s.pick].q}</q></p>`
 
 // The answer as its author typed it, with its question: the second laugh.
 const said = x => `“${line(x.raw, 90).replace(/^[“"]|[”".]+$/g, '')}”`
@@ -322,7 +346,7 @@ const laugher = (s, g, pid) => {
 function cue(s, g, pid) {
   const k = s.cast.indexOf(pid, s.step === 'read' ? s.at + 1 : 0)
   if (k < 0) return {}
-  return s.step === 'read' ? {say: 'You are on soon.', hint: `You take over in ${count(k - s.at, 'line')}.`} : {say: k ? 'You are on soon.' : 'You are on first.', hint: s.shared ? 'One line, out loud.' : HIRED[s.round]}
+  return s.step === 'read' ? {say: 'You are on soon.', hint: `You take over in ${count(k - s.at, 'line')}.`} : {say: k ? 'You are on soon.' : 'You are on first.', hint: s.shared ? 'Your lines will come up here.' : HIRED[s.round]}
 }
 
 const HIRED = ['Sit up straight. Do not smile.', 'Clear your throat. Think of something sad.', 'Shuffle some papers. Look worried.']
@@ -363,7 +387,7 @@ export default {
 
   setup(g) {
     const zero = () => Object.fromEntries(g.ids.map(id => [id, 0]))
-    const s = {step: 'intro', round: 0, points: zero(), asked: zero(), starred: zero(), offered: zero(), best: [], night: null, sources: [], closing: g.pick([0, 1, 2]), tail: ''}
+    const s = {step: 'intro', round: 0, points: zero(), asked: zero(), starred: zero(), offered: zero(), best: [], night: null, sources: [], roy: false}
     commission(s, g)
     return s
   },
@@ -389,8 +413,7 @@ export default {
       },
       next(s, g) {
         // A question nobody answered is filled from the station's own files.
-        for (const x of s.slots) { x.raw ||= x.eg; x.shown = fit(x.shape, x.raw) }
-        s.tail = s.slots.find(x => x.shape === 'item' && x.who)?.shown || s.tail
+        for (const x of s.slots) { x.raw ||= x.eg; x.shown = fit(x.shape, x.raw, g.players.map(p => p.name)) }
         invite(s, g)
         return 'offer'
       },
@@ -399,20 +422,19 @@ export default {
         if (!x) return {say: 'Thank you. The newsroom has it.', hint: 'What they do with it is out of your hands.'}
         const head = {id: `w${s.round}-${x.i}`, title: all.length > 1 ? `Question ${all.filter(q => q.who).length + 1} of ${all.length}` : 'One question', say: x.q}
         return {
-          ...head, hint: x.about === pid ? `Yes, you. ${hint(x)}` : hint(x),
+          ...head, hint: hint(x),
           controls: [{kind: 'text', name: 'q' + x.i, placeholder: hint(x).includes(x.eg) ? 'Your answer' : `e.g. ${x.eg}`, label: x.q, max: MAX[x.shape] || 60, button: 'Send it in'}],
         }
       },
       tv(s) {
         const done = s.slots.filter(x => x.who).length
         return {key: 'write' + s.round, look: look(s), sfx: 'teletype', body: html`<section class="rg-standby"><div class="rg-card-test"><i class="rg-bars"></i><div class="rg-ring"><b>Please<br>stand by</b></div><i class="rg-greys">${s.slots.map((x, i) => html`<u class="${i < done ? 'on' : ''}"></u>`)}</i></div>
-          <div class="rg-wire"><h2>${s.round === 0 ? 'The newsroom needs facts' : late(s) ? 'The final edition' : 'More facts are needed'}</h2><p>${late(s) ? html`More about the people in this room.<br><b>Votes count double. The line of the night gets ${POINTS.night} more.</b>` : s.round ? html`This one is about all of you.<br>Tell us the truth about each other.` : html`Answer your phone truthfully.<br>The truth is all we ask. We will not say what for.`}</p><p class="rg-tally">${done === s.slots.length ? 'All facts received.' : `Facts received: ${done} of ${s.slots.length}`}</p></div></section>`}
+          <div class="rg-wire"><h2>${s.round === 0 ? 'The newsroom needs facts' : late(s) ? 'The final edition' : 'More facts are needed'}</h2><p>${late(s) ? html`More about the people in this room.<br><b>Votes now pay ${worth(s, 'vote')}. The line of the night gets ${POINTS.night} more.</b>` : s.round ? html`This one is about all of you.<br>Tell us the truth about each other.` : html`Answer your phone truthfully.<br>The truth is all we ask. We will not say what for.`}</p><p class="rg-tally">${done === s.slots.length ? 'All facts received.' : `Facts received: ${done} of ${s.slots.length}`}</p></div></section>`}
       },
     },
 
     // Each invited reader may say no. If they all do, nobody is left reading in
-    // silence: the lines go round the rest of the room, one each, and anybody may
-    // hand theirs to Roy.
+    // silence: the rest of the room is asked for a line each.
     offer: {
       secs: 15,
       wait: s => s.invited.filter(id => !s.yes.includes(id) && !s.no.includes(id)),
@@ -423,9 +445,8 @@ export default {
       },
       next(s, g) {
         s.shared = !s.yes.length && !g.passing
-        const pool = s.shared ? g.shuffle(g.ids.filter(id => !s.invited.includes(id))) : s.yes
-        s.cast = s.lines.map((_, i) => pool[s.shared ? i % pool.length : Math.floor(i * pool.length / s.lines.length)] ?? null)
-        return 'title'
+        s.cast = s.lines.map((_, i) => s.yes[Math.floor(i * s.yes.length / s.lines.length)] ?? null)
+        return s.shared ? 'share' : 'title'
       },
       phone(s, g, pid) {
         if (s.yes.includes(pid)) return {say: 'You are hired.', hint: HIRED[s.round]}
@@ -433,28 +454,47 @@ export default {
         const partners = s.invited.filter(id => id !== pid).map(g.name)
         return {
           id: `o${s.round}`, say: partners.length ? `Will you read the news with ${list(partners)}?` : ['You have the face for it. Will you read the news?', 'The newsreader has gone home. Will you step in?', 'One last bulletin. Will you read it?'][s.round],
-          hint: `Out loud, and very gravely. Your phone has the words. It pays ${worth(s, 'reader')}.`,
+          hint: `Out loud, and very gravely. Your phone has the words. It pays ${worth(s, 'reader')}.${g.passing ? ' Roy is made of wood.' : ''}`,
           controls: [{kind: 'button', name: 'yes', label: 'I will read it'}, {kind: 'button', name: 'no', label: g.passing ? 'Let Roy do it' : 'Not me', quiet: true}],
         }
       },
       tv: (s, g) => ({key: `offer${s.round}`, look: look(s), music: HUSH, bare: true, sfx: 'pop', body: studio(html`${s.invited.map(id => person(id, g))}`, {cls: 'offer', below: html`<div class="rg-lower"><b class="rg-tab">On in one minute</b><p>${list(s.invited.map(g.name))}, will you read the news?</p></div>`})}),
     },
 
+    // Whoever says no here, or nothing, has their lines read by Roy.
+    share: {
+      secs: 12,
+      wait: (s, g) => g.ids.filter(id => !s.invited.includes(id) && !s.yes.includes(id) && !s.no.includes(id)),
+      act(s, g, pid, {name}) {
+        if (s.yes.includes(pid) || s.no.includes(pid) || s.invited.includes(pid)) return
+        if (name === 'in') s.yes.push(pid)
+        if (name === 'out') s.no.push(pid)
+      },
+      next(s, g) {
+        const pool = g.shuffle(g.ids.filter(id => !s.invited.includes(id)))
+        s.cast = s.lines.map((_, i) => s.yes.includes(pool[i % pool.length]) ? pool[i % pool.length] : null)
+        return 'title'
+      },
+      phone: (s, g, pid) => s.yes.includes(pid) ? {say: 'You are hired.', hint: 'Your lines will come up here.'} : s.no.includes(pid) || s.invited.includes(pid) ? {} : {
+        id: `s${s.round}`, say: 'Will you read a few of the lines?', hint: `Out loud, and very gravely. It pays ${worth(s, 'reader')}.`,
+        controls: [{kind: 'button', name: 'in', label: 'I am in'}, {kind: 'button', name: 'out', label: 'Let Roy read mine', quiet: true}],
+      },
+      tv: (s, g) => ({key: `share${s.round}`, look: look(s), music: HUSH, bare: true, sfx: 'pop', body: studio(roy(s, {n: 0}, 0), {cls: 'offer', below: html`<div class="rg-lower"><b class="rg-tab">On in half a minute</b><p>Then we will share it. Who is in?</p><small>Roy will read the rest. Roy is made of wood.</small></div>`})}),
+    },
+
     title: {
       secs: 5, next(s) { s.at = s.part = 0; return reader(s) ? 'read' : 'roll' },
       phone: cue,
-      tv: s => ({key: 'title' + s.round, look: look(s), music: null, sfx: ['teletype', s.round ? 'bell' : 'urgent', 'boom'], body: html`<section class="rg-headline"><i class="rg-rays"></i><h1>${s.card.head}</h1><p>${s.card.title}</p>${!reader(s) ? html`<small>Read by Roy, who is made of wood</small>` : s.shared ? html`<small>Read by all of you, a line each</small>` : ''}</section>`}),
+      tv: (s, g) => ({key: 'title' + s.round, look: look(s), music: null, sfx: ['teletype', s.round ? 'bell' : 'urgent', 'boom'], body: html`<section class="rg-headline"><i class="rg-rays"></i><h1>${s.card.head}</h1><p>${s.card.title}</p>${!s.cast.some(Boolean) ? html`<small>Read by Roy, who is made of wood</small>` : s.shared ? html`<small>${s.cast.includes(null) ? `Read by ${list([...new Set(s.cast)].filter(Boolean).map(g.name))}, and by Roy, who is made of wood` : `Read by ${list([...new Set(s.cast)].map(g.name))}, in turns`}</small>` : ''}</section>`}),
     },
 
     read: {
       secs: s => (s.shared ? 9 : 16) + words(s),
-      wait: s => reader(s) && !s.turned && !s.passed ? [reader(s)] : [],
+      wait: s => reader(s) && !s.turned ? [reader(s)] : [],
       // Two quick taps must not swallow a line, so a tap says which it turns.
       act(s, g, pid, {name}) {
         if (pid !== reader(s)) return laugh(s, pid, name)
-        if (s.turned || s.passed) return
-        if (name === 'pass' + s.at && s.shared) s.passed = true
-        if (name !== 'line' + s.at) return
+        if (s.turned || name !== 'line' + s.at) return
         s.turned = true
         if (!s.cast.includes(pid, s.at + 1) && !s.gains[pid].reader) pay(s, pid, 'reader')
       },
@@ -464,11 +504,10 @@ export default {
         if (pid !== reader(s)) return laugher(s, g, pid)
         const text = spoken(s.lines[s.at].bits, s.slots), next = s.cast[s.at + 1]
         return {
-          id: `r${s.round}-${s.at}`, title: s.lines[s.at].how,
+          id: `r${s.round}-${s.at}`, title: s.lines[s.at].how, calm: true,
           // The smaller type of a hint, so that a long line and its button fit.
           ...(text.length > 130 ? {hint: text} : {say: text}),
-          controls: [{kind: 'button', name: 'line' + s.at, label: isLast(s) ? 'And good night' : next && next !== pid ? `Over to ${g.name(next)}` : 'Next line'},
-            ...(s.shared ? [{kind: 'button', name: 'pass' + s.at, label: 'Let Roy read it', quiet: true}] : [])],
+          controls: [{kind: 'button', name: 'line' + s.at, label: isLast(s) ? 'And good night' : next === pid ? 'Next line' : `Over to ${next ? g.name(next) : 'Roy'}`}],
         }
       },
       tv: (s, g) => ({key: 'air' + s.round, music: null, bare: true, look: look(s, 'air'), body: studio(person(reader(s), g, s.at % 3 === 2 ? 'sad' : 'calm', g.name(reader(s))), {picture: s.card.pic, below: caption(s, g)})}),
@@ -479,6 +518,7 @@ export default {
         return p.n * PACE + (s.part === all.length - 1 ? 1.5 : all[s.part + 1].at !== undefined ? .5 : breath(p, s.slots))
       },
       next(s, g) {
+        s.roy = true
         if (s.part >= phrases(s.lines[s.at].bits, s.slots).length - 1) return turnPage(s, g)
         s.part++
         return 'roll'
@@ -519,31 +559,31 @@ export default {
       },
       next(s, g) {
         const {who} = s.slots[s.pick]
-        for (const id of g.ids) if (id !== who && s.guesses[id] === who) pay(s, id, 'spotted')
+        for (const id of g.ids) if (id !== who && s.guesses[id]) s.guesses[id] === who ? pay(s, id, 'spotted') : pay(s, who, 'fooled')
         return 'lights'
       },
       phone(s, g, pid) {
         if (s.guesses[pid]) return s.slots[s.pick].who === pid ? {say: `You are blaming ${g.name(s.guesses[pid])}.`, hint: 'Look innocent.'} : {say: 'Noted.', hint: 'Watch their faces.'}
         const x = s.slots[s.pick], controls = [{kind: 'choose', name: 'who', options: others(g, pid)}]
-        return x.who === pid ? {title: x.shown, say: 'You wrote this. Who gets the blame?', hint: 'Frame somebody. The room finds out in a moment.', controls}
+        return x.who === pid ? {title: x.shown, say: 'You wrote this. Who gets the blame?', hint: `You get ${worth(s, 'fooled')} for each person who guesses wrong.`, controls}
           : {title: x.shown, say: 'Who wrote that?', hint: `A right guess pays ${worth(s, 'spotted')}.`, controls}
       },
-      tv: (s, g) => ({key: 'source' + s.round, look: look(s), music: HUSH, sfx: 'boom', body: source(s, g, false, html`<div class="rg-lower"><b class="rg-tab">${verdict(s)}Who wrote it?</b><p class="q">We had asked: <q>${s.slots[s.pick].q}</q></p>${inContext(s)}<small>A right guess pays ${worth(s, 'spotted')}.</small></div>`)}),
+      tv: (s, g) => ({key: 'source' + s.round, look: look(s), music: HUSH, sfx: 'boom', body: source(s, g, false, html`<div class="rg-lower"><b class="rg-tab">${verdict(s)}Who wrote it?</b>${three(s) ? '' : asked(s)}${inContext(s)}<small>A right guess pays ${worth(s, 'spotted')}. A wrong one pays the writer ${worth(s, 'fooled')}.</small></div>`)}),
     },
     lights: {
       secs: 3, next: () => 'unmask', phone: () => ({}),
       tv: (s, g) => ({key: 'lights' + s.round, look: look(s), music: null, sfx: 'drum', body: source(s, g, false, html`<div class="rg-lower"><b class="rg-tab">Our source</b><p>${s.picks.includes(s.pick) ? 'The funniest line of the bulletin was written by' : 'That line was written by'}</p></div>`)}),
     },
     unmask: {
-      secs: 7, phone: () => ({}),
+      secs: 8, phone: () => ({}),
       next(s, g) {
         if (late(s)) { s.night = nightly(s); if (s.night) pay(s, s.night.who, 'night') }
         return 'sorry'
       },
       tv(s, g) {
-        const x = s.slots[s.pick], right = g.ids.filter(id => id !== x.who && s.guesses[id] === x.who)
-        return {key: 'unmask' + s.round, look: look(s), music: null, sfx: 'tada', body: source(s, g, true, html`<div class="rg-lower"><b class="rg-tab">${g.name(x.who)}</b><p class="a"><em>${said(x)}</em></p>
-          ${fee(s, s.pick) ? html`<small>${fee(s, s.pick)}</small>` : ''}<small>${right.length ? `${list(right.map(g.name))} knew: +${worth(s, 'spotted')}${right.length > 1 ? ' each' : ''}` : 'Nobody knew.'}${s.guesses[x.who] ? ` ${g.name(x.who)} tried to blame ${g.name(s.guesses[x.who])}.` : ''}</small></div>`)}
+        const x = s.slots[s.pick], right = g.ids.filter(id => id !== x.who && s.guesses[id] === x.who), wrong = g.ids.filter(id => id !== x.who && s.guesses[id] && s.guesses[id] !== x.who)
+        return {key: 'unmask' + s.round, look: look(s), music: null, sfx: 'tada', body: source(s, g, true, html`<div class="rg-lower"><b class="rg-tab">${g.name(x.who)}</b>${three(s) ? asked(s) : ''}<p class="a"><em>${said(x)}</em></p>
+          ${fee(s, s.pick) ? html`<small>${fee(s, s.pick)}</small>` : ''}<small>${right.length ? `${list(right.map(g.name))} knew: +${worth(s, 'spotted')}${right.length > 1 ? ' each' : ''}.` : wrong.length ? '' : 'Nobody knew.'}${wrong.length ? ` ${g.name(x.who)} fooled ${right.length ? wrong.length > 3 ? count(wrong.length, 'person', 'people') : list(wrong.map(g.name)) : 'everybody'}: +${wrong.length * worth(s, 'fooled')}.` : ''}${s.guesses[x.who] ? ` ${g.name(x.who)} tried to blame ${g.name(s.guesses[x.who])}.` : ''}</small></div>`)}
       },
     },
 
@@ -573,6 +613,8 @@ export default {
   results(s, g) {
     const top = s.night
     const best = top && `Line of the night, from ${g.name(top.who)}: ${/[.!?]$/.test(top.shown) ? `“${top.shown}”` : top.shown}`
-    return {points: s.points, lines: [best, s.tail ? CLOSING[s.closing](s.tail) : 'Roy has been put back in his box.'].filter(Boolean)}
+    // Whoever came last has the last word, if they wrote anything that can be said.
+    const last = [...g.ids].sort((a, b) => s.points[a] - s.points[b])[0], word = s.slots.find(x => x.who === last && QUOTED.has(x.shape) && x.shown !== top?.shown)
+    return {points: s.points, lines: [best, word ? `And the last word goes to ${g.name(last)}: “${word.shown}”` : s.roy ? 'Roy has been put back in his box.' : ''].filter(Boolean)}
   },
 }

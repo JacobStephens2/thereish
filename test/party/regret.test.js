@@ -118,6 +118,20 @@ test('regret: sloppy answers are tidied', () => {
     ['noise', 'oof.', 'OOF'],
     ['wear', 'wearing slippers', 'SLIPPERS'],
     ['topic', 'About the bins', 'THE BINS'],
+    ['item', 'Frying pan', 'A FRYING PAN'],
+    ['item', 'phone', 'A PHONE'],
+    ['item', 'umbrella with a hole in it', 'AN UMBRELLA WITH A HOLE IN IT'],
+    ['item', 'car keys', 'CAR KEYS'],
+    ['item', 'butter', 'BUTTER'],
+    ['item', 'phone and keys', 'PHONE AND KEYS'],
+    ['item', 'mum’s phone', 'MUM’S PHONE'],
+    ['item', 'one sock', 'ONE SOCK'],
+    ['item', 'nothing', 'NOTHING'],
+    ['item', 'sun cream', 'SUN CREAM'],
+    ['item', 'box of old cables', 'A BOX OF OLD CABLES'],
+    ['item', 'Nintendo Switch', 'NINTENDO SWITCH'],
+    ['food', 'ham sandwich', 'A HAM SANDWICH'],
+    ['food', 'cold pizza', 'COLD PIZZA'],
   ]
   for (const [shape, typed, shown] of cases) assert.equal(fit(shape, typed), shown)
   for (const [typed, shown] of [['now what was I doing', 'NOW WHAT WAS I DOING?'], ['how long do eggs last', 'HOW LONG DO EGGS LAST?'], ['is that my jumper', 'IS THAT MY JUMPER?'], ['have you got a coat', 'HAVE YOU GOT A COAT?'], ['who’s there', 'WHO’S THERE?'], ['is a tomato a fruit', 'IS A TOMATO A FRUIT?'],
@@ -215,11 +229,12 @@ test('regret: the reader turns the pages, then votes and guesses score by hand',
   table.act(rest[1], {name: 'who', value: author}, 0)
   table.act(rest[2], {name: 'who', value: rest[0]}, 0)
   assert.equal(s.step, 'lights')
-  want[rest[0]] += 100; want[rest[1]] += 100
+  want[rest[0]] += 100; want[rest[1]] += 100; want[author] += 50
   assert.deepEqual(s.points, want)
   until(table, 'unmask')
   const shown = text(table.tv().body)
   assert.match(shown, /knew: \+100 each/)
+  assert.match(shown, new RegExp(`N0 fooled N${rest[2][1]}: \\+50`))
   assert.match(shown, new RegExp(`N0 tried to blame N${rest[0][1]}`))
   until(table, 'sorry')
   const page = shown + text(table.tv().body)
@@ -257,29 +272,31 @@ test('regret: the last bulletin is about the room, and so is every question', ()
   for (let n = 3; n <= 8; n++) for (let seed = 1; seed <= 12; seed++) {
     const table = seated(n, seed), t = table.state
     until(table, 'write', 2)
-    assert.match(text(table.tv().body), /Votes count double/)
+    assert.match(text(table.tv().body), /Votes now pay 150/)
     const about = {}
     for (const x of t.s.slots) {
       about[x.about] = (about[x.about] || 0) + 1
-      assert.ok(x.q.includes('N' + x.about.slice(1)) && !x.q.includes('NAME'), x.q)
-      if (n > 3) assert.notEqual(x.about, x.to, 'nobody is asked about themselves')
+      assert.ok(x.q.includes('N' + x.about.slice(1)) === (x.about !== x.to) && !x.q.includes('NAME'), x.q)
     }
+    const own = t.s.slots.filter(x => x.about === x.to)
+    assert.ok(own.length <= (n > 3 ? 0 : 2), 'hardly anybody is asked about themselves')
+    for (const x of own) assert.doesNotMatch(table.phone(x.to, 0).hint, /Yes, you/)
     assert.deepEqual(Object.keys(about).sort(), [...t.playing].sort(), 'everybody is in it')
     assert.ok(Math.max(...Object.values(about)) - Math.min(...Object.values(about)) <= 1)
     assert.ok(!/[{}]/.test(t.s.lines.map(l => spoken(l.bits, t.s.slots)).join(' ')))
   }
 })
 
-test('regret: the last votes count double, and the line of the night is paid', () => {
+test('regret: the last votes pay more, and the line of the night is paid', () => {
   const table = seated(4), t = table.state
   until(table, 'vote', 2)
   const s = t.s, before = {...s.points}, [i] = s.ballots.p0, author = s.slots[i].who
   table.act('p0', {name: 'funny', value: i}, 0)
   table.skip(0)
-  assert.equal(s.points[author] - before[author], 200)
+  assert.equal(s.points[author] - before[author], 150)
   until(table, 'sorry', 2)
   assert.equal(s.night.who, author)
-  assert.equal(s.points[author] - before[author], 400)
+  assert.equal(s.points[author] - before[author], 250)
   assert.match(text(table.tv().body), /Line of the night/)
 })
 
@@ -337,24 +354,59 @@ test('regret: a no sends the lines round the room, and Roy takes the ones nobody
   writeAll(table)
   const [first] = t.s.invited
   table.act(first, {name: 'no', value: true}, 0)
+  assert.equal(t.s.step, 'share')
+  assert.match(text(table.tv().body), /Roy is made of wood/)
+  const [a, b, c] = t.playing.filter(id => id !== first)
+  table.act(first, {name: 'in', value: true}, 0)
+  table.act(a, {name: 'in', value: true}, 0)
+  table.act(b, {name: 'out', value: true}, 0)
+  table.act(c, {name: 'in', value: true}, 0)
   assert.equal(t.s.step, 'title')
-  assert.match(text(table.tv().body), /a line each/)
-  assert.ok(!t.s.cast.includes(first), 'a no is a no')
-  assert.equal(new Set(t.s.cast).size, 3)
+  assert.match(text(table.tv().body), /and by Roy, who is made of wood/)
+  assert.deepEqual(new Set(t.s.cast), new Set([a, c, null]), 'a no is a no')
   table.skip(0)
-  const [a, b] = t.s.cast
-  table.act(a, {name: 'line0', value: true}, 0)
-  assert.equal(t.s.at, 1)
-  table.act(b, {name: 'pass1', value: true}, 0)
-  assert.equal(t.s.step, 'roll')
-  assert.equal(t.s.at, 1, 'Roy reads the line that was handed over')
-  assert.ok(!t.s.cast.slice(1).includes(b), 'and is not handed it back')
-  assert.ok(t.s.cast.every((id, i) => i < 3 || id !== t.s.cast[i - 1]), 'nobody reads twice running')
-  for (let i = 0; i < 99 && t.s.step === 'roll'; i++) table.tick(t.due)
-  assert.equal(t.s.step, 'read')
-  assert.equal(t.s.at, 2)
-  for (let i = 0; i < 20 && t.s.step === 'read'; i++) { table.act(t.s.cast[t.s.at], {name: 'pass' + t.s.at, value: true}, 0); for (let k = 0; k < 99 && t.s.step === 'roll'; k++) table.tick(t.due) }
+  // The cast is known before the first word, so Roy's lines are his from the start.
+  for (let i = 0; i < 8; i++) {
+    assert.equal(t.s.at, i)
+    assert.equal(t.s.step, t.s.cast[i] ? 'read' : 'roll')
+    if (t.s.cast[i]) table.act(t.s.cast[i], {name: 'line' + i, value: true}, 0)
+    else for (let k = 0; k < 99 && t.s.step === 'roll' && t.s.at === i; k++) table.tick(t.due)
+  }
   assert.equal(t.s.step, 'vote')
+})
+
+test('regret: with three, laughs settle a split vote, and a right guess pays less than a vote', () => {
+  const table = seated(3), s = table.state.s
+  until(table, 'vote')
+  const [a, b, c] = ['p0', 'p1', 'p2'].map(id => lineBy(s, id))
+  s.laughs = s.laughs.map(() => [])
+  s.laughs[s.lines.findIndex(l => l.bits.some(x => x.shape && x.at === b))] = ['p0', 'p2', 'p2']
+  for (const [id, v] of [['p0', b], ['p1', c], ['p2', a]]) { s.ballots[id] = [v]; table.act(id, {name: 'funny', value: v}, 0) }
+  assert.deepEqual([s.pick, s.picks], [b, [b]])
+  const body = text(table.tv().body)
+  assert.match(body, /A tie, settled by 3 laughs/)
+  assert.ok(!body.includes('We had asked'), 'the question would name the writer')
+  for (const [id, value] of [['p0', 'p1'], ['p1', 'p0'], ['p2', 'p0']]) table.act(id, {name: 'who', value}, 0)
+  assert.deepEqual(s.points, {p0: 150, p1: 150, p2: 100})
+  until(table, 'unmask')
+  assert.match(text(table.tv().body), /We had asked/)
+})
+
+test('regret: nothing is asked or told twice in five games running', () => {
+  for (const n of [3, 4, 6]) {
+    const table = makeTable([game], newTable({seed: n})), seen = new Set()
+    for (let i = 0; i < n; i++) table.join({id: 'p' + i, name: 'N' + i}, 0)
+    for (let k = 0; k < 5; k++) {
+      table.start('regret', 0)
+      for (let round = 0; round < 3; round++) {
+        until(table, 'write', round)
+        const s = table.state.s
+        for (const x of [s.card.title, ...s.slots.map(x => x.q.replace(/N\d/g, 'NAME'))]) { assert.ok(!seen.has(x), x); seen.add(x) }
+      }
+      until(table, 'sorry', 2)
+      table.skip(0)
+    }
+  }
 })
 
 test('regret: a reader who leaves is relieved, by the other reader or by Roy', () => {
