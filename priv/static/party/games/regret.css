@@ -64,7 +64,7 @@
 .g-regret .rg-screen{align-self:center;width:calc(62*var(--u));aspect-ratio:4/3;border:calc(1.6*var(--u)) solid #2c150b;outline:calc(.8*var(--u)) solid #f2a31b;border-radius:calc(5*var(--u))/calc(6*var(--u));overflow:hidden;margin-top:calc(6*var(--u));background:#2c150b}
 .g-regret .rg-pic{width:100%;height:100%;display:block}
 .g-regret .rg-desk{position:absolute;left:0;right:0;bottom:0;height:calc(5*var(--u));background:linear-gradient(#b97a45 0 28%,#7a4a26 0)}
-.g-regret .rg-desk i{position:absolute;bottom:60%;left:calc(50% - 26*var(--u));width:calc(1.2*var(--u));height:calc(10*var(--u));background:#2c150b;rotate:-14deg}.g-regret .rg-desk i::before{content:"";position:absolute;left:50%;top:0;translate:-50% -60%;width:calc(4*var(--u));height:calc(5.4*var(--u));border-radius:9em;background:repeating-linear-gradient(#2c150b 0 calc(.5*var(--u)),#8a5126 0 calc(1*var(--u)))}
+.g-regret .rg-desk i{position:absolute;bottom:60%;left:calc(50% - 15*var(--u));width:calc(1.2*var(--u));height:calc(10*var(--u));background:#2c150b;rotate:-14deg}.g-regret .rg-desk i::before{content:"";position:absolute;left:50%;top:0;translate:-50% -60%;width:calc(4*var(--u));height:calc(5.4*var(--u));border-radius:9em;background:repeating-linear-gradient(#2c150b 0 calc(.5*var(--u)),#8a5126 0 calc(1*var(--u)))}
 .g-regret .rg-desk i+i{display:none}
 .g-regret .rg-jaw{animation:rg-jaw .3s var(--n) ease-in-out}@keyframes rg-jaw{45%{transform:translateY(9px)}}
 .g-regret .rg-nod{animation:rg-nod .5s ease-out;transform-origin:50% 100%}.g-regret .rg-nod .rg-brow{animation:rg-brow .9s}@keyframes rg-nod{30%{transform:rotate(-5deg) translateY(-3px)}60%{transform:rotate(2deg)}}@keyframes rg-brow{20%,80%{transform:translateY(-8px)}}
@@ -72,9 +72,6 @@
 .g-regret .rg-person:not(.roy) .rg-plate{bottom:calc(2.6*var(--u))}
 .g-regret .offer .rg-set{justify-content:center;gap:0}.g-regret .offer .rg-person{animation:rg-seat .6s both cubic-bezier(.3,1.5,.5,1)}
 @keyframes rg-seat{from{translate:0 60%}}
-/* The scenery shakes whenever somebody turns a page. */
-.g-regret.air .rg-wall{animation:rg-wobble 9s infinite}
-@keyframes rg-wobble{0%,86%,to{transform:none}88%{transform:skewX(-.9deg)}91%{transform:skewX(.7deg)}94%{transform:skewX(-.4deg)}}
 
 /* Captions */
 .g-regret .rg-lower{position:relative;z-index:2;background:#fbeed2;color:#2c150b;text-align:left;padding:calc(5.4*var(--u)) calc(7*var(--u)) calc(4*var(--u));border-top:calc(1.4*var(--u)) solid #f2a31b;box-shadow:0 calc(-1.4*var(--u)) #c9480f;min-height:calc(34*var(--u))}
@@ -122,17 +119,28 @@
 .g-regret .lit p.a{margin-top:.25em;animation:rg-word .3s 1s both}.g-regret .lit small{animation:rg-word .3s 2s both}.g-regret .lit small+small{animation-delay:2.8s}
 .g-regret q{quotes:"“" "”"}
 
-/* Corrections */
-.g-regret .rg-sorry{background:#f2a31b;color:#2c150b;padding:calc(10*var(--u)) calc(8*var(--u)) calc(5*var(--u));display:flex;flex-direction:column;justify-content:center;gap:calc(4*var(--u))}
-.g-regret .rg-sorry h2{font-size:calc(9*var(--u));line-height:1}
-.g-regret .rg-sorry ul{display:flex;flex-direction:column;gap:calc(2*var(--u));text-align:left}
-.g-regret .rg-sorry ul li{background:#fbeed2;padding:calc(3*var(--u)) calc(4*var(--u));display:flex;gap:calc(4*var(--u));align-items:center;width:fit-content;min-width:60%;max-width:100%;margin-inline:auto;animation:rg-file .3s calc(.3s + var(--i)*.5s) both;font-size:calc(4*var(--u));line-height:1.25}
-.g-regret .rg-sorry ul .face{width:calc(20*var(--u));height:calc(20*var(--u));flex:none}
-.g-regret .rg-sorry .q{font-family:var(--wire)}.g-regret .rg-sorry .q b{font:900 1em var(--body)}.g-regret .rg-sorry .a{font:400 calc(7*var(--u))/1.12 var(--display);color:var(--rust);overflow-wrap:anywhere;margin-block:.12em}.g-regret .rg-sorry .fee{font-weight:700}
-.g-regret .n2 ul li,.g-regret .n3 ul li{padding-block:calc(1.5*var(--u));font-size:calc(3.3*var(--u))}.g-regret .n2 .a{font-size:calc(5*var(--u))}.g-regret .n3 .a{font-size:calc(4*var(--u))}.g-regret .n2 ul .face{width:calc(13*var(--u));height:calc(13*var(--u))}.g-regret .n3 ul .face{width:calc(9*var(--u));height:calc(9*var(--u))}.g-regret .n3{gap:calc(2.4*var(--u))!important}.g-regret .n3 h2{font-size:calc(6.4*var(--u))}
+/* Who wrote what */
+.g-regret .rg-sorry{background:#f2a31b;color:#2c150b;padding:calc(10*var(--u)) calc(8*var(--u)) calc(4*var(--u));display:flex;flex-direction:column;justify-content:center;gap:calc(2.6*var(--u))}
+.g-regret .rg-sorry h2{font-size:calc(7*var(--u));line-height:1}
+.g-regret .rg-sorry ul{display:grid;gap:calc(1.5*var(--u));text-align:left;width:100%;max-width:calc(140*var(--u));margin-inline:auto}.g-regret .rg-sorry.many ul{grid-template-columns:1fr 1fr;max-width:none}
+.g-regret .rg-sorry ul li{background:#fbeed2;padding:calc(1.2*var(--u)) calc(2.4*var(--u));display:flex;gap:calc(2.4*var(--u));align-items:center;animation:rg-file .3s calc(.2s + var(--i)*.35s) both;font-size:calc(3.4*var(--u));line-height:1.15}
+.g-regret .rg-sorry ul .face{width:calc(9*var(--u));height:calc(9*var(--u));flex:none}.g-regret .rg-sorry ul div{flex:1;min-width:0}
+.g-regret .rg-sorry .a{font:400 calc(4.4*var(--u))/1.12 var(--display);color:var(--rust);overflow-wrap:anywhere}.g-regret .rg-sorry.many .a{font-size:calc(3.4*var(--u))}
+.g-regret .rg-sorry .fee{font-weight:700;text-align:right;white-space:nowrap}
+.g-regret .rg-sorry ul li.won{background:#2c150b;color:#fbeed2}.g-regret .rg-sorry .won .a{color:#f2a31b}
+.g-regret .rg-sorry .night{font:400 calc(4.6*var(--u))/1.2 var(--display);animation:rg-slam .5s 1.6s both;color:#f2a31b}
 @keyframes rg-file{from{opacity:0;translate:calc(-4*var(--u)) 0}}
-.g-regret .rg-sorry ol{font:700 calc(3.8*var(--u))/1.2 var(--body);display:flex;flex-wrap:wrap;justify-content:center;gap:calc(1.4*var(--u)) calc(5*var(--u))}.g-regret .rg-sorry ol li{display:flex;align-items:center;gap:calc(1.1*var(--u))}.g-regret .rg-sorry ol .face{width:calc(7*var(--u));height:calc(7*var(--u))}.g-regret .rg-sorry ol b{font:400 1.3em/1 var(--display)}.g-regret .rg-sorry ol i{font-style:normal;font-size:.8em}
+.g-regret .rg-sorry ol{font:700 calc(3.8*var(--u))/1.2 var(--body);display:flex;flex-wrap:wrap;justify-content:center;gap:calc(1.2*var(--u)) calc(5*var(--u))}.g-regret .rg-sorry ol li{display:flex;align-items:center;gap:calc(1.1*var(--u))}.g-regret .rg-sorry ol .face{width:calc(6.4*var(--u));height:calc(6.4*var(--u))}.g-regret .rg-sorry ol b{font:400 1.3em/1 var(--display)}.g-regret .rg-sorry ol i{font-style:normal;font-size:.8em}
 .g-regret .rg-sorry .air{font:700 calc(3*var(--u))/1.3 var(--body)}
+
+.g-regret .rg-sorry.many{gap:calc(1.3*var(--u));padding-block:calc(7*var(--u)) calc(1.5*var(--u))}.g-regret .many .air{font-size:calc(2.6*var(--u))!important}.g-regret .many h2{font-size:calc(5.4*var(--u))}.g-regret .many ul{gap:calc(1*var(--u)) calc(1.5*var(--u))!important}.g-regret .many ul li{padding:calc(.7*var(--u)) calc(1.8*var(--u))!important;font-size:calc(2.8*var(--u))!important}.g-regret .many ul .face{width:calc(7*var(--u))!important;height:calc(7*var(--u))!important}.g-regret .rg-sorry.many .a{font-size:calc(2.8*var(--u))}.g-regret .many .night{font-size:calc(3.8*var(--u))!important}.g-regret .many ol{font-size:calc(3.1*var(--u))!important}.g-regret .many ol .face{width:calc(5*var(--u))!important;height:calc(5*var(--u))!important}
+
+/* Laughs, in the colour of whoever pressed. */
+.g-regret .rg-ha{position:absolute;right:calc(4*var(--u));bottom:100%;margin-bottom:calc(1*var(--u));width:calc(84*var(--u));display:flex;flex-wrap:wrap-reverse;justify-content:flex-end;gap:calc(.8*var(--u))}
+.g-regret .rg-ha b{font:400 calc(4.6*var(--u))/1 var(--display);background:var(--c);color:#17141f;padding:calc(.5*var(--u)) calc(1.3*var(--u)) calc(.8*var(--u));border-radius:9em;animation:rg-pop .3s both cubic-bezier(.3,1.7,.5,1)}.g-regret .rg-ha b:nth-child(odd){rotate:-7deg}.g-regret .rg-ha b:nth-child(3n){rotate:6deg}
+@keyframes rg-pop{from{scale:0}}
+.g-regret .rg-hn{font-style:normal;color:var(--rust);white-space:nowrap}
+.phone.g-regret:not(:has(.title)) .ctls:has(.ctl-button:only-child) .go{width:100%;min-height:min(46vh,300px);font-size:84px}
 
 .g-regret .rg-tab i{font-style:normal;color:var(--accent)}
 .g-regret .rg-headline small{position:relative;margin-top:calc(3*var(--u));font:400 calc(3.6*var(--u))/1.3 var(--wire);animation:rg-word .3s 1.8s both}
@@ -155,5 +163,5 @@
 .g-regret .rg-station{top:calc(12*var(--u))}
 .g-regret .rg-script{inset:calc(12*var(--u)) calc(4*var(--u)) calc(16*var(--u))!important;padding-left:calc(12*var(--u))}
 .g-regret .rg-script{font-size:calc(3.5*var(--u))}
-.g-regret .rg-sorry{padding:calc(16*var(--u)) calc(4*var(--u)) calc(6*var(--u))}
+.g-regret .rg-sorry{padding:calc(16*var(--u)) calc(4*var(--u)) calc(6*var(--u))}.g-regret .rg-sorry.many ul{grid-template-columns:1fr}
 }

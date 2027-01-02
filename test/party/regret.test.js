@@ -5,8 +5,8 @@ import {test} from 'node:test'
 import {holds, play} from './harness.js'
 import {makeTable, newTable} from '../../priv/static/party/table.js'
 import {roll, shuffled, text} from '../../priv/static/party/kit.js'
-import {askings, bulletins, KINDS, PICS, roomAskings} from '../../priv/static/party/content/regret.js'
-import game, {fit, cut, starring, spoken, phrases, SLOT} from '../../priv/static/party/games/regret.js'
+import {askings, bulletins, PICS, roomAskings} from '../../priv/static/party/content/regret.js'
+import game, {fit, cut, seats, starring, spoken, phrases, SLOT} from '../../priv/static/party/games/regret.js'
 
 // What people really type: some of it careful, most of it not.
 const TYPED = {
@@ -20,15 +20,11 @@ const TYPED = {
   many: ['11 tote bags', 'mugs, about 20', 'three plants', '4', 'Six pillows', '312 unread emails', '2 half-read books', 'fourteen odd socks', 'far too many pens', 'five coffees', 'one chair'],
   wear: ['odd socks', 'Slippers', 'my dad’s old jumper', 'nothing', 'a grey hoodie', 'joggers and a big coat', 'A bright pink raincoat', 'wearing a dressing gown', 'my school PE shorts', 'jeans', 'a bee costume'],
   topic: ['the bins', 'my neighbour’s hedge', 'The weather', 'how to fold towels', 'people who walk slowly', 'whose turn it is to wash up', 'parking', 'Spiders', 'about the heating', 'loud chewing', 'cryptic crosswords', 'the price of butter', 'my printer', 'crossing the road'],
-  place: ['In the car', 'the bathroom', 'my shed', 'on the sofa', 'the supermarket', 'at the airport', 'under the bed', 'Work', 'the big cupboard', 'a petrol station near Leeds', 'the bath', 'the dentist', 'home'],
   job: ['Astronaut', 'a vet', 'accountant', 'the dentist', 'Teacher.', 'dog groomer', 'an estate agent', 'surgeon', 'dinner lady', 'magician', 'taxi driver', 'IT support'],
-  doing: ['scrolling', 'Looking at my phone', 'eating crisps in bed', 'reorganising the spice rack', 'singing', 'the ironing', 'making tea nobody asked for', 'I was asleep', 'talking to the cat', 'procrastinating', 'parallel parking', 'pretending to be on the phone', 'staring at the wall'],
-  time: ['5 minutes', 'About an hour', '20', '2 years', 'not long', 'three days', 'most of the day', 'ten seconds', '45 mins', 'since March', 'half an hour', 'a fortnight', 'the morning of', 'until they smell'],
-  who: ['my sister', 'Dad', 'Dave', 'my friend Kate', 'Mum', 'nobody', 'Uncle Pete', 'the plumber', 'my wife', 'my sister Linda', 'a boy called Simon'],
-  name: ['Biscuit', 'Mr Fluff', 'Trevor', 'princess', 'Big Bear', 'The Beast', 'Sir Barks a Lot', 'Doris.', 'Tiny', 'Susan'],
+  doing: ['scrolling', 'Looking at my phone', 'eating crisps in bed', 'reorganising the spice rack', 'singing', 'the ironing', 'making tea nobody asked for', 'I was asleep', 'talking to the cat', 'procrastinating', 'parallel parking', 'pretending to be on the phone', 'staring at the wall', 'talk too much and then need a wee'],
 }
 
-const staged = card => cut(starring(card.lines, ['Ana', 'Marcus', 'Jo'], ['Grandad', 'Priya']))
+const staged = (card, n = 4) => cut(starring(card.lines, ['Ana', 'Marcus', 'Jo', 'Grandad', 'Priya', 'Tom', 'Bea', 'Lou'].slice(0, n).map(name => ({id: name, name}))))
 function filled(card, rand) {
   const lines = staged(card), bag = {}
   const slots = lines.flatMap(l => l.bits).filter(b => b.shape).map(({shape}) => ({shown: fit(shape, ((bag[shape] ??= shuffled(TYPED[shape], rand)).pop()))}))
@@ -39,7 +35,7 @@ const every = Object.entries(bulletins).flatMap(([kind, cards]) => cards.map(car
 if (process.argv.includes('--print')) {
   const box = {seed: Number(process.env.SEED || 1)}
   for (const {kind, card} of every) {
-    console.log(`\n== ${KINDS[kind]}: ${card.title}${card.adult ? ' (adult)' : ''}`)
+    console.log(`\n== ${card.head}: ${card.title}${card.adult ? ' (adult)' : ''}`)
     for (let i = 0; i < Number(process.env.SETS || 1); i++) console.log(filled(card, () => roll(box)).join('\n') + '\n')
   }
   process.exit()
@@ -48,34 +44,40 @@ if (process.argv.includes('--print')) {
 holds(game)
 
 test('regret: enough to last', () => {
-  assert.ok(every.length >= 60)
-  assert.ok(Object.keys(bulletins).length >= 10)
+  for (const deck of Object.values(bulletins)) assert.ok(deck.length >= 12)
   assert.ok(Object.values(askings).flat().length >= 160)
   const all = [...every.map(x => x.card), ...Object.values(askings).flat()]
   assert.ok(all.filter(x => x.adult).length / all.length < .15)
-  assert.deepEqual(Object.keys(bulletins).sort(), Object.keys(KINDS).sort())
 })
 
-test('regret: every bulletin has eight slots, a picture, and a note for each line', () => {
+test('regret: every bulletin has eight lines with one answer each, and no sentence leans on an answer', () => {
   for (const {kind, card} of every) {
-    const slots = staged(card).flatMap(l => l.bits).filter(b => b.shape)
-    for (const s of slots) assert.ok(kind === 'local' ? s.about && roomAskings[s.shape] : !s.about, `${card.title}: ${s.shape}`)
-    assert.equal(slots.length, 8, `${kind}: ${card.title}`)
-    for (const s of slots) assert.ok(askings[s.shape], s.shape)
+    assert.equal(card.lines.length, 8, card.title)
     assert.ok(PICS[card.pic], card.pic)
-    assert.ok(card.lines.length >= 5 && card.lines.length <= 8, card.title)
     for (const l of card.lines) {
+      const slots = [...l.text.matchAll(/(.?)\{([a-z]+)\}(.?.?)/g)]
+      assert.equal(slots.length, 1, l.text)
+      const [[, , shape, after]] = slots, before = l.text.slice(0, slots[0].index + slots[0][1].length)
       assert.ok(l.how && l.text.length < 190, l.text)
-      // Speech always stands in quotation marks at the end of its sentence, and
-      // nothing is ever glued to an answer.
-      for (const m of l.text.matchAll(/(.?)\{(\w+)(?:\.\w)?\}(.?.?)/g)) {
-        if (['say', 'shout', 'note', 'rule'].includes(m[2])) assert.ok(m[1] === '“' && /^”( |$)?/.test(m[3]) && m[3] !== '”.', l.text)
-        else assert.ok(!/[\p{L}'’]/u.test(m[3][0] || ' '), l.text)
-        // TOAST, THE MORNING OF and I SCROLL must all be good news: an answer
-        // stands after a colon, after a question or in quotation marks, never
-        // where the sentence leans on it.
-        if (!['name', 'noise', 'A', 'B', 'C', 'rest'].includes(m[2])) assert.match(l.text.slice(0, m.index + m[1].length), /(: |\? |“)$/, l.text)
-      }
+      assert.ok((l.text.includes('{P}') ? roomAskings : askings)[shape], l.text)
+      // A full stop comes with what is spoken or written, and goes outside the rest.
+      if (['say', 'shout', 'note', 'rule'].includes(shape)) assert.ok(/^”( |$)?/.test(after) && after !== '”.', l.text)
+      // TALK TOO MUCH AND THEN NEED A WEE must be good news: only a thing, a
+      // food or clothes may stand without quotation marks, and after a colon.
+      assert.match(before, ['item', 'food', 'wear'].includes(shape) ? /(: |“)$/ : /“$/, l.text)
+    }
+    assert.notEqual(card.lines.at(-1).text.match(/\{([a-z]+)\}/)[1], 'many', 'no story ends on a number')
+    assert.ok(kind === 'opening' ? card.lines.filter(l => l.text.includes('{P}')).length === 3 : card.lines.every(l => l.text.includes('{P}')), card.title)
+  }
+})
+
+test('regret: the lines are shared out evenly, and nobody is mentioned to themselves', () => {
+  for (let n = 3; n <= 8; n++) {
+    const at = seats(8, n), each = Array.from({length: n}, (_, i) => at.filter(x => x === i).length)
+    assert.ok(Math.min(...each) >= 1 && Math.max(...each) - Math.min(...each) <= 1, String(each))
+    for (const {card} of every) {
+      const order = seats(card.lines.filter(l => l.text.includes('{P}')).length, n)
+      card.lines.filter(l => l.text.includes('{P}')).forEach((l, i) => { for (const [, k] of l.text.matchAll(/\{(\d)\}/g)) assert.notEqual(order[k - 1], order[i], l.text) })
     }
   }
 })
@@ -99,9 +101,6 @@ test('regret: sloppy answers are tidied', () => {
     ['item', 'my mum\'s curry', 'MY MUM’S CURRY'],
     ['item', 'a comb I found', 'A COMB I FOUND'],
     ['item', 'it was a vase', 'A VASE'],
-    ['place', 'In the car', 'THE CAR'],
-    ['place', 'under the bed', 'UNDER THE BED'],
-    ['place', 'in', 'IN'],
     ['job', 'An astronaut.', 'ASTRONAUT'],
     ['job', 'I wanted to be a vet', 'VET'],
     ['doing', 'I was scrolling', 'SCROLLING'],
@@ -109,20 +108,14 @@ test('regret: sloppy answers are tidied', () => {
     ['doing', 'the ironing', 'THE IRONING'],
     ['doing', 'parallel parking', 'PARALLEL PARKING'],
     ['doing', 'scroll', 'SCROLL'],
-    ['time', 'since March', 'SINCE MARCH'],
     ['item', 'a umbrella', 'AN UMBRELLA'],
     ['item', 'a unicorn', 'A UNICORN'],
     ['noise', 'achoo!', 'ACHOO'],
-    ['time', '5', '5 MINUTES'],
-    ['time', '1', '1 MINUTE'],
-    ['many', '14', '14 OF THEM'],
     ['say', 'right, I\'ll let you go', 'RIGHT, I’LL LET YOU GO.'],
     ['say', 'I would say "sorry"', 'SORRY.'],
     ['say', 'who\'s there?', 'WHO’S THERE?'],
     ['say', 'well...', 'WELL...'],
-    ['who', 'my sister.', 'MY SISTER'],
     ['noise', 'oof.', 'OOF'],
-    ['name', 'Mr Buttons.', 'MR BUTTONS'],
     ['wear', 'wearing slippers', 'SLIPPERS'],
     ['topic', 'About the bins', 'THE BINS'],
   ]
@@ -214,7 +207,7 @@ test('regret: the reader turns the pages, then votes and guesses score by hand',
   assert.deepEqual(s.points, want)
   assert.equal(s.pick, target, 'the room is asked about the line it voted for')
   const author = 'p0', rest = ['p0', 'p1', 'p2', 'p3'].filter(x => x !== author)
-  assert.equal(table.phone(author, 0).say, 'This one is yours. Keep a straight face.')
+  assert.equal(table.phone(author, 0).say, 'You wrote this. Who gets the blame?')
   assert.match(table.phone(rest[0], 0).hint, /right guess pays 100/)
   assert.match(text(table.tv().body), /Voted funniest, 3 votes\. Who wrote it\?.*We had asked/s)
   table.act(author, {name: 'who', value: rest[0]}, 0)
@@ -227,12 +220,13 @@ test('regret: the reader turns the pages, then votes and guesses score by hand',
   until(table, 'unmask')
   const shown = text(table.tv().body)
   assert.match(shown, /knew: \+100 each/)
+  assert.match(shown, new RegExp(`N0 tried to blame N${rest[0][1]}`))
   until(table, 'sorry')
   const page = shown + text(table.tv().body)
   assert.match(page, /3 votes: \+300/)
   assert.match(page, /read the news: \+50/)
-  assert.ok(text(table.tv().body).includes(s.slots[target].q))
-  for (const [i, x] of s.slots.entries()) if (i !== target) assert.ok(!text(table.tv().body).includes(x.q), 'only the winning line is put right')
+  const credits = text(table.tv().body)
+  assert.match(credits, /N0.*3 votes.*\+300.*N1.*1 vote.*\+100/s, 'everybody who got a vote is named')
 })
 
 test('regret: lines that tie are all paid in full', () => {
@@ -245,7 +239,7 @@ test('regret: lines that tie are all paid in full', () => {
   assert.deepEqual(s.points, {p0: 200, p1: 200, p2: 0, p3: 0})
   assert.ok([a, b].includes(s.pick))
   until(table, 'sorry')
-  assert.equal(text(table.tv().body).split('2 votes: +200').length - 1, 2)
+  assert.equal(text(table.tv().body).split('2 votes<br>+200').length - 1, 2)
 })
 
 test('regret: a line that names its writer is paid, but the room is asked about the next one', () => {
@@ -263,16 +257,16 @@ test('regret: the last bulletin is about the room, and so is every question', ()
   for (let n = 3; n <= 8; n++) for (let seed = 1; seed <= 12; seed++) {
     const table = seated(n, seed), t = table.state
     until(table, 'write', 2)
-    assert.equal(t.s.kinds[2], 'local')
     assert.match(text(table.tv().body), /Votes count double/)
+    const about = {}
     for (const x of t.s.slots) {
-      assert.match(x.about, /^p\d$/)
+      about[x.about] = (about[x.about] || 0) + 1
       assert.ok(x.q.includes('N' + x.about.slice(1)) && !x.q.includes('NAME'), x.q)
       if (n > 3) assert.notEqual(x.about, x.to, 'nobody is asked about themselves')
     }
-    const all = t.s.lines.map(l => spoken(l.bits, t.s.slots)).join(' ')
-    for (const id of t.playing) assert.ok(all.includes('N' + id.slice(1)), 'everybody is in it')
-    assert.ok(!/[{}]/.test(all), all)
+    assert.deepEqual(Object.keys(about).sort(), [...t.playing].sort(), 'everybody is in it')
+    assert.ok(Math.max(...Object.values(about)) - Math.min(...Object.values(about)) <= 1)
+    assert.ok(!/[{}]/.test(t.s.lines.map(l => spoken(l.bits, t.s.slots)).join(' ')))
   }
 })
 
@@ -286,7 +280,7 @@ test('regret: the last votes count double, and the line of the night is paid', (
   until(table, 'sorry', 2)
   assert.equal(s.night.who, author)
   assert.equal(s.points[author] - before[author], 400)
-  assert.match(text(table.tv().body), /line of the night/)
+  assert.match(text(table.tv().body), /Line of the night/)
 })
 
 test('regret: whoever is behind gets the questions that are easiest to be funny with', () => {
@@ -385,12 +379,42 @@ test('regret: an answer from our own files says so on air', () => {
   assert.equal(text(table.tv().body).split('from our files').length - 1, 7)
 })
 
+test('regret: a laugh shows on the TV at once, and settles a tie', () => {
+  const table = seated(4), s = table.state.s
+  until(table, 'offer')
+  const [host] = s.invited, crowd = table.state.playing.filter(id => id !== host)
+  table.act(host, {name: 'yes', value: true}, 0)
+  table.skip(0)
+  assert.equal(control(table, crowd[0]).name, 'ha')
+  for (let i = 0; i < 9; i++) table.act(crowd[0], {name: 'ha', value: true}, 0)
+  table.act(host, {name: 'ha', value: true}, 0)
+  assert.equal(s.laughs[0].length, 5, 'five a line, and none from the reader')
+  assert.equal(text(table.tv().body).split('>Ha</b>').length - 1, 5)
+  assert.equal(s.step, 'read', 'and the news goes on')
+  readAll(table)
+  const [a, b] = ['p0', 'p1'].map(id => lineBy(s, id))
+  s.slots[a].shape = s.slots[b].shape
+  s.laughs = s.laughs.map(() => [])
+  s.laughs[s.lines.findIndex(l => l.bits.some(x => x.shape && x.at === b))] = ['p2', 'p3']
+  for (const [id, v] of [['p0', b], ['p1', a], ['p2', a], ['p3', b]]) { s.ballots[id] = [v]; table.act(id, {name: 'funny', value: v}, 0) }
+  assert.equal(s.pick, b)
+})
+
+test('regret: of two lines that tie, the one that gives nobody away', () => {
+  const table = seated(4), s = table.state.s
+  until(table, 'vote')
+  const a = lineBy(s, 'p0'), b = lineBy(s, 'p1')
+  s.slots[a].raw = 'ask my uncle'
+  for (const [id, v] of [['p0', b], ['p1', a], ['p2', a], ['p3', b]]) { s.ballots[id] = [v]; table.act(id, {name: 'funny', value: v}, 0) }
+  assert.equal(s.pick, b)
+})
+
 test('regret: an example is never the name of somebody playing', () => {
   for (let seed = 1; seed <= 60; seed++) {
     const table = makeTable([game], newTable({seed}))
-    for (const [i, name] of ['Biscuit', 'Pudding', 'Buttons', 'Whiskers'].entries()) table.join({id: 'p' + i, name}, 0)
+    for (const [i, name] of ['Toast', 'Lamp', 'Socks', 'Cheese'].entries()) table.join({id: 'p' + i, name}, 0)
     table.start('regret', 0)
-    for (const x of table.state.s.slots) assert.ok(!/biscuit|pudding|buttons|whiskers/i.test(x.shape === 'name' ? x.eg : ''), x.eg)
+    for (const x of table.state.s.slots) assert.ok(!/\b(toast|lamp|socks|cheese)\b/i.test(x.eg), x.eg)
   }
 })
 
