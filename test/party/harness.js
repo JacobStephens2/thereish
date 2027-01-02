@@ -22,12 +22,13 @@ export function play(game, {n = 4, seed = 1, silent = 0, leaves = false, family 
     assert.deepEqual(JSON.parse(JSON.stringify(t.s)), t.s, 'state must be plain JSON')
     const tv = table.tv(), body = text(tv.body)
     assert.ok(body.trim(), `${t.s.step} draws nothing on the TV`)
-    assert.ok(!/undefined|\[object|NaN/.test(body), `${t.s.step} leaks a value on the TV: ${body.match(/.{40}(undefined|\[object|NaN).{20}/)?.[0]}`)
+    // The search for what went wrong is slow, so only when something has.
+    if (/undefined|\[object|NaN/.test(body)) assert.fail(`${t.s.step} leaks a value on the TV: ${body.match(/.{40}(undefined|\[object|NaN).{20}/)?.[0]}`)
     assert.ok(!body.includes('<b>Lou</b>'), 'a name reached the TV unescaped')
     for (const f of [tv.sfx ?? [], tv.ping?.[1] ?? []].flat()) assert.ok(fxNames.includes(f), `no sound called ${f}`)
     for (const id of t.playing) {
       const v = table.phone(id, now), flat = JSON.stringify(v)
-      assert.ok(!/undefined|\[object|NaN/.test(flat), `${t.s.step} leaks a value on a phone: ${flat.slice(0, 300)}`)
+      if (/undefined|\[object|NaN/.test(flat)) assert.fail(`${t.s.step} leaks a value on a phone: ${flat.slice(0, 300)}`)
       if (v.turn) assert.ok(v.controls?.length, `${t.s.step} waits for ${id} but gives nothing to press`)
     }
     if (t.stepNo !== step) { step = t.stepNo; log.steps.push(t.s.step); onStep?.(table, now) }
