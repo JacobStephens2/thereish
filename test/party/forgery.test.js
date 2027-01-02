@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {holds, play} from './harness.js'
-import game, {tidy, near, lapOf, finalOf, score, pays, running, starsOf, tipFor} from '../../priv/static/party/games/forgery.js'
+import game, {tidy, near, plan, pairOf, starOf, score, pays, running} from '../../priv/static/party/games/forgery.js'
 import {prompts} from '../../priv/static/party/content/forgery.js'
 import {makeTable, newTable} from '../../priv/static/party/table.js'
 import {Nope, text} from '../../priv/static/party/kit.js'
@@ -21,17 +21,19 @@ function sit(n, passing = false) {
       const page = t.stepNo
       for (const id of table.waiting(1000)) {
         if (t.stepNo !== page) break
-        const to = t.s.page === 'late' ? id : t.s.jobs[id][t.s.page], v = say(id, to, t.s.page)
-        if (v !== null) table.act(id, {name: to === id ? 'truth' : 'forgery', value: v}, 1000)
+        const truth = table.phone(id, 1000).controls[0].name === 'truth', to = truth ? id : t.s.jobs[id][t.s.page], v = say(id, to, t.s.page)
+        if (v !== null) table.act(id, {name: truth ? 'truth' : 'forgery', value: v}, 1000)
       }
       if (t.stepNo === page) table.skip(1000)
     }
   }
-  return {t, table, write, act: (id, name, value) => table.act(id, {name, value}, 1000)}
+  // Lets everything that is asked go unanswered until the next writing, or the end.
+  const pass = () => { do table.skip(1000); while (t.phase === 'play' && t.s.step !== 'write') }
+  return {t, table, write, pass, act: (id, name, value) => table.act(id, {name, value}, 1000)}
 }
 const nobody = ids => Object.fromEntries(ids.map(id => [id, 0]))
 const all = () => nobody(['t', 'a', 'b', 'c', 'd'])
-const desk = (cards, votes, more = {}) => ({order: ['t'], at: 0, cases: 1, cards, votes, points: all(), fooled: all(), spotted: all(), known: all(), fav: null, best: null, beat: -1, ...more})
+const desk = (cards, votes, more = {}) => ({act: 1, order: ['t'], at: 0, cases: 1, cards, votes, points: all(), fooled: all(), spotted: all(), known: all(), fav: null, best: null, beat: -1, ...more})
 const REAL = {id: 'A', text: 'On my way', by: ['t'], real: true}
 const FAKES = [{id: 'B', text: 'x', by: ['a']}, {id: 'C', text: 'y', by: ['b']}]
 
@@ -66,11 +68,19 @@ test('the reasons add up to the points', () => {
   const s = desk([REAL, ...FAKES], {a: 'A', b: 'B', c: 'B'}, {fav: 'B'})
   assert.deepEqual(pays(s).filter(p => p.to === 'a').map(p => [p.kind, p.n]), [['spotted', 100], ['fooled', 200], ['approved', 100]])
 })
-test('the files go to whoever fooled fewest, then to the lowest score; round two to the two behind', () => {
-  const s = {fooled: {a: 0, b: 2, c: 0}, points: {a: 500, b: 0, c: 100}}
-  assert.equal(tipFor(s, ['a', 'b', 'c']), 'c')
-  assert.deepEqual(starsOf(s, ['a', 'b', 'c']), ['b', 'c'])
-  assert.deepEqual(finalOf({ids: ['a', 'b', 'c', 'd']}, ['b', 'c']), {a: ['c', 'b'], b: ['b', 'c'], c: ['c', 'b'], d: ['b', 'c']})
+test('the last vote is worth double, and its forgeries fall one by one before the truth', () => {
+  const s = desk([REAL, ...FAKES, {id: 'D', text: 'z', by: ['c']}, {id: 'E', text: 'w', by: ['d']}], {a: 'B', b: 'C', c: 'A', d: 'C'}, {act: 4, fav: 'B'})
+  s.votes.a = 'C'; s.votes.b = 'B'
+  score(s)
+  assert.deepEqual(s.points, {t: 200, a: 200 + 200, b: 400, c: 200, d: 0})
+  assert.deepEqual(s.beats, [['D', 'E'], ['B'], ['C'], ['A']])
+  assert.deepEqual(running(desk([REAL, ...FAKES], {a: 'A', b: 'A'}, {act: 4})), [['B', 'C'], ['A']])
+})
+test('the extra round and the last vote go to those behind, and nobody gets both', () => {
+  const g = {ids: ['a', 'b', 'c', 'd'], shuffle: x => [...x].reverse()}, points = {a: 500, b: 100, c: 300, d: 100}
+  assert.deepEqual(pairOf({points}, g), ['d', 'b'])
+  assert.equal(starOf({points, again: ['d', 'b']}, g), 'c')
+  assert.equal(starOf({points, again: []}, g), 'd')
 })
 test('lines nobody could tell apart are near', () => {
   for (const [a, b] of [['No thank you, please ask someone else', 'Oh no, please, anyone else'], ['Per my last email. And the one before', 'As I said in my last email'], ['Landed safely', 'Landed']]) assert.ok(near(a, b), a)
@@ -84,22 +94,53 @@ test('the house never sits beside a truth it nearly copies', () => {
   }
 })
 
-test('nobody forges themselves or the same person twice, and everyone is forged twice', () => {
+test('nobody forges themselves or the same person twice, and everyone has two forgeries when they are voted on', () => {
   for (const n of [3, 4, 5, 6, 7, 8]) for (let i = 0; i < 40; i++) {
     const ids = NAMES.slice(0, n), shuffle = a => a.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1])
-    const jobs = lapOf({ids, shuffle}, 2), forged = nobody(ids)
-    for (const id of ids) {
-      assert.equal(jobs[id][0], id, 'your own truth comes first')
-      assert.equal(new Set(jobs[id]).size, 3)
-      jobs[id].slice(1).forEach(x => forged[x]++)
-    }
-    assert.ok(Object.values(forged).every(k => k === 2))
+    const {jobs, halves} = plan({shuffle}, ids), by = (id, pages) => ids.filter(x => pages.some(p => jobs[x][p] === id)).length
+    assert.deepEqual(halves.flat(), ids)
+    for (const id of ids) { assert.equal(jobs[id][0], id, 'your own truth comes first'); assert.equal(new Set(jobs[id]).size, 3) }
+    for (const id of halves[0]) assert.equal(by(id, [1]), 2)
+    for (const id of ids) assert.equal(by(id, [1, 2]), 2)
   }
 })
-test('a short second round for three or four, one round above that or on a single phone', () => {
-  const seen = opts => { let laps = 0, cases = 0; play(game, {...opts, onStep: t => { const s = t.state.s; laps = Math.max(laps, s?.lap || 0); cases = Math.max(cases, s?.cases || 0) }}); return [laps, cases] }
-  assert.deepEqual([3, 4, 5, 6, 7, 8].map(n => seen({n})), [[2, 5], [2, 6], [1, 5], [1, 6], [1, 7], [1, 8]])
-  assert.equal(seen({n: 4, passing: true})[0], 1)
+test('everybody is voted on, three or four people get two more votes, and the last is on one of them', () => {
+  for (const passing of [false, true]) for (const n of [3, 4, 5, 6, 7, 8]) {
+    const {t, table, write} = sit(n, passing), seen = []
+    for (let was = 0; t.phase === 'play';) {
+      if (t.s.step === 'write') write((id, to) => `${id} as ${to} ${t.s.act}`); else table.skip(1000)
+      if (t.phase === 'play' && t.s.cases > was) { was = t.s.cases; seen.push([t.s.order[t.s.at], t.s.prompt[t.s.order[t.s.at]].you]) }
+    }
+    const extra = n < 5 && !passing ? 2 : 0
+    assert.equal(seen.length, n + extra + 1)
+    assert.equal(new Set(seen.slice(0, n).map(x => x[0])).size, n)
+    assert.equal(new Set(seen.slice(n).map(x => x[0])).size, extra + 1)
+    assert.equal(new Set(seen.map(x => x[1])).size, seen.length, 'and every vote has a new prompt')
+  }
+})
+test('the first vote comes within ninety seconds, after one truth and one forgery', () => {
+  const {letter, slam, write: w} = game.steps
+  assert.ok(letter.secs + slam.secs + 2 * w.secs({late: false}) <= 91)
+  const {t, write} = sit(4), pages = []
+  write((id, to, page) => { pages.push(page); return `${id} as ${to}` })
+  assert.deepEqual([...new Set(pages)], [0, 1])
+  assert.equal(t.s.step, 'vote')
+})
+test('in the last vote everybody forges one person, and nobody else is asked for the truth', () => {
+  for (const n of [3, 4, 8]) {
+    const {t, table, write, pass} = sit(n)
+    for (let i = 0; i < 3 && !t.s.star; i++) { write((id, to) => `${id} as ${to}`); pass() }
+    assert.equal(t.s.act, 4)
+    const star = t.s.star, truths = t.playing.filter(id => table.phone(id, 1000).controls[0].name === 'truth')
+    assert.deepEqual(truths, [star])
+    write(id => `line by ${id}`)
+    assert.equal(t.s.step, 'vote')
+    assert.equal(t.s.cards.length, Math.max(4, n))
+    assert.equal(t.s.cards.filter(c => c.by[0] === 'house').length, n === 3 ? 1 : 0)
+
+    for (let i = 0; i < 20 && t.phase === 'play'; i++) table.skip(1000)
+    assert.notEqual(t.phase, 'play', 'and then it is over')
+  }
 })
 test('with every answer a second before the clock, nobody is here much past ten minutes', () => {
   const slowest = n => {
@@ -189,38 +230,51 @@ test('refusing every forgery is shown on the TV', () => {
   act(id, 'fav', 'none'); table.skip(1000)
   assert.match(text(table.tv().body), /The nerve/)
 })
-test('in round two the files show what the next victim really wrote', () => {
-  const {t, table} = sit(4)
-  let seen = 0
-  for (let i = 0; i < 300 && t.phase === 'play'; i++) {
-    for (const id of t.playing) { const v = table.phone(id, 1000); if (/From the files/.test(v.hint)) { seen++; assert.equal(id, t.s.tip); assert.match(v.hint, /True words of/) } }
-    const id = table.waiting(1000)[0], c = id && table.phone(id, 1000).controls[0]
-    if (id && c.options) table.act(id, {name: c.name, value: c.options.find(o => !o.off).id}, 1000)
-    else if (id) table.act(id, {name: c.name, value: c.name === 'truth' ? `true words of ${id}` : `${id} pretends ${i}`}, 1000)
-    else table.skip(1000)
+test('there are always three real choices, and the TV says what the game wrote', () => {
+  for (const n of [3, 4, 5, 6, 7, 8]) for (const slow of [0, 1, 2]) {
+    const {t, table, write} = sit(n)
+    for (let i = 0; i < 400 && t.phase === 'play'; i++) {
+      if (t.s.step === 'write') write((id, to) => id !== to && t.playing.indexOf(id) < slow ? null : `${id} as ${to}`)
+      if (t.s.step === 'vote') {
+        const wrote = t.s.cards.filter(c => c.by[0] === 'house').length
+        assert.match(text(table.tv().body), [/The game wrote none of these/, /One was written by the game/, /Two were written by the game/][wrote])
+        if (t.s.act < 4) assert.ok(wrote >= 1)
+        for (const id of table.waiting(1000)) { const c = table.phone(id, 1000).controls[0]; if (c.name === 'pick') assert.ok(c.options.filter(o => !o.off).length >= 3) }
+      }
+      table.skip(1000)
+    }
   }
-  assert.ok(seen)
 })
 test('the house fills every gap, so nobody sits out for a slow friend', () => {
   for (const n of [3, 4, 5, 6, 7, 8]) {
     const {t, table, write} = sit(n)
     write((id, to, page) => page === 1 ? null : `${id} as ${to}`)
     assert.equal(t.s.step, 'vote')
-    assert.equal(t.s.cards.length, n < 6 ? 4 : 3)
+    assert.equal(t.s.cards.length, 3)
     assert.equal(table.waiting(1000).length, n, 'everybody has something to do')
     assert.ok(t.s.cards.every(c => !c.text.includes('{name}')))
   }
 })
-test('the truth is asked for twice, and only of those who owe it', () => {
-  const {t, table} = sit(4), slow = t.playing[2]
-  const say = id => table.act(id, {name: t.s.page && t.s.page !== 'late' ? 'forgery' : 'truth', value: `from ${id}`}, 1000)
-  for (const id of t.playing) if (id !== slow) say(id)
-  table.skip(1000)
-  for (let k = 0; k < 2; k++) for (const id of [...t.playing]) say(id)
-  assert.equal(t.s.page, 'late')
-  assert.deepEqual(table.waiting(1000), [slow])
-  say(slow)
+test('whoever is slow with the truth is voted on later, and asked for it again', () => {
+  const {t, table, write, pass} = sit(4), slow = t.s.halves[0][0]
+  const say = (id, to) => id === slow && to === id && !t.s.late ? null : `${id} for ${to}`
+  write(say)
   assert.equal(t.s.step, 'vote')
+  assert.ok(t.s.halves[1].includes(slow))
+  pass()
+  for (const id of t.playing) table.act(id, {name: 'forgery', value: `again ${id}`}, 1000)
+  assert.ok(t.s.late)
+  assert.deepEqual(table.waiting(1000), [slow])
+  write(say)
+  assert.equal(t.s.step, 'vote')
+})
+test('each writer may shout once, briefly', () => {
+  const {t, act} = sit(4), [a, b, c] = t.playing
+  act(a, 'truth', 'KEEP OFF!!'); act(b, 'truth', 'PLEASE KEEP OFF MY GRASS'); act(c, 'truth', 'Keep OFF')
+  assert.deepEqual([a, b, c].map(id => t.s.said[id][id]), ['KEEP OFF!', 'Please keep off my grass', 'Keep OFF'])
+  act(t.playing[3], 'truth', 'fine')
+  act(a, 'forgery', 'GO AWAY')
+  assert.equal(t.s.said[t.s.jobs[a][1]][a], 'Go away')
 })
 test('a forgery must be written in the first person', () => {
   const {t, act} = sit(3), id = t.playing[0], name = to => NAMES[Number(to.slice(1))]
@@ -236,11 +290,15 @@ test('everyone writes the same thing: nobody votes and all are paid for it', () 
   for (const p of t.playing) assert.equal(t.s.points[p], p === id ? 0 : 300)
 })
 test('no true answer: the forgers are paid and the game goes on', () => {
-  const {t, write} = sit(3)
-  const slow = t.s.order[0]
-  write((id, to) => id === slow && to === slow ? null : `${id} for ${to}`)
+  const {t, table, write} = sit(3), slow = t.s.order[0], say = (id, to) => id === slow && to === slow ? null : `${id} for ${to}`
+  write(say)
+  for (let i = 0; i < 60 && t.s.step !== 'blank'; i++) t.s.step === 'write' ? write(say) : table.skip(1000)
   assert.equal(t.s.step, 'blank')
-  for (const id of t.playing) assert.equal(t.s.points[id], id === slow ? 0 : 100)
+  assert.equal(t.s.order[t.s.at], slow)
+  const before = {...t.s.points}
+  assert.ok(t.playing.every(id => id === slow || before[id] >= 100))
+  while (t.s.step === 'blank') table.skip(1000)
+  assert.equal(t.phase, 'play')
 })
 
 test('every question has two clean forms and two believable forgeries', () => {
